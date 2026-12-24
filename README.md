@@ -16,6 +16,7 @@ The chip runs from a `5 V` supply with native `5 V` LPT logic levels and no exte
 | `5` | **TNDLPT (NCR 8496 / SN76489)** | 48 kHz | 4-voice Tandy PSG with `ACK` handshake and DAC speech support |
 | `6` | **CMSLPT (2x SAA1099)** | 48 kHz | 12-voice stereo integer synth with noise and envelopes |
 | `7` | **DreamBlaster S2P (GM MIDI)** | 24 kHz | 24-voice stereo 6-wave wavetable + drum GM synth (`SoftMPU /OUTPUT:LPT`, `S2PPATCH`) |
+| `8` | **Covox Sound Master / Dual AY8930** | 32 kHz | 2x AY8930 (compatible + expanded modes), `R14`/`R15` stereo, 8-bit DAC (`SMLPT.COM`, `LPT-AY`) |
 
 ## Wiring Guide (PY32F003F18P6TU on SSOP20-to-DIP20 Adapter)
 
@@ -113,7 +114,7 @@ You can leave `PA14` unconnected, or hardwire it to `#11` (`BUSY`) or `#12` (`PE
 
 ## Mode Switching
 
-1. **Hardware button (`PF4`)**: Tap the button to `VCC` to cycle modes `0` through `7`. Hold `PF4` to `VCC` at power-on to enter the ROM UART bootloader.
+1. **Hardware button (`PF4`)**: Tap the button to `VCC` to cycle modes `0` through `8`. Hold `PF4` to `VCC` at power-on to enter the ROM UART bootloader.
 2. **DOS software (`PCVX.COM`)**: Download `PCVX.COM` from [picovox/DOS](https://github.com/picovox/DOS/releases). Use it to switch modes from DOS without pressing the button:
 
 ```bat
@@ -125,15 +126,16 @@ PCVX LPT1 SET OPL2
 PCVX LPT1 SET TND
 PCVX LPT1 SET CMS
 PCVX LPT1 SET OPL3
+PCVX LPT1 SET SID
 ```
 
-`PCVX LPT1 SET OPL3` sends device code `0x09`, which selects mode `7` (**DreamBlaster S2P General MIDI**) on `py32vox`.
+`PCVX LPT1 SET OPL3` sends device code `0x09` for mode `7` (**DreamBlaster S2P General MIDI**). `PCVX LPT1 SET SID` sends device code `0x0A` for mode `8` (**Covox Sound Master / Dual AY8930**).
 
 ## DOS Software and Setup
 
 The DAC modes (`0` through `3`) need no driver. Select Covox, Stereo-On-1, FTL, or Disney Sound Source directly in your DOS game or tracker.
 
-The synthesizer modes (`4` through `7`) use Peter De Wachter's parallel-port DOS drivers. All TSR drivers below require a 386 or later CPU with `EMM386 4.46+` (`DEVICE=C:\DOS\EMM386.EXE NOEMS` in `CONFIG.SYS`) or `QEMM 7.03+`. For XT/286 PCs or protected-mode games, use the game patchers instead of TSR drivers.
+Modes `4` through `7` use Peter De Wachter's parallel-port DOS drivers. Mode `8` uses `dos/SMLPT.COM` from this repository (and also accepts classic single-chip `LPT-AY` software on Chip 0). All TSR drivers below require a 386 or later CPU with `EMM386 4.46+` (`DEVICE=C:\DOS\EMM386.EXE NOEMS` in `CONFIG.SYS`) or `QEMM 7.03+`. For XT/286 PCs or protected-mode games, use the game patchers instead of TSR drivers.
 
 | Mode | Required DOS Software | Quick Setup (`LPT1`) |
 | :--- | :--- | :--- |
@@ -142,6 +144,17 @@ The synthesizer modes (`4` through `7`) use Peter De Wachter's parallel-port DOS
 | `5` **TNDLPT (Tandy 3-Voice)** | [pdewacht/tndlpt](https://github.com/pdewacht/tndlpt/releases/latest) (`TNDLPT`) | Run `TNDLPT LPT1`. Select **Tandy** audio in game setup. |
 | `6` **CMSLPT (Game Blaster)** | [pdewacht/cmslpt](https://github.com/pdewacht/cmslpt/releases/latest) (`CMSLPT`) | Run `CMSLPT LPT1`. Select **Game Blaster / CMS** (port `220`) in game setup. |
 | `7` **DreamBlaster S2P (GM MIDI)** | [pdewacht/softmpu](https://github.com/pdewacht/softmpu) (`SOFTMPU.EXE`) and [pdewacht/s2ptools](https://github.com/pdewacht/s2ptools/releases/latest) (`S2PPATCH`) | Run `SOFTMPU.EXE /MPU:330 /OUTPUT:LPT1`. Select **General MIDI** (port `330`) in game setup. |
+| `8` **Covox Sound Master / Dual AY8930** | [dos/SMLPT.COM](dos/SMLPT.COM) and [dos/SMTEST.COM](dos/SMTEST.COM) | Run `SMLPT LPT1 220`. Select **Covox Sound Master** (port `220`) in game setup. |
+
+### Example DOS Session (Covox Sound Master on `LPT1`)
+
+```bat
+PCVX LPT1 SET SID
+SMLPT LPT1 220
+SMTEST
+```
+
+`SMLPT.COM` traps ports `0x220` through `0x22F` (or `240`, `280`, `2C0`), shadows AY8930 Bank A and Bank B registers for game detection, and forwards PSG and 8-bit DAC writes to `py32vox`. Unload it with `SMLPT UNLOAD`.
 
 ### Example DOS Session (General MIDI on `LPT1`)
 
@@ -164,7 +177,7 @@ ADLiPT
 OPL2TEST
 ```
 
-Before you switch modes, unload the active TSR driver with `ADLiPT UNLOAD`, `TNDLPT UNLOAD`, or `CMSLPT UNLOAD`. Protected-mode games (such as *DOOM*) and 8086/286 PCs cannot use `EMM386` I/O trapping. Patch those game executables with `ADPATCH` for OPL2 or `S2PPATCH` for General MIDI.
+Before you switch modes, unload the active TSR driver with `ADLiPT UNLOAD`, `TNDLPT UNLOAD`, `CMSLPT UNLOAD`, or `SMLPT UNLOAD`. Protected-mode games (such as *DOOM*) and 8086/286 PCs cannot use `EMM386` I/O trapping. Patch those game executables with `ADPATCH` for OPL2 or `S2PPATCH` for General MIDI.
 
 ## Measured Silicon Performance (48 MHz PY32F003F18P6TU)
 
@@ -181,11 +194,13 @@ Real `PY32F003F18P6TU` silicon (`PID=0x0440`) produced these measurements using 
 | **S2P MIDI** (8 / 16 melodic voices) | `330` / `583` | `145.4` / `82.3 kHz` | `16%` / `29%` @ 24 kHz |
 | **S2P MIDI** (16 melodic + 4 drums) | `1,054` | `45.5 kHz` | **`52%`** @ 24 kHz |
 | **S2P MIDI** (all 24 melodic / 24 panned) | `836` / `1,243` | `57.4` / `38.6 kHz` | `41%` / `62%` @ 24 kHz |
+| **Sound Master AY8930** (compat / expanded) | `587` / `775` | `81.7` / `61.9 kHz` | `39%` / `51%` @ 32 kHz |
+| **Dual AY8930** (all 6 voices + noise + env) | `977` | `49.1 kHz` | **`65%`** @ 32 kHz |
 
 ### Firmware Footprint
 
-- **Flash**: `34,916 B` (`53%` of 64 KB)
-- **SRAM**: `4,596 B` (`.data` + `.ramfunc` = `2,748 B`, `.bss` = `1,848 B`, leaving `3,596 B` free for stack)
+- **Flash**: `37,276 B` (`57%` of 64 KB)
+- **SRAM**: `5,672 B` (`.data` + `.ramfunc` = `3,824 B`, `.bss` = `1,848 B`, leaving `2,520 B` free for stack)
 
 ## Building and Flashing
 
@@ -223,3 +238,4 @@ The separate `bench` branch (`cmake --preset bench`) provides the UART benchmark
 - `py32/wf_rom.h` is the log-sine lookup table from **Nuked-OPL3-fast** (Nuke.YKT / Tony Gies, LGPL-2.1+).
 - `py32/square_synth.c` is a pure-C integer port derived from Aaron Giles' BSD-3-clause `square.cpp` (DREAMM / PicoGUS).
 - `py32/midi_synth.c` implements the 6-waveform General MIDI wavetable and drum synthesizer for DreamBlaster S2P (`SoftMPU` / `S2PPATCH`).
+- `py32/ay_synth.c` implements a MAME-accurate Dual AY8930 synthesizer with 86Box-accurate Covox Sound Master stereo routing and 8-bit DAC support (`dos/smlpt.asm`).

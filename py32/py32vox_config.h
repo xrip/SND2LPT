@@ -22,7 +22,7 @@
 /* 96 kHz PWM carrier at 48 MHz (ARR = 499).
  * - Covox, Stereo-On-1, FTL: 96 kHz (RCR = 0).
  * - DSS, TNDLPT, CMSLPT: 48 kHz (RCR = 1).
- * - OPL2LPT: 32 kHz (RCR = 2, 16 kHz Nyquist, all 9 FM channels real-time).
+ * - OPL2LPT, AYLPT (Sound Master): 32 kHz (RCR = 2, 16 kHz Nyquist).
  * - S2P General MIDI: 24 kHz (RCR = 3, 12 kHz Nyquist, 24 voices).
  */
 #define PY32VOX_PWM_CARRIER_HZ  96000u
@@ -40,7 +40,8 @@ typedef enum {
     VOX_DEV_TANDY  = 5,
     VOX_DEV_CMS    = 6,
     VOX_DEV_MIDI   = 7,
-    VOX_DEV_COUNT  = 8
+    VOX_DEV_AY     = 8,
+    VOX_DEV_COUNT  = 9
 } vox_dev_id_t;
 
 #ifndef PY32VOX_DEFAULT_DEV

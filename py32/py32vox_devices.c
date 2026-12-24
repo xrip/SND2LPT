@@ -2,6 +2,7 @@
 #include "py32vox_devices.h"
 #include "py32vox_hal.h"
 #include "square_synth.h"
+#include "ay_synth.h"
 #include "midi_synth.h"
 #include "opl2_fast.h"
 
@@ -11,6 +12,7 @@ _Static_assert(OPL2F_BLOCK_SAMPLES == MIDI_BLOCK_SAMPLES, "Synth block size mism
 typedef union {
     tandy_synth_t tandy;
     cms_synth_t   cms;
+    ay_synth_t    ay;
     midi_synth_t  midi;
     opl2_fast_t   opl2;
 } vox_synth_mem_t;
@@ -93,16 +95,27 @@ static inline void pwm_write_inline(uint16_t left_u16, uint16_t right_u16) {
 
 __attribute__((section(".ramfunc")))
 void EXTI0_1_IRQHandler(void) {
-    /* Latch PA0..PA7 immediately on the single-cycle IOPORT bus before clearing PR. */
-    uint8_t d = lpt_read_data();
+    /* Snapshot all LPT input ports on the single-cycle IOPORT bus before clearing PR. */
+    uint32_t pa = PY32_GPIOA->IDR;
+    uint32_t pf = PY32_GPIOF->IDR;
+    uint32_t pb = PY32_GPIOB->IDR;
     uint32_t pr = PY32_EXTI->PR & 0x3u;
     PY32_EXTI->PR = pr;
-    /* EXTI0/1 are only enabled in Stereo-On-1: PF0=STROBE (R), PF1=AUTOFEED (L). */
-    if (pr & (1u << 0)) {
-        g_stereo_r = d;
-    }
-    if (pr & (1u << 1)) {
-        g_stereo_l = d;
+    uint8_t d = (uint8_t)(pa & 0xFFu);
+    vox_dev_id_t dev = g_active_dev;
+
+    if (dev == VOX_DEV_STEREO) {
+        if (pr & (1u << 0)) {
+            g_stereo_r = d;
+        }
+        if (pr & (1u << 1)) {
+            g_stereo_l = d;
+        }
+    } else if (dev == VOX_DEV_AY && (pr & (1u << 1)) != 0u) {
+        /* AYLPT Chip 1: AUTOFEED falls while SELIN=1 and INIT=1, PF0=0 addr or PF0=1 data. */
+        if ((pb & (1u << 7)) != 0u && (pa & (1u << 12)) != 0u) {
+            cmd_fifo_push_isr((uint16_t)((1u << 9) | ((pf & 1u) << 8) | d));
+        }
     }
 }
 
@@ -144,6 +157,11 @@ void EXTI4_15_IRQHandler(void) {
         } else if (dev == VOX_DEV_MIDI) {
             /* DreamBlaster S2P: INIT rises, PF0=0 MIDI data byte, PF0=1 MPU-401 command. */
             cmd_fifo_push_isr((uint16_t)(((pf & 1u) << 8) | d));
+        } else if (dev == VOX_DEV_AY) {
+            /* AYLPT INIT falls (SELIN=1, AUTOFEED=1): PF0=0 Sound Master DAC, PF0=1 reset. */
+            if ((pb & (1u << 7)) != 0u && (pf & (1u << 1)) != 0u) {
+                cmd_fifo_push_isr((uint16_t)((2u << 9) | ((pf & 1u) << 8) | d));
+            }
         }
     }
 
@@ -164,6 +182,11 @@ void EXTI4_15_IRQHandler(void) {
             }
             if (used >= DSS_FIFO_SIZE) {
                 lpt_set_ack(1u);
+            }
+        } else if (dev == VOX_DEV_AY) {
+            /* AYLPT Chip 0 (classic LPT-AY): SELIN falls with AUTOFEED=1 and INIT=1. */
+            if ((pf & (1u << 1)) != 0u && (pa & (1u << 12)) != 0u) {
+                cmd_fifo_push_isr((uint16_t)(((pf & 1u) << 8) | d));
             }
         }
     }
@@ -292,6 +315,14 @@ static void vox_device_select(vox_dev_id_t dev) {
         vox_pwm_set_irq_div(3u); /* 24 kHz exact ISR (96 kHz PWM / 4) */
         break;
 
+    case VOX_DEV_AY:
+        ay_synth_reset(&g_synth.ay);
+        vox_exti_enable_line(7u, 1u, 0u, 1u);  /* PB7 SELIN falling (Chip 0) */
+        vox_exti_enable_line(1u, 2u, 0u, 1u);  /* PF1 AUTOFEED falling (Chip 1) */
+        vox_exti_enable_line(12u, 0u, 0u, 1u); /* PA12 INIT falling (DAC or reset) */
+        vox_pwm_set_irq_div(2u); /* 32 kHz exact ISR (96 kHz PWM / 3) */
+        break;
+
     default:
         vox_pwm_set_irq_div(1u);
         break;
@@ -327,6 +358,17 @@ static void drain_cmd_fifo(vox_dev_id_t dev) {
                 midi_synth_write_byte(&g_synth.midi, (uint8_t)(word & 0xFFu));
             } else {
                 midi_synth_write_cmd(&g_synth.midi, (uint8_t)(word & 0xFFu));
+            }
+        } else if (dev == VOX_DEV_AY) {
+            uint8_t tag = (uint8_t)((word >> 9) & 3u);
+            uint8_t flag = (uint8_t)((word >> 8) & 1u);
+            uint8_t val = (uint8_t)(word & 0xFFu);
+            if (tag < 2u) {
+                ay_synth_write(&g_synth.ay, tag, flag, val);
+            } else if (flag == 0u) {
+                ay_synth_write_dac(&g_synth.ay, val);
+            } else {
+                ay_synth_reset(&g_synth.ay);
             }
         }
     }
@@ -426,6 +468,11 @@ void vox_device_poll(void) {
         } else if (dev == VOX_DEV_CMS) {
             int16_t l = 0, r = 0;
             cms_synth_sample(&g_synth.cms, &l, &r);
+            g_audio_l[g_audio_head] = s16_to_u16(l);
+            g_audio_r[g_audio_head] = s16_to_u16(r);
+        } else if (dev == VOX_DEV_AY) {
+            int16_t l = 0, r = 0;
+            ay_synth_sample(&g_synth.ay, &l, &r);
             g_audio_l[g_audio_head] = s16_to_u16(l);
             g_audio_r[g_audio_head] = s16_to_u16(r);
         }
