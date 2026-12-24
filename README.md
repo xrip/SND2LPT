@@ -29,7 +29,7 @@ The [pcb/](pcb/) folder holds a compact 2-layer KiCad 10 PCB (`41.5 x 39.0 mm`, 
 - **[Interactive HTML BOM](https://xrip.github.io/py32vox/docs/ibom.html)** — searchable assembly checklist with live pad, track, and net highlighting.
 - **DB25 edge-straddle mount**: Slide a solder-cup male DB25 connector onto the left board edge. Solder pins `1–13` on top (`F.Cu`) and pins `14–25` on bottom (`B.Cu`). The `39.0 mm` width clears the `47.04 mm` DB25 mounting screws.
 - **Hybrid THT + SMD passives**: All resistors and capacitors (`R1–R4`, `C1–C6`) accept through-hole leads, SMD `1206`, or tight SMD `0805`, with single-line `Ref Value` silkscreen labels.
-- **Right-edge interface row**: One edge aligns the 4-pin `V / D- / D+ / G` USB-C module (`J2`), `MODE/BOOT0` switch (`SW1`), and `3.5 mm` stereo jack (`J3`, CUI `SJ1-3523N`). The board also provides a 4-pin `2.54 mm` UART ISP header (`J4`) and dual `330 Ohm` `PA14` resistors (`R3`, `R4`).
+- **Right-edge interface row**: One edge aligns a hybrid USB-C footprint (`J2`, 4-pin module or bare 6-pin SMD socket), `MODE/BOOT0` switch (`SW1`), and `3.5 mm` stereo jack (`J3`, CUI `SJ1-3523N`). The board also provides a 4-pin `2.54 mm` UART ISP header (`J4`) and dual `330 Ohm` `PA14` resistors (`R3`, `R4`).
 
 ## Wiring Guide (PY32F003F18P6TU on SSOP20-to-DIP20 Adapter)
 
