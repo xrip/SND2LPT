@@ -81,6 +81,7 @@ Pin 12 PB5 (Right) ---[ 1 kOhm ]---+---||--- 3.5 mm Jack Ring (R)
 | **Leave unconnected** | **Covox, DSS, OPL2LPT, TNDLPT, and CMSLPT** work with no loss. Stereo-On-1 also works in players that support manual selection. |
 | **DB25 `#12` (`PE`)** | Adds **FTL Sound Adapter** autodetection (used mainly by PC *Dungeon Master*). |
 | **3-pin header + jumper** (`#11` / `PA14` / `#12`) | Lets you switch between Stereo-On-1 and FTL autodetection without resoldering. |
+| **Two `330 Ohm` resistors to `#11` and `#12`** | Enables both Stereo-On-1 and FTL autodetection with no jumper. Safe on all LPT ports (`#11` and `#12` are hardware inputs only, and `330 Ohm` limits fault current to `<= 15 mA`). |
 
 ### Pinout Reference Table
 
