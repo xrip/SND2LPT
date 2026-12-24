@@ -6,7 +6,6 @@
 #include "py32f003_regs.h"
 #include "py32vox_config.h"
 
-/* LPT input helpers (1-cycle port reads). */
 static inline uint8_t lpt_read_data(void) {
     return (uint8_t)(PY32_GPIOA->IDR & 0xFFu);
 }
@@ -39,7 +38,7 @@ static inline uint32_t vox_button_pressed(void) {
 void vox_hal_init(void);
 uint32_t vox_sysclk_hz(void);
 
-/* Configure TIM1/TIM3 stereo PWM carrier (96 kHz) and TIM1 update IRQ rate (96/48/32 kHz). */
+/* Configure TIM1/TIM3 stereo PWM carrier (96 kHz) and TIM1 update IRQ rate (96/48/32/24 kHz). */
 extern uint16_t g_vox_pwm_arr;
 void vox_pwm_set_irq_div(uint8_t rcr);
 
