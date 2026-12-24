@@ -116,22 +116,22 @@ You can leave `PA14` unconnected, or hardwire it to `#11` (`BUSY`) or `#12` (`PE
 ## Mode Switching
 
 1. **Hardware button (`PF4`)**: Tap the button to `VCC` to cycle modes `0` through `9`. Hold `PF4` to `VCC` at power-on to enter the ROM UART bootloader.
-2. **DOS software (`PCVX.COM`)**: Download `PCVX.COM` from [picovox/DOS](https://github.com/picovox/DOS/releases). Use it to switch modes from DOS without pressing the button:
+2. **DOS software ([dos/PY32VOX.COM](dos/PY32VOX.COM))**: Runs on any 8086 or later DOS PC (supports `LPT1`–`LPT3` or `ADDRxxx`, `LIST`, and `HELP`). Uses the `picovox` write-only LPT sequence without waiting for unwired `SLCT`/`ERR` pins:
 
 ```bat
-PCVX LPT1 SET COVOX
-PCVX LPT1 SET STEREO
-PCVX LPT1 SET FTL
-PCVX LPT1 SET DSS
-PCVX LPT1 SET OPL2
-PCVX LPT1 SET TND
-PCVX LPT1 SET CMS
-PCVX LPT1 SET OPL3
-PCVX LPT1 SET SID
-PCVX LPT1 SET MP3
+PY32VOX COVOX
+PY32VOX STEREO
+PY32VOX FTL
+PY32VOX DSS
+PY32VOX OPL2
+PY32VOX TND
+PY32VOX CMS
+PY32VOX MIDI
+PY32VOX SID
+PY32VOX AY
 ```
 
-`PCVX LPT1 SET OPL3` sends device code `0x09` for mode `7` (**DreamBlaster S2P General MIDI**). `PCVX LPT1 SET SID` sends device code `0x0A` for mode `8` (**Innovation SSI-2001 SID**). `PCVX LPT1 SET MP3` sends device code `0x0B` for mode `9` (**Covox Sound Master / Dual AY8930**).
+You can also pass a port and optional `SET` keyword (for example `PY32VOX LPT1 SET MIDI` or `PY32VOX ADDR378 SID`). Aliases `TANDY`, `S2P`, `SSI`, `CSM`, and `SM` also work. Original `PCVX.COM` from [picovox/DOS](https://github.com/picovox/DOS/releases) still switches modes, but it reports a timeout because `py32vox` leaves `SLCT` and `ERR` unconnected.
 
 ## DOS Software and Setup
 
@@ -152,7 +152,7 @@ Modes `4` through `7` use Peter De Wachter's parallel-port DOS drivers. Mode `8`
 ### Example DOS Session (Innovation SSI-2001 SID on `LPT1`)
 
 ```bat
-PCVX LPT1 SET SID
+PY32VOX LPT1 SID
 SIDLPT LPT1 280
 SIDTEST
 ```
@@ -162,7 +162,7 @@ SIDTEST
 ### Example DOS Session (Covox Sound Master on `LPT1`)
 
 ```bat
-PCVX LPT1 SET MP3
+PY32VOX LPT1 AY
 SMLPT LPT1 220
 SMTEST
 ```
@@ -173,7 +173,7 @@ SMTEST
 
 ```bat
 REM 1. Switch py32vox to Mode 7 (DreamBlaster S2P MIDI)
-PCVX LPT1 SET OPL3
+PY32VOX LPT1 MIDI
 
 REM 2. Start the SoftMPU TSR (requires EMM386 or QEMM)
 SOFTMPU.EXE /MPU:330 /OUTPUT:LPT1
@@ -185,7 +185,7 @@ REM 4. Start the game
 ### Example DOS Session (AdLib / OPL2LPT on `LPT1`)
 
 ```bat
-PCVX LPT1 SET OPL2
+PY32VOX LPT1 OPL2
 ADLiPT
 OPL2TEST
 ```
