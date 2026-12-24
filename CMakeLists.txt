@@ -14,6 +14,7 @@ add_executable(py32vox.elf
     py32/py32vox_hal.c
     py32/py32vox_devices.c
     py32/square_synth.c
+    py32/midi_synth.c
     py32/opl2_fast.c
     py32/opl2_kernels_m0.S
 )

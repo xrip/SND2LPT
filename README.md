@@ -15,6 +15,7 @@ The chip runs from a `5 V` supply with native `5 V` LPT logic levels and no exte
 | `4` | **OPL2LPT (YM3812)** | 32 kHz | Custom 16-sample block synth with Thumb-1 `.ramfunc` kernels (default) |
 | `5` | **TNDLPT (NCR 8496 / SN76489)** | 48 kHz | 4-voice Tandy PSG with `ACK` handshake and DAC speech support |
 | `6` | **CMSLPT (2x SAA1099)** | 48 kHz | 12-voice stereo integer synth with noise and envelopes |
+| `7` | **DreamBlaster S2P (GM MIDI)** | 24 kHz | 24-voice stereo sine + drum GM synth (`SoftMPU /OUTPUT:LPT`, `S2PPATCH`) |
 
 ## Wiring Guide (PY32F003F18P6TU on SSOP20-to-DIP20 Adapter)
 
@@ -80,7 +81,7 @@ You can leave `PA14` unconnected, or hardwire it to `#11` (`BUSY`) or `#12` (`PE
 | Connection for `PA14` | What It Enables |
 | :--- | :--- |
 | **DB25 `#11` (`BUSY`)** *(recommended default)* | Adds **Stereo-On-1** autodetection for DOS trackers (`ModPlay`, `Inertia Player`, etc.). |
-| **Leave unconnected** *(optional)* | **Covox, DSS, OPL2LPT, TNDLPT, and CMSLPT** work with no loss. Stereo-On-1 also works in players that support manual selection. |
+| **Leave unconnected** *(optional)* | **Covox, DSS, OPL2LPT, TNDLPT, CMSLPT, and S2P MIDI** work with no loss. Stereo-On-1 also works in players that support manual selection. |
 | **DB25 `#12` (`PE`)** *(hardwired for one game)* | Adds **FTL Sound Adapter** autodetection (used mainly by PC *Dungeon Master*). |
 | **3-pin header + jumper** (`#11` / `PA14` / `#12`) | Lets you switch between Stereo-On-1 and FTL autodetection without resoldering. |
 | **Two `330 Ohm` resistors to `#11` and `#12`** | Enables both Stereo-On-1 and FTL autodetection with no jumper. Safe on all LPT ports (`#11` and `#12` are hardware inputs only, and `330 Ohm` limits fault current to `<= 15 mA`). |
@@ -112,28 +113,29 @@ You can leave `PA14` unconnected, or hardwire it to `#11` (`BUSY`) or `#12` (`PE
 
 ## Mode Switching
 
-1. **Hardware button (`PF4`)**: Tap the button to `VCC` to cycle modes `0` through `6`. Hold `PF4` to `VCC` at power-on to enter the ROM UART bootloader.
+1. **Hardware button (`PF4`)**: Tap the button to `VCC` to cycle modes `0` through `7`. Hold `PF4` to `VCC` at power-on to enter the ROM UART bootloader.
 2. **DOS software (`PCVX.COM`)**: Supports the `picovox` write-only LPT switching sequence (`STROBE=1`, `AUTOFEED=0`, `INIT=1`, `SELIN=0`, even-parity command byte on `D0..D7`).
 
 ## Measured Silicon Performance (48 MHz PY32F003F18P6TU)
 
 Real `PY32F003F18P6TU` silicon (`PID=0x0440`) produced these measurements using `TIM14` at 48 MHz:
 
-| Synth Workload | Cycles / Sample | Max Rate | CPU Load @ 48 kHz | CPU Load @ 32 kHz |
-| :--- | :---: | :---: | :---: | :---: |
-| **TNDLPT** (4 voices + noise) | `192` | `250.0 kHz` | `19%` | `12%` |
-| **TNDLPT max** (div=1 DAC + ch2 noise) | `257` | `186.7 kHz` | `25%` | `17%` |
-| **CMSLPT** (12 voices + 2 noise + envelopes) | `651` | `73.7 kHz` | `65%` | `43%` |
-| **CMSLPT max** (12 tone+noise + max 3-bit env) | `773` | `62.0 kHz` | `77%` | `51%` |
-| **OPL2** (0 active channels) | `33` | `1454.5 kHz` | `3%` | `2%` |
-| **OPL2** (1 active FM channel) | `142` | `338.0 kHz` | `14%` | `9%` |
-| **OPL2** (4 active FM channels) | `408` | `117.6 kHz` | `40%` | `27%` |
-| **OPL2** (all 9 active FM channels) | `852` | `56.3 kHz` | `85%` | **`56%`** |
+| Synth Workload | Cycles / Sample | Max Rate | CPU Load (Native Rate) |
+| :--- | :---: | :---: | :---: |
+| **TNDLPT** (4 voices + noise) | `192` | `250.0 kHz` | `19%` @ 48 kHz |
+| **TNDLPT max** (div=1 DAC + ch2 noise) | `257` | `186.7 kHz` | `25%` @ 48 kHz |
+| **CMSLPT** (12 voices + 2 noise + envelopes) | `632` | `75.9 kHz` | `63%` @ 48 kHz |
+| **CMSLPT max** (12 tone+noise + max 3-bit env) | `751` | `63.9 kHz` | `75%` @ 48 kHz |
+| **OPL2** (0 / 1 / 4 active FM channels) | `33` / `142` / `408` | `1454` / `338` / `117 kHz` | `2%` / `9%` / `27%` @ 32 kHz |
+| **OPL2** (all 9 active FM channels) | `852` | `56.3 kHz` | **`56%`** @ 32 kHz |
+| **S2P MIDI** (8 / 16 melodic voices) | `429` / `781` | `111.8` / `61.4 kHz` | `21%` / `39%` @ 24 kHz |
+| **S2P MIDI** (16 melodic + 4 drums) | `1,303` | `36.8 kHz` | **`65%`** @ 24 kHz |
+| **S2P MIDI** (all 24 melodic / 24 panned) | `1,135` / `1,420` | `42.2` / `33.8 kHz` | `56%` / `71%` @ 24 kHz |
 
 ### Firmware Footprint
 
-- **Flash**: `21,816 B` (`33%` of 64 KB)
-- **SRAM**: `4,284 B` (`.data` + `.ramfunc` = `2,436 B`, `.bss` = `1,848 B`, leaving `3,908 B` free for stack)
+- **Flash**: `29,900 B` (`45%` of 64 KB)
+- **SRAM**: `4,716 B` (`.data` + `.ramfunc` = `2,868 B`, `.bss` = `1,848 B`, leaving `3,476 B` free for stack)
 
 ## Building and Flashing
 
@@ -170,3 +172,4 @@ The separate `bench` branch (`cmake --preset bench`) provides the UART benchmark
 - Inspired by [picovox](https://github.com/picovox/picovox) (LPT protocol and `PCVX.COM` mode-switch specification).
 - `py32/wf_rom.h` is the log-sine lookup table from **Nuked-OPL3-fast** (Nuke.YKT / Tony Gies, LGPL-2.1+).
 - `py32/square_synth.c` is a pure-C integer port derived from Aaron Giles' BSD-3-clause `square.cpp` (DREAMM / PicoGUS).
+- `py32/midi_synth.c` adapts the bank-free General MIDI sine and drum synthesizer for DreamBlaster S2P (`SoftMPU` / `S2PPATCH`).

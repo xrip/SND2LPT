@@ -2,12 +2,14 @@
 #include "py32vox_devices.h"
 #include "py32vox_hal.h"
 #include "square_synth.h"
+#include "midi_synth.h"
 #include "opl2_fast.h"
 
 /* Single shared SRAM union: only one synth engine is active at a time (~1.0 KB total). */
 typedef union {
     tandy_synth_t tandy;
     cms_synth_t   cms;
+    midi_synth_t  midi;
     opl2_fast_t   opl2;
 } vox_synth_mem_t;
 
@@ -137,6 +139,9 @@ void EXTI4_15_IRQHandler(void) {
             if ((pf & (1u << 1)) == 0u) {
                 cmd_fifo_push_isr((uint16_t)((1u << 9) | (is_addr << 8) | d));
             }
+        } else if (dev == VOX_DEV_MIDI) {
+            /* DreamBlaster S2P: INIT rises, PF0=0 MIDI data byte, PF0=1 MPU-401 command. */
+            cmd_fifo_push_isr((uint16_t)(((pf & 1u) << 8) | d));
         }
     }
 
@@ -171,7 +176,7 @@ void TIM1_BRK_UP_TRG_COM_IRQHandler(void) {
     uint16_t out_r;
 
     if (dev >= VOX_DEV_OPL2) {
-        /* Synth devices (OPL2 @32 kHz, TNDLPT/CMSLPT @48 kHz) consume the audio ring buffer. */
+        /* Synth devices consume the audio ring buffer (OPL2 32 kHz, TND/CMS 48 kHz, MIDI 24 kHz). */
         uint8_t tail = g_audio_tail;
         if (tail == g_audio_head) {
             return;
@@ -279,6 +284,12 @@ static void vox_device_select(vox_dev_id_t dev) {
         vox_pwm_set_irq_div(1u); /* 48 kHz ISR */
         break;
 
+    case VOX_DEV_MIDI:
+        midi_synth_reset(&g_synth.midi);
+        vox_exti_enable_line(12u, 0u, 1u, 0u); /* PA12 INIT rising */
+        vox_pwm_set_irq_div(3u); /* 24 kHz exact ISR (96 kHz PWM / 4) */
+        break;
+
     default:
         vox_pwm_set_irq_div(1u);
         break;
@@ -309,6 +320,12 @@ static void drain_cmd_fifo(vox_dev_id_t dev) {
             uint8_t chip = (uint8_t)((word >> 9) & 1u);
             uint8_t is_addr = (uint8_t)((word >> 8) & 1u);
             cms_synth_write(&g_synth.cms, chip, is_addr, (uint8_t)(word & 0xFFu));
+        } else if (dev == VOX_DEV_MIDI) {
+            if ((word & 0x0100u) == 0u) {
+                midi_synth_write_byte(&g_synth.midi, (uint8_t)(word & 0xFFu));
+            } else {
+                midi_synth_write_cmd(&g_synth.midi, (uint8_t)(word & 0xFFu));
+            }
         }
     }
 }
@@ -330,7 +347,7 @@ static uint32_t pcvx_seq_active(void) {
 }
 
 static void poll_mode_inputs(void) {
-    /* 1. Hardware mode button on PF4 (active HIGH -> cycle 0..6 on press). */
+    /* 1. Hardware mode button on PF4 (active HIGH -> cycle 0..7 on press). */
     if (vox_button_pressed()) {
         if (!g_btn_state && ++g_btn_hold_ticks > 800u) {
             g_btn_state = 1u;
@@ -372,17 +389,22 @@ void vox_device_poll(void) {
 
     drain_cmd_fifo(dev);
 
-    if (dev == VOX_DEV_OPL2) {
-        /* Render OPL2 in 16-sample blocks whenever at least 16 slots are free in audio FIFO. */
+    if (dev == VOX_DEV_OPL2 || dev == VOX_DEV_MIDI) {
+        /* Render OPL2 and MIDI in 16-sample blocks whenever 16 slots are free in audio FIFO. */
         uint8_t used = (uint8_t)((g_audio_head - g_audio_tail) & AUDIO_BUF_MASK);
         if ((PY32VOX_AUDIO_BUF_SIZE - 1u - used) >= OPL2F_BLOCK_SAMPLES) {
-            int16_t blk[OPL2F_BLOCK_SAMPLES];
-            opl2_fast_render16(&g_synth.opl2, blk);
+            int16_t blk_l[OPL2F_BLOCK_SAMPLES];
+            int16_t blk_r[OPL2F_BLOCK_SAMPLES];
+            if (dev == VOX_DEV_OPL2) {
+                opl2_fast_render16(&g_synth.opl2, blk_l);
+            } else {
+                midi_synth_render16(&g_synth.midi, blk_l, blk_r);
+            }
             uint8_t h = g_audio_head;
             for (uint32_t i = 0u; i < OPL2F_BLOCK_SAMPLES; ++i) {
-                uint16_t u = s16_to_u16(blk[i]);
-                g_audio_l[h] = u;
-                g_audio_r[h] = u;
+                uint16_t ul = s16_to_u16(blk_l[i]);
+                g_audio_l[h] = ul;
+                g_audio_r[h] = (dev == VOX_DEV_OPL2) ? ul : s16_to_u16(blk_r[i]);
                 h = (uint8_t)((h + 1u) & AUDIO_BUF_MASK);
             }
             g_audio_head = h;
