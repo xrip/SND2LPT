@@ -25,7 +25,8 @@ The chip runs from a `5 V` supply with native `5 V` LPT logic levels and no exte
 
 A compact 2-layer KiCad 10 PCB (`41.5 x 39.0 mm`, standard `1.6 mm` thickness) is included in [pcb/](pcb/):
 
-- **[Interactive 3D Viewer & BOM (GitHub Pages)](https://xrip.github.io/py32vox/)** — rotate the 3D board, inspect traces and nets in the [Interactive HTML BOM](https://xrip.github.io/py32vox/ibom.html), and view the schematic.
+- **[Interactive 3D PCB Viewer](https://xrip.github.io/py32vox/docs/viewer.html)** — rotate the 3D board, inspect the schematic, and browse top/bottom renders.
+- **[Interactive HTML BOM](https://xrip.github.io/py32vox/docs/ibom.html)** — searchable assembly checklist with live pad, track, and net highlighting.
 - **DB25 edge-straddle mount**: Slide a solder-cup male DB25 connector onto the left board edge and solder pins `1–13` on top (`F.Cu`) and pins `14–25` on bottom (`B.Cu`). The `39.0 mm` width clears the `47.04 mm` DB25 mounting screws.
 - **Hybrid THT + SMD passives**: All resistors and capacitors (`R1–R4`, `C1–C6`) accept through-hole leads, SMD `1206`, or tight SMD `0805`, with single-line `Ref Value` silkscreen labels.
 - **Right-edge interface row**: Aligns the 4-pin `V / D- / D+ / G` USB-C breakout module (`J2`), `MODE/BOOT0` tactile switch (`SW1`), and horizontal `3.5 mm` stereo jack (`J3`, CUI `SJ1-3523N`) along one edge, with a 4-pin `2.54 mm` UART ISP header (`J4`) on top and dual `330 Ohm` `PA14` resistors (`R3`, `R4`).
