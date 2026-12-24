@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23171e26'/%3E%3Cpath d='M6 13v6m5-11v16m5-20v24m5-18v12m5-9v6' stroke='%2379dfa1' stroke-width='3'/%3E%3C/svg%3E">
   <title>py32vox — 3D Viewer &amp; Interactive BOM</title>
-  <script defer src="three.min.js"></script>
-  <script defer src="assembly.js"></script>
+  <script defer src="three.min.js?v=b031"></script>
+  <script defer src="assembly.js?v=b031"></script>
   <style>
     :root {
       --bg: #0f1419;
@@ -140,7 +140,7 @@
       text-decoration: none;
     }
   </style>
-  <link rel="stylesheet" href="assembly.css">
+  <link rel="stylesheet" href="assembly.css?v=b031">
 </head>
 <body>
   <header>
@@ -154,6 +154,7 @@
       <button class="tab" data-tab="renders">3D Renders</button>
     </nav>
     <div class="spacer"></div>
+    <a class="repo" href="../diy/viewer.html">DIY viewer</a>
     <a class="repo" href="../">README</a>
     <a class="repo" href="ibom.html" target="_blank" rel="noopener">Open iBOM Fullscreen</a>
     <a class="repo" href="https://github.com/xrip/py32vox" target="_blank" rel="noopener">GitHub</a>
@@ -240,7 +241,7 @@
         tabs.forEach(b => b.classList.toggle('active', b === btn));
         panels.forEach(p => p.classList.toggle('active', p.id === target));
         if (target === 'ibom' && !ibomLoaded) {
-          ibomFrame.src = 'ibom.html?v=7884c70';
+          ibomFrame.src = 'ibom.html?v=ace31';
           ibomLoaded = true;
         }
       });

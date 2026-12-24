@@ -1,0 +1,79 @@
+Group,Net,From,To,Rough cut mm
+Top,LPT_STROBE,cup 1,edge above A13,15
+Top,LPT_STROBE,edge above A13,A13,15
+Top,LPT_D0,cup 2,edge above A12,15
+Top,LPT_D0,edge above A12,A12,15
+Top,LPT_D1,cup 3,edge above A11,15
+Top,LPT_D1,edge above A11,A11,15
+Top,LPT_D2_TX,cup 4,edge above A10,15
+Top,LPT_D2_TX,edge above A10,A10,15
+Top,LPT_D3_RX,cup 5,edge above A9,15
+Top,LPT_D3_RX,edge above A9,A9,15
+Top,LPT_D4,cup 6,edge above A8,15
+Top,LPT_D4,edge above A8,A8,15
+Top,LPT_D5,cup 7,edge above A7,15
+Top,LPT_D5,edge above A7,A7,15
+Top,LPT_D6,cup 8,edge above A6,15
+Top,LPT_D6,edge above A6,A6,15
+Top,LPT_D7,cup 9,edge above A5,15
+Top,LPT_D7,edge above A5,A5,15
+Top,LPT_ACK,cup 10,edge above A4,15
+Top,LPT_ACK,edge above A4,A4,15
+Top,LPT_BUSY,cup 11,edge above A3,15
+Top,LPT_BUSY,edge above A3,A3,15
+Top,LPT_PE,cup 12,edge above A2,15
+Top,LPT_PE,edge above A2,A2,15
+Bottom,LPT_AUTOFEED,cup 14,B12,25
+Bottom,LPT_INIT,cup 16,B10,25
+Bottom,LPT_SELIN,cup 17,B9,25
+Bottom,GND,cup 18,B8,25
+Bottom,GND,cup 19,B7,25
+Bottom,GND,cup 20,B6,25
+Bottom,GND,cup 21,B5,25
+Bottom,GND,cup 22,B4,25
+Bottom,GND,cup 23,B3,25
+Bottom,GND,cup 24,B2,25
+Bottom,GND,cup 25,B1,25
+Ground bus,GND,B1,B8 via every pad,30
+Returns and supply,GND,B6,E6,20
+Returns and supply,GND,E6,F6,15
+Returns and supply,GND,F6,J1,30
+Returns and supply,GND,F6,N11,40
+Returns and supply,GND,F6,R5,45
+Returns and supply,GND,R5,Q2,25
+Returns and supply,GND,R5,Q9,25
+Returns and supply,GND,R5,T5,20
+Returns and supply,+5V,I1,F4,25
+Returns and supply,+5V,F4,E4,15
+Returns and supply,+5V,E4,F14,45
+Returns and supply,GND,B8,G14,40
+Returns and supply,+5V,F4,R11,60
+Data and ISP,LPT_D0,A12,L11,50
+Data and ISP,LPT_D1,A11,L12,45
+Data and ISP,LPT_D2_TX,A10,F12,30
+Data and ISP,LPT_D2_TX,F12,H14,20
+Data and ISP,LPT_D3_RX,A9,F11,30
+Data and ISP,LPT_D3_RX,F11,I14,25
+Data and ISP,LPT_D4,A8,F10,30
+Data and ISP,LPT_D5,A7,F9,30
+Data and ISP,LPT_D6,A6,F8,30
+Data and ISP,LPT_D7,A5,F7,30
+Control and status,LPT_STROBE,A13,L8,50
+Control and status,LPT_AUTOFEED,B12,L9,40
+Control and status,LPT_INIT,B10,F5,35
+Control and status,LPT_SELIN,B9,L6,40
+Control and status,LPT_ACK,A4,F3,25
+Control and status,LPT_BUSY,A3,D1,25
+Control and status,LPT_PE,A2,C1,20
+Control and status,PA14_STAT,C4,D4,15
+Control and status,PA14_STAT,D4,L3,35
+Control and status,BTN_MODE,L7,R13,45
+Control and status,NRST,L10,N10,20
+Stereo output,PWM_L,L5,N7,20
+Stereo output,PWM_R,L4,N4,20
+Stereo output,FILT_L,Q7,Q8,15
+Stereo output,FILT_L,Q8,S9,20
+Stereo output,FILT_R,Q4,Q3,15
+Stereo output,FILT_R,Q3,S2,20
+Stereo output,AUD_R_OUT,T2,T4,20
+Stereo output,AUD_L_OUT,T9,T6,20

@@ -11,3 +11,4 @@ pcb/.mcp-backups/
 pcb/*-backups/
 pcb/fp-info-cache
 pcb/*.kicad_prl
+__pycache__/

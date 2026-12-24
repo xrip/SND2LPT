@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>py32vox DIY · 3D assembly and parts</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="../docs/assembly.css?v=b031">
+  <script defer src="../docs/three.min.js?v=b031"></script>
+  <script defer src="model.js?v=b031"></script>
+  <script defer src="../docs/assembly.js?v=b031"></script>
+</head>
+<body class="diy">
+  <header>
+    <strong>py32vox <span>DIY</span></strong>
+    <small>40 × 60 mm  /  14 × 20</small>
+    <nav>
+      <a href="workshop.pdf" target="_blank">Guide</a>
+      <a href="cuts.csv" download>Wire list</a>
+      <a href="../docs/viewer.html">PCB viewer</a>
+    </nav>
+  </header>
+  <main>
+    <section id="view3d" class="panel active">
+      <div id="stage">
+        <canvas aria-label="py32vox assembly. Drag to orbit, scroll to zoom, right-drag to pan." tabindex="0"></canvas>
+        <div id="status" role="status">Loading assembly…</div>
+        <div class="views" aria-label="Camera">
+          <button id="home" title="Reset camera" aria-label="Reset camera">
+            <svg viewBox="0 0 24 24"><path d="M12 2 2.8 7v10l9.2 5 9.2-5V7L12 2Zm0 20V12L2.8 7M12 12l9.2-5"/></svg>
+          </button>
+          <button data-view="top">Top</button>
+          <button data-view="bottom">Bottom</button>
+          <button data-view="left">DB25</button>
+          <button data-view="right">Audio</button>
+          <button id="spin" aria-pressed="false">Spin</button>
+        </div>
+        <div class="transport">
+          <button id="assemble">Assemble</button>
+          <input type="range" id="spread" min="0" max="100" value="0" aria-label="Assembly separation">
+          <button id="explode">Explode</button>
+        </div>
+      </div>
+      <aside id="parts">
+        <div class="presets">
+          <button id="full">All</button>
+          <button id="board">Top parts</button>
+          <button id="copper">Wiring</button>
+        </div>
+        <div class="group-title">Jumpers <button id="caseToggle">Hide wires</button></div>
+        <div id="shellRows"></div>
+        <div class="group-title">Assembly</div>
+        <div id="pcbRows"></div>
+        <p class="hint">Drag to orbit · Scroll to zoom<br>Right-drag to pan</p>
+        <a href="workshop.pdf" download>Assembly guide ↓</a>
+      </aside>
+    </section>
+
+  </main>
+</body>
+</html>

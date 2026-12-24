@@ -44,6 +44,7 @@ def main():
     html = html.replace('<script defer src="assembly.js"></script>', "")
     html = html.replace("</body>", "<script>" + "\n".join(scripts) + "</script></body>")
     html = html.replace('href="../"', 'href="https://github.com/xrip/py32vox#readme"')
+    html = html.replace('href="../diy/viewer.html"', 'href="https://xrip.github.io/py32vox/diy/viewer.html"')
     html = html.replace(" download>", ' download="py32vox.3mf">')
     for name, mime in [
         ("py32vox_3d_top.png", "image/png"),

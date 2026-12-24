@@ -8,9 +8,19 @@ The board uses a 5 V supply and connects directly to compatible LPT ports. Two h
 | :---: | :---: |
 | [![py32vox in its snap-fit case with the orange MODE button](case/hero.jpg)](https://xrip.github.io/py32vox/docs/viewer.html) | [![Lid, MODE button, populated PCB and tray](case/exploded.jpg)](https://xrip.github.io/py32vox/docs/viewer.html) |
 
-**[Open the 3D viewer](https://xrip.github.io/py32vox/docs/viewer.html)** · **[Web Flasher](https://xrip.github.io/py32vox/docs/flasher.html)** · [Print the case](case/print.3mf) · [Assembly guide](case/README.md)
+**[Open the 3D viewer](https://xrip.github.io/py32vox/docs/viewer.html)** · **[DIY perfboard viewer](https://xrip.github.io/py32vox/diy/viewer.html)** · **[Web Flasher](https://xrip.github.io/py32vox/docs/flasher.html)** · [Print the case](case/print.3mf) · [Assembly guide](case/README.md)
 
 Drag to rotate the model. Select **Explode** to separate the parts, or use the slider to stop at any point. Select **PCB only** to inspect the components or **Copper** to follow the traces on each side.
+
+In either viewer, open **BOM** and select a row to highlight a part. Click a part in 3D to find its row. Press Escape to clear the selection. In the PCB viewer, you can also select a group in **Interactive BOM** and return to **3D Assembly** to see all its parts.
+
+### DIY perfboard build
+
+[![PY32VOX on green perfboard with a TSSOP20 adapter](diy/assembly.png)](https://xrip.github.io/py32vox/diy/viewer.html)
+
+Build the same circuit on a 40 × 60 mm perfboard with a 0.65 mm TSSOP20 adapter. Check your board against the full-size template before soldering. This layout has passed a netlist check and still needs a physical build.
+
+[DIY instructions](diy/README.md) · [Printable guide](diy/workshop.pdf) · [Wire cuts](diy/cuts.csv)
 
 ## Emulated Devices
 

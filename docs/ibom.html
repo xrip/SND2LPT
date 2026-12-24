@@ -4862,6 +4862,21 @@ window.matchMedia("print").addListener(resizeAll);
   </div>
 </div>
 
+<script>
+if (parent !== window) {
+  let row;
+  function shareRefs(click) {
+    if (row?.refs) parent.postMessage({type: 'py32vox-bom', refs: row.refs.map(r => r[0]), click}, '*');
+  }
+  EventHandler.registerCallback(IBOM_EVENT_TYPES.HIGHLIGHT_EVENT, ({args}) => {
+    row = args;
+    shareRefs(false);
+  });
+  document.addEventListener('click', e => {
+    if (row && e.target.closest('tr')?.id === row.rowid) shareRefs(true);
+  });
+}
+</script>
 </body>
 
 </html>
