@@ -13,7 +13,7 @@ The chip runs from a `5 V` supply with native `5 V` LPT logic levels and no exte
 | `2` | **FTL Sound Adapter** | 96 kHz | Direct 8-bit DAC with `SELIN` -> `PAPEREND` detect |
 | `3` | **Disney Sound Source (DSS)** | 7 kHz (48 kHz ISR) | 16-byte FIFO clocked by `SELIN`, `ACK` high when full |
 | `4` | **OPL2LPT (YM3812)** | 32 kHz | Custom 16-sample block synth with Thumb-1 `.ramfunc` kernels (default) |
-| `5` | **TNDLPT (SN76489)** | 48 kHz | 4-voice integer square/noise synth with `ACK` handshake |
+| `5` | **TNDLPT (NCR 8496 / SN76489)** | 48 kHz | 4-voice Tandy PSG with `ACK` handshake and DAC speech support |
 | `6` | **CMSLPT (2x SAA1099)** | 48 kHz | 12-voice stereo integer synth with noise and envelopes |
 
 ## Wiring Guide (PY32F003F18P6TU on SSOP20-to-DIP20 Adapter)
@@ -121,17 +121,19 @@ Real `PY32F003F18P6TU` silicon (`PID=0x0440`) produced these measurements using 
 
 | Synth Workload | Cycles / Sample | Max Rate | CPU Load @ 48 kHz | CPU Load @ 32 kHz |
 | :--- | :---: | :---: | :---: | :---: |
-| **TNDLPT** (4 voices + noise) | `156` | `307.6 kHz` | `15%` | `10%` |
-| **CMSLPT** (12 voices + 2 noise + envelopes) | `736` | `65.2 kHz` | `73%` | `49%` |
-| **OPL2** (0 active channels) | `32` | `1500.0 kHz` | `3%` | `2%` |
-| **OPL2** (1 active FM channel) | `141` | `340.4 kHz` | `14%` | `9%` |
+| **TNDLPT** (4 voices + noise) | `192` | `250.0 kHz` | `19%` | `12%` |
+| **TNDLPT max** (div=1 DAC + ch2 noise) | `257` | `186.7 kHz` | `25%` | `17%` |
+| **CMSLPT** (12 voices + 2 noise + envelopes) | `651` | `73.7 kHz` | `65%` | `43%` |
+| **CMSLPT max** (12 tone+noise + max 3-bit env) | `773` | `62.0 kHz` | `77%` | `51%` |
+| **OPL2** (0 active channels) | `33` | `1454.5 kHz` | `3%` | `2%` |
+| **OPL2** (1 active FM channel) | `142` | `338.0 kHz` | `14%` | `9%` |
 | **OPL2** (4 active FM channels) | `408` | `117.6 kHz` | `40%` | `27%` |
-| **OPL2** (all 9 active FM channels) | `851` | `56.4 kHz` | `85%` | **`56%`** |
+| **OPL2** (all 9 active FM channels) | `852` | `56.3 kHz` | `85%` | **`56%`** |
 
 ### Firmware Footprint
 
-- **Flash**: `21,392 B` (`33%` of 64 KB)
-- **SRAM**: `4,692 B` (`.data` + `.ramfunc` = `2,844 B`, `.bss` = `1,848 B`, leaving `3,500 B` free for stack)
+- **Flash**: `21,816 B` (`33%` of 64 KB)
+- **SRAM**: `4,284 B` (`.data` + `.ramfunc` = `2,436 B`, `.bss` = `1,848 B`, leaving `3,908 B` free for stack)
 
 ## Building and Flashing
 
@@ -160,7 +162,7 @@ Output binary: `build/release/py32vox.bin`.
 python tools/py32_flash.py COM4 build/release/py32vox.bin
 ```
 
-Commit `0978af0` keeps the earlier UART benchmark, demo tone, and hardware self-test code.
+The separate `bench` branch (`cmake --preset bench`) provides the UART benchmark, demo tone, and hardware self-test harness.
 
 ## License and Credits
 
