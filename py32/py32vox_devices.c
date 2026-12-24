@@ -221,7 +221,7 @@ void TIM1_BRK_UP_TRG_COM_IRQHandler(void) {
 
 /* ---------------- Device Lifecycle & Main-Loop Synthesis ---------------- */
 
-void vox_device_select(vox_dev_id_t dev) {
+static void vox_device_select(vox_dev_id_t dev) {
     if (dev >= VOX_DEV_COUNT) {
         dev = VOX_DEV_COVOX;
     }
@@ -294,8 +294,6 @@ void vox_device_select(vox_dev_id_t dev) {
         vox_pwm_set_irq_div(1u);
         break;
     }
-
-    PY32_TIM1->DIER |= 1u;
 }
 
 void vox_devices_init(vox_dev_id_t initial_dev) {

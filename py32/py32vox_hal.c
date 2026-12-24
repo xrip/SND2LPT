@@ -2,7 +2,7 @@
 #include <stdint.h>
 #include "py32vox_hal.h"
 
-static uint32_t g_sysclk_hz = 24000000u;
+static uint8_t g_sysclk_mhz = 24u;
 uint16_t g_vox_pwm_arr = 499u;
 
 /* Bare-metal memset for -nostdlib synth resets. */
@@ -21,7 +21,7 @@ static void clock_init_48m(void) {
     PY32_RCC->ICSCR = (PY32_RCC->ICSCR & ~0x0000FFFFu) | (0x4u << 13) | (hsi24_trim & 0x1FFFu);
     for (uint32_t t = 0; t < 200000u && (PY32_RCC->CR & (1u << 10)) == 0u; ++t) {
     }
-    g_sysclk_hz = 24000000u;
+    g_sysclk_mhz = 24u;
 
     /* Enable 48 MHz PLL (24 MHz HSI x 2) with 1 Flash wait state. */
     PY32_FLASH->ACR = 1u;
@@ -38,7 +38,7 @@ static void clock_init_48m(void) {
         PY32_RCC->CFGR = (PY32_RCC->CFGR & ~0x7u) | 0x2u;
         for (uint32_t t = 0; t < 200000u; ++t) {
             if (((PY32_RCC->CFGR >> 3) & 0x7u) == 0x2u) {
-                g_sysclk_hz = 48000000u;
+                g_sysclk_mhz = 48u;
                 return;
             }
         }
@@ -61,19 +61,14 @@ static void gpio_set_output(py32_gpio_t *port, uint32_t pin) {
     port->PUPDR  &= ~(3u << sh);
 }
 
-static void gpio_set_af(py32_gpio_t *port, uint32_t pin, uint32_t af) {
+static void gpio_set_af_low(py32_gpio_t *port, uint32_t pin, uint32_t af) {
     uint32_t sh = pin * 2u;
+    uint32_t ash = pin * 4u;
     port->MODER   = (port->MODER   & ~(3u << sh)) | (2u << sh);
     port->OTYPER &= ~(1u << pin);
     port->OSPEEDR = (port->OSPEEDR & ~(3u << sh)) | (3u << sh);
     port->PUPDR  &= ~(3u << sh);
-    if (pin < 8u) {
-        uint32_t ash = pin * 4u;
-        port->AFRL = (port->AFRL & ~(0xFu << ash)) | (af << ash);
-    } else {
-        uint32_t ash = (pin - 8u) * 4u;
-        port->AFRH = (port->AFRH & ~(0xFu << ash)) | (af << ash);
-    }
+    port->AFRL    = (port->AFRL    & ~(0xFu << ash)) | (af << ash);
 }
 
 void vox_exti_disable_all(void) {
@@ -115,15 +110,10 @@ void vox_pwm_set_irq_div(uint8_t rcr) {
     PY32_TIM1->DIER |= 1u;
 }
 
-void vox_delay_us(uint32_t us) {
-    uint32_t ticks_per_us = g_sysclk_hz / 1000000u;
-    while (us > 0u) {
-        uint32_t chunk = (us > 500u) ? 500u : us;
-        uint16_t start = vox_cycles_now();
-        uint16_t wait = (uint16_t)(chunk * ticks_per_us);
-        while ((uint16_t)(vox_cycles_now() - start) < wait) {
-        }
-        us -= chunk;
+void vox_delay_us(uint16_t us) {
+    uint16_t start = (uint16_t)PY32_TIM14->CNT;
+    uint16_t wait = (uint16_t)(us * g_sysclk_mhz);
+    while ((uint16_t)((uint16_t)PY32_TIM14->CNT - start) < wait) {
     }
 }
 
@@ -154,8 +144,8 @@ void vox_hal_init(void) {
     lpt_set_busy(0u);
 
     /* Stereo PWM outputs: PB6 = TIM1_CH3 (AF1, Left), PB5 = TIM3_CH2 (AF1, Right). */
-    gpio_set_af(PY32_GPIOB, 6u, 1u);
-    gpio_set_af(PY32_GPIOB, 5u, 1u);
+    gpio_set_af_low(PY32_GPIOB, 6u, 1u);
+    gpio_set_af_low(PY32_GPIOB, 5u, 1u);
 
     /* Free-running 16-bit cycle counter on TIM14 (48 MHz, 1 tick = 20.83 ns). */
     PY32_TIM14->CR1 = 0u;
@@ -165,7 +155,7 @@ void vox_hal_init(void) {
     PY32_TIM14->CR1 = 1u;
 
     /* 96 kHz stereo PWM: ARR = 499 at 48 MHz (249 at 24 MHz fallback). */
-    g_vox_pwm_arr = (uint16_t)((g_sysclk_hz / PY32VOX_PWM_CARRIER_HZ) - 1u);
+    g_vox_pwm_arr = (uint16_t)(((uint32_t)g_sysclk_mhz * 1000000u / PY32VOX_PWM_CARRIER_HZ) - 1u);
     uint16_t mid = (uint16_t)(g_vox_pwm_arr >> 1);
 
     PY32_TIM1->CR1 = 0u;

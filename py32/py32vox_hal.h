@@ -45,10 +45,7 @@ void vox_pwm_set_irq_div(uint8_t rcr);
 void vox_exti_disable_all(void);
 void vox_exti_enable_line(uint8_t line, uint8_t port_code, uint8_t rising, uint8_t falling);
 
-/* Free-running 48 MHz 16-bit cycle timer (TIM14) for short microsecond delays. */
-static inline uint16_t vox_cycles_now(void) {
-    return (uint16_t)PY32_TIM14->CNT;
-}
-void vox_delay_us(uint32_t us);
+/* Wait up to 1000 us using free-running 16-bit TIM14. */
+void vox_delay_us(uint16_t us);
 
 #endif /* PY32VOX_HAL_H */
