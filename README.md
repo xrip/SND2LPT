@@ -15,9 +15,9 @@ The chip runs from a `5 V` supply with native `5 V` LPT logic levels and no exte
 | `4` | **OPL2LPT (YM3812)** | 32 kHz | Custom 16-sample block synth with Thumb-1 `.ramfunc` kernels (default) |
 | `5` | **TNDLPT (NCR 8496 / SN76489)** | 48 kHz | 4-voice Tandy PSG with `ACK` handshake and DAC speech support |
 | `6` | **CMSLPT (2x SAA1099)** | 48 kHz | 12-voice stereo integer synth with noise and envelopes |
-| `7` | **DreamBlaster S2P (GM MIDI)** | 24 kHz | 24-voice stereo 6-wave wavetable + drum GM synth (`SoftMPU /OUTPUT:LPT`, `S2PPATCH`) |
-| `8` | **Innovation SSI-2001 (MOS 6581 SID)** | 32 kHz | 3-voice MOS 6581 + Thumb-1 2x-oversampled SVF filter + `$D418` digi (`SIDLPT.COM`) |
-| `9` | **Covox Sound Master / Dual AY8930** | 32 kHz | 2x AY8930 (compatible + expanded modes), `R14`/`R15` stereo, 8-bit DAC (`SMLPT.COM`, `LPT-AY`) |
+| `7` | **DreamBlaster S2P (GM MIDI)** | 24 kHz | 24-voice stereo 6-wave wavetable + drum GM synth (`PY32VOX MIDI`, `SoftMPU`, `S2PPATCH`) |
+| `8` | **Innovation SSI-2001 (MOS 6581 SID)** | 32 kHz | 3-voice MOS 6581 + Thumb-1 2x-oversampled SVF filter + `$D418` digi (`PY32VOX SID`) |
+| `9` | **Covox Sound Master / Dual AY8930** | 32 kHz | 2x AY8930 (compatible + expanded modes), `R14`/`R15` stereo, 8-bit DAC (`PY32VOX AY`, `LPT-AY`) |
 
 ## Wiring Guide (PY32F003F18P6TU on SSOP20-to-DIP20 Adapter)
 
@@ -113,84 +113,74 @@ You can leave `PA14` unconnected, or hardwire it to `#11` (`BUSY`) or `#12` (`PE
 | 19 | `PA0` | LPT `D0` | DB25 pin 2 |
 | 20 | `PA1` | LPT `D1` | DB25 pin 3 |
 
-## Mode Switching
+## Mode Switching and Universal DOS Driver
 
 1. **Hardware button (`PF4`)**: Tap the button to `VCC` to cycle modes `0` through `9`. Hold `PF4` to `VCC` at power-on to enter the ROM UART bootloader.
-2. **DOS software ([dos/PY32VOX.COM](dos/PY32VOX.COM))**: Runs on any 8086 or later DOS PC (supports `LPT1`–`LPT3` or `ADDRxxx`, `LIST`, and `HELP`). Uses the `picovox` write-only LPT sequence without waiting for unwired `SLCT`/`ERR` pins:
+2. **All-in-one DOS utility ([dos/PY32VOX.COM](dos/PY32VOX.COM))**: Switches hardware modes on any 8086 or later DOS PC. For all six synth modes (`OPL2`, `TND`, `CMS`, `MIDI` UART, `SID`, and `AY`), it also loads a `1.5 KB` port-trapping TSR and unloads any previous instance automatically.
 
 ```bat
-PY32VOX COVOX
-PY32VOX STEREO
-PY32VOX FTL
-PY32VOX DSS
-PY32VOX OPL2
-PY32VOX TND
-PY32VOX CMS
-PY32VOX MIDI
-PY32VOX SID
-PY32VOX AY
+PY32VOX [LPT1|LPT2|LPT3|ADDRxxx] [SET] <DEVICE> [PORTxxx] [ENT] [NOTSR]
+PY32VOX STATUS | UNLOAD | LIST | HELP
 ```
 
-You can also pass a port and optional `SET` keyword (for example `PY32VOX LPT1 SET MIDI` or `PY32VOX ADDR378 SID`). Aliases `TANDY`, `S2P`, `SSI`, `CSM`, and `SM` also work. Original `PCVX.COM` from [picovox/DOS](https://github.com/picovox/DOS/releases) still switches modes, but it reports a timeout because `py32vox` leaves `SLCT` and `ERR` unconnected.
+```bat
+PY32VOX COVOX          REM Mode 0: Covox Speech Thing (direct LPT, no TSR)
+PY32VOX STEREO         REM Mode 1: Stereo-On-1 (direct LPT, no TSR)
+PY32VOX FTL            REM Mode 2: FTL Sound Adapter (direct LPT, no TSR)
+PY32VOX DSS            REM Mode 3: Disney Sound Source (direct LPT, no TSR)
+PY32VOX OPL2           REM Mode 4: AdLib / OPL2LPT (TSR 0x388-0x389)
+PY32VOX TND            REM Mode 5: Tandy 3-Voice (TSR 0x0C0)
+PY32VOX CMS            REM Mode 6: Game Blaster / CMS (TSR 0x220-0x22F)
+PY32VOX MIDI           REM Mode 7: GM MIDI UART (TSR 0x330-0x331)
+PY32VOX SID            REM Mode 8: Innovation SSI-2001 (TSR 0x280-0x29F, add ENT for 0x200)
+PY32VOX AY             REM Mode 9: Covox Sound Master (TSR 0x220-0x22F)
+```
+
+Aliases `TANDY`, `S2P`, `SSI`, `CSM`, and `SM` also work. Pass a custom card port as `PORTxxx` or bare hex (for example `PY32VOX SID 2A0 ENT` or `PY32VOX AY 240`). Add `NOTSR` to switch hardware mode only on 8086/286 PCs or when you use an external driver. Original `PCVX.COM` from [picovox/DOS](https://github.com/picovox/DOS/releases) still switches modes, but it reports a timeout because `py32vox` leaves `SLCT` and `ERR` unconnected.
 
 ## DOS Software and Setup
 
-The DAC modes (`0` through `3`) need no driver. Select Covox, Stereo-On-1, FTL, or Disney Sound Source directly in your DOS game or tracker.
+The DAC modes (`0` through `3`) need no TSR. Select Covox, Stereo-On-1, FTL, or Disney Sound Source directly in your DOS game or tracker.
 
-Modes `4` through `7` use Peter De Wachter's parallel-port DOS drivers. Mode `8` uses `dos/SIDLPT.COM` and Mode `9` uses `dos/SMLPT.COM` from this repository (Mode `9` also accepts classic single-chip `LPT-AY` software on Chip 0). All TSR drivers below require a 386 or later CPU with `EMM386 4.46+` (`DEVICE=C:\DOS\EMM386.EXE NOEMS` in `CONFIG.SYS`) or `QEMM 7.03+`. For XT/286 PCs or protected-mode games, use the game patchers instead of TSR drivers.
+For synth modes (`4` through `9`), [dos/PY32VOX.COM](dos/PY32VOX.COM) switches the device and loads a `1.5 KB` `EMM386 4.46+` (`DEVICE=C:\DOS\EMM386.EXE NOEMS` in `CONFIG.SYS`) or `QEMM 7.03+` port-trapping TSR in one step. You can also load it into upper memory with `LH PY32VOX ...`. For Intelligent-mode MIDI games, XT/286 PCs, or protected-mode games, use `NOTSR` with the optional external tools below:
 
-| Mode | Required DOS Software | Quick Setup (`LPT1`) |
+| Mode | Built-In `PY32VOX.COM` Command | Optional External Tools |
 | :--- | :--- | :--- |
-| `0`–`3` **Covox / Stereo / FTL / DSS** | None (built into games and trackers) | Select the device in game or tracker setup. |
-| `4` **OPL2LPT (AdLib)** | [pdewacht/adlipt](https://github.com/pdewacht/adlipt/releases/latest) (`ADLiPT`, `ADPATCH`, `OPL2TEST`) | Run `ADLiPT` (or `JLOAD JADLiPT.DLL` on JEMM). Select **AdLib** in game setup. |
-| `5` **TNDLPT (Tandy 3-Voice)** | [pdewacht/tndlpt](https://github.com/pdewacht/tndlpt/releases/latest) (`TNDLPT`) | Run `TNDLPT LPT1`. Select **Tandy** audio in game setup. |
-| `6` **CMSLPT (Game Blaster)** | [pdewacht/cmslpt](https://github.com/pdewacht/cmslpt/releases/latest) (`CMSLPT`) | Run `CMSLPT LPT1`. Select **Game Blaster / CMS** (port `220`) in game setup. |
-| `7` **DreamBlaster S2P (GM MIDI)** | [pdewacht/softmpu](https://github.com/pdewacht/softmpu) (`SOFTMPU.EXE`) and [pdewacht/s2ptools](https://github.com/pdewacht/s2ptools/releases/latest) (`S2PPATCH`) | Run `SOFTMPU.EXE /MPU:330 /OUTPUT:LPT1`. Select **General MIDI** (port `330`) in game setup. |
-| `8` **Innovation SSI-2001 (SID)** | [dos/SIDLPT.COM](dos/SIDLPT.COM) and [dos/SIDTEST.COM](dos/SIDTEST.COM) | Run `SIDLPT LPT1 280` (add `ENT` for MicroProse *The Entertainer*). Select **Innovation SSI-2001** in game setup. |
-| `9` **Covox Sound Master / Dual AY8930** | [dos/SMLPT.COM](dos/SMLPT.COM) and [dos/SMTEST.COM](dos/SMTEST.COM) | Run `SMLPT LPT1 220`. Select **Covox Sound Master** (port `220`) in game setup. |
+| `0`–`3` **Covox / Stereo / FTL / DSS** | `PY32VOX COVOX` (or `STEREO`, `FTL`, `DSS`) | None (built into games and trackers) |
+| `4` **OPL2LPT (AdLib)** | `PY32VOX OPL2` (`0x388`–`0x389`) | [pdewacht/adlipt](https://github.com/pdewacht/adlipt/releases/latest) (`ADPATCH` for XT/286 or protected mode, `OPL2TEST`) |
+| `5` **TNDLPT (Tandy 3-Voice)** | `PY32VOX TND` (`0x0C0`) | [pdewacht/tndlpt](https://github.com/pdewacht/tndlpt/releases/latest) |
+| `6` **CMSLPT (Game Blaster)** | `PY32VOX CMS` (`0x220`–`0x22F`) | [pdewacht/cmslpt](https://github.com/pdewacht/cmslpt/releases/latest) |
+| `7` **DreamBlaster S2P (GM MIDI)** | `PY32VOX MIDI` (UART `0x330`–`0x331`) | [pdewacht/softmpu](https://github.com/pdewacht/softmpu) (Intelligent mode), [pdewacht/s2ptools](https://github.com/pdewacht/s2ptools/releases/latest) (`S2PPATCH`) |
+| `8` **Innovation SSI-2001 (SID)** | `PY32VOX SID` (`0x280`–`0x29F`, add `ENT` for `0x200`) | [dos/SIDTEST.COM](dos/SIDTEST.COM) hardware test |
+| `9` **Covox Sound Master / Dual AY8930** | `PY32VOX AY` (`0x220`–`0x22F`) | [dos/SMTEST.COM](dos/SMTEST.COM) hardware test, classic `LPT-AY` players |
 
-### Example DOS Session (Innovation SSI-2001 SID on `LPT1`)
+### Example DOS Sessions (`LPT1`)
 
 ```bat
-PY32VOX LPT1 SID
-SIDLPT LPT1 280
+REM AdLib / OPL2LPT
+PY32VOX OPL2
+
+REM Innovation SSI-2001 SID (add ENT for MicroProse The Entertainer)
+PY32VOX SID 280 ENT
 SIDTEST
-```
 
-`SIDLPT.COM` traps ports `0x280` through `0x29F` (or `2A0`, `2C0`, `2E0`), provides `OSC3` and `ENV3` readback for game detection, and forwards SID register writes to `py32vox`. Add `ENT` (`SIDLPT LPT1 280 ENT`) to enable the `0x200` ID port for MicroProse *The Entertainer* games. Unload it with `SIDLPT UNLOAD`.
-
-### Example DOS Session (Covox Sound Master on `LPT1`)
-
-```bat
-PY32VOX LPT1 AY
-SMLPT LPT1 220
+REM Covox Sound Master (AY8930 + 8-bit DAC)
+PY32VOX AY 220
 SMTEST
-```
 
-`SMLPT.COM` traps ports `0x220` through `0x22F` (or `240`, `280`, `2C0`), shadows AY8930 Bank A and Bank B registers for game detection, and forwards PSG and 8-bit DAC writes to `py32vox`. Unload it with `SMLPT UNLOAD`.
+REM General MIDI in UART mode (covers most GM games)
+PY32VOX MIDI
 
-### Example DOS Session (General MIDI on `LPT1`)
-
-```bat
-REM 1. Switch py32vox to Mode 7 (DreamBlaster S2P MIDI)
-PY32VOX LPT1 MIDI
-
-REM 2. Start the SoftMPU TSR (requires EMM386 or QEMM)
+REM General MIDI in Intelligent mode (using SoftMPU)
+PY32VOX MIDI NOTSR
 SOFTMPU.EXE /MPU:330 /OUTPUT:LPT1
 
-REM 3. Select General MIDI on port 330 in the game setup
-REM 4. Start the game
+REM Check status or unload the resident driver
+PY32VOX STATUS
+PY32VOX UNLOAD
 ```
 
-### Example DOS Session (AdLib / OPL2LPT on `LPT1`)
-
-```bat
-PY32VOX LPT1 OPL2
-ADLiPT
-OPL2TEST
-```
-
-Before you switch modes, unload the active TSR driver with `ADLiPT UNLOAD`, `TNDLPT UNLOAD`, `CMSLPT UNLOAD`, `SIDLPT UNLOAD`, or `SMLPT UNLOAD`. Protected-mode games (such as *DOOM*) and 8086/286 PCs cannot use `EMM386` I/O trapping. Patch those game executables with `ADPATCH` for OPL2 or `S2PPATCH` for General MIDI.
+Protected-mode games (such as *DOOM*) and 8086/286 PCs cannot use `EMM386` I/O trapping. For those setups, switch the hardware mode with `PY32VOX OPL2 NOTSR` or `PY32VOX MIDI NOTSR` and patch the game with `ADPATCH` or `S2PPATCH`.
 
 ## Measured Silicon Performance (48 MHz PY32F003F18P6TU)
 
@@ -253,5 +243,5 @@ The separate `bench` branch (`cmake --preset bench`) provides the UART benchmark
 - `py32/wf_rom.h` is the log-sine lookup table from **Nuked-OPL3-fast** (Nuke.YKT / Tony Gies, LGPL-2.1+).
 - `py32/square_synth.c` is a pure-C integer port derived from Aaron Giles' BSD-3-clause `square.cpp` (DREAMM / PicoGUS).
 - `py32/midi_synth.c` implements the 6-waveform General MIDI wavetable and drum synthesizer for DreamBlaster S2P (`SoftMPU` / `S2PPATCH`).
-- `py32/ay_synth.c` implements a MAME-accurate Dual AY8930 synthesizer with 86Box-accurate Covox Sound Master stereo routing and 8-bit DAC support (`dos/smlpt.asm`).
+- `py32/ay_synth.c` implements a MAME-accurate Dual AY8930 synthesizer with 86Box-accurate Covox Sound Master stereo routing and 8-bit DAC support (`dos/py32vox.asm`).
 - `py32/sid_tables.h` derives its 256-entry MOS 6581 combined waveform and cutoff tables from **reSID** (Dag Lem, GPL-2+).
