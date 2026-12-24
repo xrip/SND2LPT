@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23171e26'/%3E%3Cpath d='M6 13v6m5-11v16m5-20v24m5-18v12m5-9v6' stroke='%2379dfa1' stroke-width='3'/%3E%3C/svg%3E">
+  <title>py32vox — Web UART ISP Flasher</title>
+  <style>
+    :root {
+      --bg: #0f1419;
+      --bar: #171e26;
+      --card: #141b23;
+      --border: #2a3441;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #79dfa1;
+      --warn: #f0b45b;
+      --err: #f47067;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      min-height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 16px;
+      background: var(--bar);
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      color: var(--accent);
+      gap: 6px;
+      font-weight: 700;
+      font-size: 16px;
+      letter-spacing: 0.3px;
+      text-decoration: none;
+    }
+    .nav-links {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-left: auto;
+      font-size: 13px;
+    }
+    .nav-links a {
+      color: var(--muted);
+      text-decoration: none;
+    }
+    .nav-links a:hover { color: var(--text); }
+    main {
+      max-width: 760px;
+      margin: 28px auto;
+      padding: 0 16px 40px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    h1 {
+      margin: 0;
+      font-size: 22px;
+      font-weight: 600;
+    }
+    .subtitle {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px 18px;
+    }
+    .card h2 {
+      margin: 0 0 10px;
+      font-size: 14px;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--muted);
+    }
+    .warn-box {
+      border-color: #5b4523;
+      background: #1f1a12;
+      color: #f3d29c;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    .warn-box strong { color: var(--warn); }
+    .err-box {
+      border-color: #6b2b28;
+      background: #221314;
+      color: #ffb8b3;
+      font-size: 13px;
+      line-height: 1.5;
+      display: none;
+    }
+    .steps {
+      margin: 0;
+      padding-left: 20px;
+      font-size: 14px;
+      line-height: 1.6;
+    }
+    .steps code {
+      background: #0b1015;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 1px 5px;
+      font-size: 12.5px;
+    }
+    .fw-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .fw-meta {
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    .fw-meta .hash {
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      color: var(--muted);
+      font-size: 12px;
+      word-break: break-all;
+    }
+    .btn-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    button, label.file-btn {
+      font-family: inherit;
+      font-size: 14px;
+      border-radius: 7px;
+      padding: 9px 16px;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--bar);
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    button:hover:not(:disabled), label.file-btn:hover {
+      border-color: #4b5a6d;
+    }
+    button.primary {
+      background: var(--accent);
+      color: #0b1116;
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+    button.primary:hover:not(:disabled) {
+      filter: brightness(1.06);
+    }
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    input[type="file"] { display: none; }
+    .progress-wrap {
+      margin-top: 14px;
+    }
+    .progress-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12.5px;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .progress-bar {
+      height: 10px;
+      background: #0b1015;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      transition: width 0.08s linear;
+    }
+    .progress-fill.error { background: var(--err); }
+    pre.log {
+      margin: 0;
+      padding: 12px;
+      background: #0b1015;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      font-size: 12px;
+      line-height: 1.5;
+      max-height: 240px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      color: #c9d1d9;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <a class="brand" href="../">
+      <svg width="20" height="20" viewBox="0 0 32 32" aria-hidden="true">
+        <rect width="32" height="32" rx="6" fill="#0f1419"/>
+        <path d="M6 13v6m5-11v16m5-20v24m5-18v12m5-9v6" stroke="#79dfa1" stroke-width="3"/>
+      </svg>
+      <span>py32vox</span>
+    </a>
+    <nav class="nav-links">
+      <a href="viewer.html">3D Viewer</a>
+      <a href="ibom.html">Interactive BOM</a>
+      <a href="https://github.com/xrip/py32vox">GitHub</a>
+    </nav>
+  </header>
+
+  <main>
+    <div>
+      <h1>PY32F003 Web UART Flasher</h1>
+      <p class="subtitle">Flash, verify, and boot py32vox firmware directly from Chrome, Edge, or Opera over Web Serial (115200 8E1).</p>
+    </div>
+
+    <div id="unsupported" class="card err-box">
+      <strong>Web Serial API is not available in this browser.</strong>
+      Open this page in Chrome, Edge, or Opera over HTTPS, or use the CLI flasher
+      <code>python tools/py32_flash.py COM4 build/release/py32vox.bin</code>.
+    </div>
+
+    <div class="card warn-box">
+      <strong>Disconnect the DB25 before flashing.</strong>
+      Header <code>J4</code> shares <code>PA2</code> (TX) and <code>PA3</code> (RX) with LPT data lines <code>D2</code> and <code>D3</code>.
+      Use one 5 V power source only. The USB-UART adapter RX must tolerate 5 V, and its TX must output at least 3.5 V for logic high.
+    </div>
+
+    <div class="card">
+      <h2>1. Prepare the board</h2>
+      <ol class="steps">
+        <li>Connect <code>GND</code>, adapter <code>RX</code> to <code>J4 TX (PA2)</code>, and adapter <code>TX</code> to <code>J4 RX (PA3)</code>.</li>
+        <li>Hold the <code>MODE / BOOT0</code> button (<code>PF4</code>) while applying power (or pulsing <code>NRST</code>), then release it.</li>
+        <li>Click <strong>Connect &amp; Flash</strong> and select your USB-UART adapter.</li>
+      </ol>
+    </div>
+
+    <div class="card">
+      <h2>2. Firmware image</h2>
+      <div class="fw-row">
+        <div class="fw-meta">
+          <div id="fw-name">Loading bundled <code>py32vox.bin</code>...</div>
+          <div id="fw-hash" class="hash"></div>
+        </div>
+        <div class="btn-row">
+          <label class="file-btn">
+            Load custom .bin
+            <input id="file-input" type="file" accept=".bin">
+          </label>
+          <button id="reload-btn" type="button">Use latest</button>
+        </div>
+      </div>
+
+      <div class="btn-row" style="margin-top: 14px;">
+        <button id="flash-btn" class="primary" type="button" disabled>Connect &amp; Flash</button>
+      </div>
+
+      <div class="progress-wrap">
+        <div class="progress-label">
+          <span id="status-text">Idle</span>
+          <span id="pct-text">0%</span>
+        </div>
+        <div class="progress-bar">
+          <div id="progress-fill" class="progress-fill"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>3. Log</h2>
+      <pre id="log" class="log"></pre>
+    </div>
+  </main>
+
+  <script>
+  (() => {
+    const BASE_ADDR = 0x08000000;
+    const FLASH_BYTES = 64 * 1024;
+    const VECTOR_BYTES = 48 * 4;
+    const EXPECTED_PID = 0x0440;
+    const BLOCK = 128;
+    const ACK = 0x79;
+    const NACK = 0x1F;
+    const BUSY = 0xAA;
+
+    const elUnsupported = document.getElementById("unsupported");
+    const elFwName = document.getElementById("fw-name");
+    const elFwHash = document.getElementById("fw-hash");
+    const elFileInput = document.getElementById("file-input");
+    const elReloadBtn = document.getElementById("reload-btn");
+    const elFlashBtn = document.getElementById("flash-btn");
+    const elStatus = document.getElementById("status-text");
+    const elPct = document.getElementById("pct-text");
+    const elFill = document.getElementById("progress-fill");
+    const elLog = document.getElementById("log");
+
+    let firmware = null;
+    let busy = false;
+
+    const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+    function log(msg) {
+      elLog.textContent += msg + "\n";
+      elLog.scrollTop = elLog.scrollHeight;
+    }
+
+    function setProgress(pct, text, isError = false) {
+      elFill.style.width = `${Math.max(0, Math.min(100, pct))}%`;
+      elFill.classList.toggle("error", isError);
+      elPct.textContent = `${Math.round(pct)}%`;
+      elStatus.textContent = text;
+    }
+
+    function hex(val, width = 2) {
+      return "0x" + (val >>> 0).toString(16).toUpperCase().padStart(width, "0");
+    }
+
+    function validateAndPad(raw) {
+      if (!(raw.length > VECTOR_BYTES && raw.length <= FLASH_BYTES)) {
+        throw new Error(`Invalid firmware size (${raw.length} bytes) for PY32F003F18P6TU.`);
+      }
+      const view = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
+      const sp = view.getUint32(0, true);
+      const reset = view.getUint32(4, true);
+      if (!(sp > 0x20000000 && sp <= 0x20002000) || (sp & 7) !== 0) {
+        throw new Error(`Invalid initial stack pointer ${hex(sp, 8)}.`);
+      }
+      if ((reset & 1) === 0 || reset - 1 < BASE_ADDR + VECTOR_BYTES || reset - 1 >= BASE_ADDR + raw.length - 1) {
+        throw new Error(`Invalid Thumb reset vector ${hex(reset, 8)}.`);
+      }
+      const rem = raw.length % 4;
+      if (rem === 0) {
+        return raw;
+      }
+      const padded = new Uint8Array(raw.length + (4 - rem));
+      padded.fill(0xFF);
+      padded.set(raw);
+      return padded;
+    }
+
+    async function sha256Hex(bytes) {
+      if (!crypto.subtle) {
+        return "";
+      }
+      const digest = await crypto.subtle.digest("SHA-256", bytes);
+      return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+    }
+
+    async function setFirmware(name, rawBytes) {
+      const data = validateAndPad(rawBytes);
+      firmware = { name, data };
+      elFwName.textContent = `${name} (${data.length.toLocaleString()} bytes)`;
+      const hash = await sha256Hex(data);
+      elFwHash.textContent = hash ? `SHA-256: ${hash}` : "";
+      elFlashBtn.disabled = busy || !("serial" in navigator);
+    }
+
+    async function loadBundledFirmware() {
+      elFlashBtn.disabled = true;
+      elFwName.textContent = "Loading bundled py32vox.bin...";
+      elFwHash.textContent = "";
+      try {
+        const res = await fetch("py32vox.bin", { cache: "no-cache" });
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status} loading py32vox.bin`);
+        }
+        const buf = new Uint8Array(await res.arrayBuffer());
+        await setFirmware("py32vox.bin (latest)", buf);
+      } catch (err) {
+        firmware = null;
+        elFwName.textContent = `Could not load py32vox.bin (${err.message}). Load a local .bin file instead.`;
+      }
+    }
+
+    /* Buffered Web Serial transport that never cancels the reader on timeouts. */
+    class SerialTransport {
+      constructor(port) {
+        this.port = port;
+        this.queue = [];
+        this.waiter = null;
+        this.closed = false;
+        this.reader = null;
+        this.writer = null;
+        this.pumpPromise = null;
+      }
+
+      async open() {
+        await this.port.open({
+          baudRate: 115200,
+          dataBits: 8,
+          parity: "even",
+          stopBits: 1,
+        });
+        this.writer = this.port.writable.getWriter();
+        this.reader = this.port.readable.getReader();
+        this.pumpPromise = this._pump();
+      }
+
+      async _pump() {
+        try {
+          while (!this.closed) {
+            const { value, done } = await this.reader.read();
+            if (done) {
+              break;
+            }
+            if (value && value.length) {
+              for (let i = 0; i < value.length; i++) {
+                this.queue.push(value[i]);
+              }
+              if (this.waiter) {
+                const wake = this.waiter;
+                this.waiter = null;
+                wake();
+              }
+            }
+          }
+        } catch (_) {
+          /* Reader aborted on close. */
+        } finally {
+          if (this.waiter) {
+            const wake = this.waiter;
+            this.waiter = null;
+            wake();
+          }
+        }
+      }
+
+      drain() {
+        const out = new Uint8Array(this.queue);
+        this.queue.length = 0;
+        return out;
+      }
+
+      async write(bytes) {
+        await this.writer.write(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes));
+      }
+
+      async readByte(timeoutMs) {
+        const deadline = performance.now() + timeoutMs;
+        while (this.queue.length === 0) {
+          const left = deadline - performance.now();
+          if (left <= 0 || this.closed) {
+            return null;
+          }
+          await new Promise((resolve) => {
+            const timer = setTimeout(() => {
+              if (this.waiter === done) {
+                this.waiter = null;
+              }
+              resolve();
+            }, left);
+            const done = () => {
+              clearTimeout(timer);
+              resolve();
+            };
+            this.waiter = done;
+          });
+        }
+        return this.queue.shift();
+      }
+
+      async readExact(count, timeoutMs) {
+        const out = new Uint8Array(count);
+        const deadline = performance.now() + timeoutMs;
+        for (let i = 0; i < count; i++) {
+          const left = deadline - performance.now();
+          const b = left > 0 ? await this.readByte(left) : null;
+          if (b === null) {
+            return out.subarray(0, i);
+          }
+          out[i] = b;
+        }
+        return out;
+      }
+
+      async close() {
+        this.closed = true;
+        try { if (this.reader) { await this.reader.cancel(); } } catch (_) {}
+        try { if (this.pumpPromise) { await this.pumpPromise; } } catch (_) {}
+        try { if (this.reader) { this.reader.releaseLock(); } } catch (_) {}
+        try { if (this.writer) { this.writer.releaseLock(); } } catch (_) {}
+        try { await this.port.close(); } catch (_) {}
+      }
+    }
+
+    async function waitAck(io, ctx, timeoutMs = 1500) {
+      const deadline = performance.now() + timeoutMs;
+      while (performance.now() < deadline) {
+        const b = await io.readByte(Math.max(1, deadline - performance.now()));
+        if (b === null) {
+          continue;
+        }
+        if (b === BUSY) {
+          continue;
+        }
+        if (b === ACK) {
+          return;
+        }
+        throw new Error(`${ctx}: expected ACK (0x79), got ${hex(b)}`);
+      }
+      throw new Error(`${ctx}: timeout waiting for ACK`);
+    }
+
+    async function sendCmd(io, cmd, ctx, timeoutMs = 1500) {
+      await io.write([cmd, (~cmd) & 0xFF]);
+      await waitAck(io, ctx, timeoutMs);
+    }
+
+    async function sendAddr(io, addr, ctx) {
+      const b0 = (addr >>> 24) & 0xFF;
+      const b1 = (addr >>> 16) & 0xFF;
+      const b2 = (addr >>> 8) & 0xFF;
+      const b3 = addr & 0xFF;
+      await io.write([b0, b1, b2, b3, b0 ^ b1 ^ b2 ^ b3]);
+      await waitAck(io, ctx);
+    }
+
+    async function flashDevice() {
+      if (!firmware || busy) {
+        return;
+      }
+      busy = true;
+      elFlashBtn.disabled = true;
+      elReloadBtn.disabled = true;
+      elLog.textContent = "";
+      setProgress(0, "Select serial port...");
+
+      let io = null;
+      try {
+        const port = await navigator.serial.requestPort();
+        io = new SerialTransport(port);
+        await io.open();
+        await sleep(50);
+        io.drain();
+
+        const data = firmware.data;
+        log(`Flashing ${firmware.name} (${data.length} bytes)...`);
+        setProgress(2, "Syncing ROM bootloader...");
+
+        /* Auto-baud sync with 0x7F, or recover if already synced. */
+        await io.write([0x7F]);
+        await sleep(50);
+        let r = io.drain();
+        if (r.length === 0) {
+          await io.write([0xFF]);
+          await sleep(50);
+          io.drain();
+        } else if (r[0] !== ACK && r[0] !== NACK) {
+          throw new Error(`SYNC 0x7F failed: got ${Array.from(r, (b) => hex(b)).join(" ")}`);
+        }
+
+        await io.write([0x02, 0xFD]);
+        await sleep(50);
+        r = io.drain();
+        if (r.length === 1 && r[0] === NACK) {
+          await io.write([0xFF]);
+          await sleep(50);
+          io.drain();
+          await io.write([0x02, 0xFD]);
+          await sleep(50);
+          r = io.drain();
+        }
+        if (!(r.length === 5 && r[0] === ACK && r[1] === 1 && r[4] === ACK)) {
+          throw new Error(`GET ID failed: got ${Array.from(r, (b) => hex(b)).join(" ") || "no reply"}`);
+        }
+        const pid = (r[2] << 8) | r[3];
+        log(`Connected: chip PID=${hex(pid, 4)}`);
+        if (pid !== EXPECTED_PID) {
+          throw new Error(`Unexpected PID ${hex(pid, 4)}. Flash unchanged.`);
+        }
+
+        /* Probe last word of 64 KiB flash before erasing. */
+        setProgress(5, "Checking 64 KiB flash range...");
+        try {
+          await sendCmd(io, 0x11, "Read memory");
+          await sendAddr(io, BASE_ADDR + FLASH_BYTES - 4, "Last word address");
+          await sendCmd(io, 3, "Last word length");
+          const tail = await io.readExact(4, 1500);
+          if (tail.length !== 4) {
+            throw new Error("Incomplete reply");
+          }
+        } catch (err) {
+          throw new Error(
+            `Cannot read 0x0800FFFC (${err.message}). Check readout protection, flash capacity, and UART wiring. Erase cancelled.`
+          );
+        }
+
+        log("Erasing flash...");
+        setProgress(8, "Erasing flash...");
+        await sendCmd(io, 0x44, "EXT_ERASE");
+        await io.write([0xFF, 0xFF, 0x00]);
+        await waitAck(io, "MASS_ERASE", 8000);
+        log("Erase OK");
+
+        const tWrite = performance.now();
+        for (let off = 0; off < data.length; off += BLOCK) {
+          const chunk = data.subarray(off, Math.min(off + BLOCK, data.length));
+          const n = chunk.length - 1;
+          let chk = n;
+          for (let i = 0; i < chunk.length; i++) {
+            chk ^= chunk[i];
+          }
+          const frame = new Uint8Array(chunk.length + 2);
+          frame[0] = n;
+          frame.set(chunk, 1);
+          frame[frame.length - 1] = chk;
+          const addr = BASE_ADDR + off;
+          await sendCmd(io, 0x31, `WRITE cmd @${hex(addr, 8)}`);
+          await sendAddr(io, addr, `WRITE addr @${hex(addr, 8)}`);
+          await io.write(frame);
+          await waitAck(io, `WRITE data @${hex(addr, 8)}`, 1500);
+          const pct = 10 + (45 * (off + chunk.length)) / data.length;
+          setProgress(pct, `Writing ${off + chunk.length} / ${data.length} B`);
+        }
+        log(`Write OK (${data.length} bytes in ${((performance.now() - tWrite) / 1000).toFixed(2)}s)`);
+
+        const tVerify = performance.now();
+        for (let off = 0; off < data.length; off += BLOCK) {
+          const sz = Math.min(BLOCK, data.length - off);
+          const addr = BASE_ADDR + off;
+          await sendCmd(io, 0x11, `READ cmd @${hex(addr, 8)}`);
+          await sendAddr(io, addr, `READ addr @${hex(addr, 8)}`);
+          await sendCmd(io, sz - 1, `READ len @${hex(addr, 8)}`);
+          const rb = await io.readExact(sz, 1500);
+          if (rb.length !== sz) {
+            throw new Error(`READ short @${hex(addr, 8)}: ${rb.length}/${sz}`);
+          }
+          for (let i = 0; i < sz; i++) {
+            if (rb[i] !== data[off + i]) {
+              throw new Error(
+                `Verify mismatch at ${hex(addr + i, 8)}: got ${hex(rb[i])}, expected ${hex(data[off + i])}`
+              );
+            }
+          }
+          const pct = 55 + (43 * (off + sz)) / data.length;
+          setProgress(pct, `Checking ${off + sz} / ${data.length} B`);
+        }
+        log(`Verify OK (100% byte-for-byte match in ${((performance.now() - tVerify) / 1000).toFixed(2)}s)`);
+
+        await sendCmd(io, 0x21, "GO cmd");
+        await sendAddr(io, BASE_ADDR, "GO addr");
+        log("GO 0x08000000 ACK -> firmware running.");
+        setProgress(100, "Done! Firmware is running.");
+      } catch (err) {
+        if (err && err.name === "NotFoundError") {
+          setProgress(0, "Port selection cancelled");
+          log("Cancelled.");
+        } else {
+          setProgress(100, "Flashing failed", true);
+          log(`ERROR: ${err.message || err}`);
+        }
+      } finally {
+        if (io) {
+          await io.close();
+        }
+        busy = false;
+        elFlashBtn.disabled = !firmware || !("serial" in navigator);
+        elReloadBtn.disabled = false;
+      }
+    }
+
+    elFileInput.addEventListener("change", async (ev) => {
+      const file = ev.target.files && ev.target.files[0];
+      if (!file) {
+        return;
+      }
+      try {
+        const raw = new Uint8Array(await file.arrayBuffer());
+        await setFirmware(file.name, raw);
+        setProgress(0, "Ready");
+      } catch (err) {
+        firmware = null;
+        elFlashBtn.disabled = true;
+        elFwName.textContent = err.message;
+        elFwHash.textContent = "";
+      }
+      ev.target.value = "";
+    });
+
+    elReloadBtn.addEventListener("click", loadBundledFirmware);
+    elFlashBtn.addEventListener("click", flashDevice);
+
+    if (!("serial" in navigator)) {
+      elUnsupported.style.display = "block";
+    }
+    loadBundledFirmware();
+  })();
+  </script>
+</body>
+</html>

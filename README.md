@@ -8,7 +8,7 @@ The board uses a 5 V supply and connects directly to compatible LPT ports. Two h
 | :---: | :---: |
 | [![py32vox in its snap-fit case with the orange MODE button](case/hero.jpg)](https://xrip.github.io/py32vox/docs/viewer.html) | [![Lid, MODE button, populated PCB and tray](case/exploded.jpg)](https://xrip.github.io/py32vox/docs/viewer.html) |
 
-**[Open the 3D viewer](https://xrip.github.io/py32vox/docs/viewer.html)** · [Print the case](case/print.3mf) · [Assembly guide](case/README.md)
+**[Open the 3D viewer](https://xrip.github.io/py32vox/docs/viewer.html)** · **[Web Flasher](https://xrip.github.io/py32vox/docs/flasher.html)** · [Print the case](case/print.3mf) · [Assembly guide](case/README.md)
 
 Drag to rotate the model. Select **Explode** to separate the parts, or use the slider to stop at any point. Select **PCB only** to inspect the components or **Copper** to follow the traces on each side.
 
@@ -254,9 +254,9 @@ nasm -f bin -I dos/ -Wall -Wno-reloc-abs-word -Werror -o dos/PY32VOX.COM dos/py3
 
 Disconnect the DB25 first. J4 shares PA2 and PA3 with D2 and D3. Use one 5 V supply. If J2 supplies power, leave the adapter power lead disconnected. Connect the grounds, PA2 to the adapter RX and PA3 to the adapter TX. The adapter RX must tolerate 5 V and its TX must supply at least 3.5 V for a logic high.
 
-1. Back up any firmware you need to keep. The script erases the entire flash.
+1. Back up any firmware you need to keep. Both flashers erase the entire flash.
 2. Hold PF4 (BOOT0) high during reset, then release it.
-3. Replace COM4 with your port. The script writes the image, checks each byte and sends the GO command.
+3. Open the [Web UART Flasher](https://xrip.github.io/py32vox/docs/flasher.html) in Chrome, Edge, or Opera to flash directly from the browser. Or run the Python CLI flasher below (replace `COM4` with your port).
 
 ```bash
 python tools/py32_flash.py COM4 build/release/py32vox.bin
