@@ -22,6 +22,7 @@ void Default_Handler(void);
 void EXTI0_1_IRQHandler(void);
 void EXTI4_15_IRQHandler(void);
 void TIM1_BRK_UP_TRG_COM_IRQHandler(void);
+void TIM14_IRQHandler(void);
 
 /* Cortex-M0+ vector table (16 core exceptions + 32 NVIC IRQs). */
 __attribute__((section(".vectors"), used))
@@ -34,7 +35,9 @@ const void *const g_vectors[48] = {
     [23]        = EXTI4_15_IRQHandler,            /* IRQ 7  */
     [24 ... 28] = Default_Handler,
     [29]        = TIM1_BRK_UP_TRG_COM_IRQHandler, /* IRQ 13 */
-    [30 ... 47] = Default_Handler
+    [30 ... 34] = Default_Handler,
+    [35]        = TIM14_IRQHandler,               /* IRQ 19 */
+    [36 ... 47] = Default_Handler
 };
 
 void Default_Handler(void) {

@@ -239,9 +239,46 @@ void midi_synth_reset(midi_synth_t *m) {
     }
 }
 
-static uint32_t alloc_voice_slot(const midi_synth_t *m) {
-    uint32_t valid_mask = (1u << MIDI_MAX_VOICES) - 1u;
+static midi_voice_t *find_voice(midi_synth_t *m, uint8_t ch, uint8_t note) {
+#if defined(__arm__) && !defined(MIDI_REFERENCE)
+    _Static_assert(sizeof(midi_voice_t) == 32 && offsetof(midi_voice_t, channel) == 0 &&
+                   offsetof(midi_voice_t, note) == 1, "MIDI key layout");
+    extern midi_voice_t *midi_find_m0(midi_voice_t *, uint32_t, uint32_t);
+    return midi_find_m0(m->voice, m->active_mask, ch | ((uint32_t)note << 8));
+#else
+    for (uint32_t mask = m->active_mask; mask; mask &= mask - 1u) {
+        midi_voice_t *v = &m->voice[midi_ctz32(mask)];
+        if (v->channel == ch && v->note == note) return v;
+    }
+    return NULL;
+#endif
+}
+
+/* The index breaks equal-score ties in the same order as the linear scan. */
+static inline __attribute__((always_inline)) void update_rank(midi_synth_t *m, uint32_t slot) {
+    const midi_voice_t *v = &m->voice[slot];
+    uint32_t group = v->channel == 9u ? 2u : (v->sustain_level || v->attack_target);
+    uint32_t score = (group << 8) | v->velocity;
+    m->rank_key[slot] = (score << 21) | (slot << 16) | ((uint32_t)v->note << 8) | v->channel;
+}
+
+static uint32_t alloc_voice_slot(midi_synth_t *m, uint8_t ch, uint8_t note) {
+    const uint32_t valid_mask = (1u << MIDI_MAX_VOICES) - 1u;
+#if defined(__arm__) && !defined(MIDI_REFERENCE)
+    _Static_assert(MIDI_MAX_VOICES == 24, "MIDI rank table layout");
+    extern uint32_t midi_choose_m0(const uint32_t *, uint32_t);
+    if (m->active_mask == valid_mask) {
+        return midi_choose_m0(m->rank_key, ch | ((uint32_t)note << 8));
+    }
+#endif
+    midi_voice_t *previous = find_voice(m, ch, note);
+    if (previous) {
+        m->active_mask &= ~(1u << (previous - m->voice));
+    }
     uint32_t free_mask = (~m->active_mask) & valid_mask;
+#if defined(__arm__) && !defined(MIDI_REFERENCE)
+    return midi_ctz32(free_mask);
+#else
     if (free_mask != 0u) {
         return midi_ctz32(free_mask);
     }
@@ -262,6 +299,7 @@ static uint32_t alloc_voice_slot(const midi_synth_t *m) {
         }
     }
     return best;
+#endif
 }
 
 static void release_voice(midi_synth_t *m, uint32_t slot) {
@@ -276,6 +314,7 @@ static void release_voice(midi_synth_t *m, uint32_t slot) {
             v->velocity = (uint8_t)(v->velocity - ((v->velocity >> 2) | 1u));
         }
         set_gain_ramp(v);
+        update_rank(m, slot);
     }
 }
 
@@ -306,25 +345,17 @@ static void update_channel_gain(midi_synth_t *m, uint8_t ch) {
                 }
             }
         }
+        update_rank(m, i);
     }
 }
 
+/* Keep the dispatcher's register saves off the incomplete-message path. */
+__attribute__((noinline))
 static void midi_dispatch(midi_synth_t *m, uint8_t status, uint8_t d1, uint8_t d2) {
     uint8_t ch = status & 0x0Fu;
     uint8_t cmd = status >> 4;
 
     if (cmd == 0x9u && d2 != 0u) {
-        /* Retrigger same channel + note cleanly. */
-        uint32_t mask = m->active_mask;
-        while (mask != 0u) {
-            uint32_t i = midi_ctz32(mask);
-            mask &= ~(1u << i);
-            if (m->voice[i].channel == ch && m->voice[i].note == d1) {
-                m->active_mask &= ~(1u << i);
-                break;
-            }
-        }
-
         uint8_t dt = DRUM_T_GENERIC;
         if (ch == 9u) {
             dt = (d1 >= 35u && d1 <= 81u) ? k_drum_type_map[d1 - 35u] : DRUM_T_GENERIC;
@@ -341,7 +372,7 @@ static void midi_dispatch(midi_synth_t *m, uint8_t status, uint8_t d1, uint8_t d
             }
         }
 
-        uint32_t slot = alloc_voice_slot(m);
+        uint32_t slot = alloc_voice_slot(m, ch, d1);
         midi_voice_t *v = &m->voice[slot];
         v->channel = ch;
         v->note = d1;
@@ -390,21 +421,17 @@ static void midi_dispatch(midi_synth_t *m, uint8_t status, uint8_t d1, uint8_t d
             v->u.mel.gain_q8 = 0;
             v->u.mel.gain_inc = (int32_t)v->velocity;
         }
+        update_rank(m, slot);
         m->active_mask |= (1u << slot);
         return;
     }
 
     if (cmd == 0x8u || cmd == 0x9u) {
-        uint32_t mask = m->active_mask;
-        while (mask != 0u) {
-            uint32_t i = midi_ctz32(mask);
-            mask &= ~(1u << i);
-            if (m->voice[i].channel == ch && m->voice[i].note == d1) {
-                m->voice[i].held = 0u;
-                if ((m->sustain_mask & (1u << ch)) == 0u) {
-                    release_voice(m, i);
-                }
-                break;
+        midi_voice_t *v = find_voice(m, ch, d1);
+        if (v) {
+            v->held = 0u;
+            if ((m->sustain_mask & (1u << ch)) == 0u) {
+                release_voice(m, (uint32_t)(v - m->voice));
             }
         }
         return;
@@ -540,56 +567,47 @@ static void midi_dispatch(midi_synth_t *m, uint8_t status, uint8_t d1, uint8_t d
 }
 
 void midi_synth_write_byte(midi_synth_t *m, uint8_t byte) {
+    if (byte < 0x80u) {
+        /* SysEx and system-common status clear running status. */
+        uint8_t len = m->msg_len;
+        if (!len) {
+            if (!m->run_status) return;
+            len = chan_msg_len(m->run_status);
+            m->msg_len = len;
+            m->msg_pos = 1;
+        }
+        m->msg[m->msg_pos++] = byte;
+        if (m->msg_pos == len) {
+            m->msg_len = 0;
+            if (m->msg[0] < 0xF0u) {
+                midi_dispatch(m, m->msg[0], m->msg[1], len == 3u ? m->msg[2] : 0u);
+            }
+        }
+        return;
+    }
+
     /* System real-time bytes (0xF8..0xFF) never affect running status or SysEx. */
     if (byte >= 0xF8u) {
         return;
     }
     if (byte == 0xF0u) {
-        m->in_sysex = 1u;
         m->run_status = 0u;
         m->msg_len = 0u;
         return;
     }
     if (byte == 0xF7u) {
-        m->in_sysex = 0u;
         return;
     }
-    if (m->in_sysex) {
-        if ((byte & 0x80u) == 0u) {
-            return;
-        }
-        m->in_sysex = 0u;
+    m->msg[0] = byte;
+    m->msg_pos = 1u;
+    if (byte < 0xF0u) {
+        m->run_status = byte;
+        m->msg_len = chan_msg_len(byte);
+    } else {
+        m->run_status = 0u;
+        m->msg_len = (byte == 0xF2u) ? 3u : ((byte == 0xF1u || byte == 0xF3u) ? 2u : 0u);
     }
-
-    if ((byte & 0x80u) != 0u) {
-        m->msg[0] = byte;
-        m->msg_pos = 1u;
-        if (byte < 0xF0u) {
-            m->run_status = byte;
-            m->msg_len = chan_msg_len(byte);
-        } else {
-            m->run_status = 0u;
-            m->msg_len = (byte == 0xF2u) ? 3u : ((byte == 0xF1u || byte == 0xF3u) ? 2u : 0u);
-        }
-        return;
-    }
-
-    if (m->msg_len == 0u) {
-        if (m->run_status == 0u) {
-            return;
-        }
-        m->msg[0] = m->run_status;
-        m->msg_pos = 1u;
-        m->msg_len = chan_msg_len(m->run_status);
-    }
-
-    m->msg[m->msg_pos++] = byte;
-    if (m->msg_pos >= m->msg_len) {
-        if (m->msg[0] < 0xF0u) {
-            midi_dispatch(m, m->msg[0], m->msg[1], (m->msg_len == 3u) ? m->msg[2] : 0u);
-        }
-        m->msg_len = 0u;
-    }
+    return;
 }
 
 void midi_synth_write_cmd(midi_synth_t *m, uint8_t cmd) {
@@ -614,6 +632,15 @@ static inline int32_t drum_metal(midi_synth_t *m) {
     return hp >> 1;
 }
 
+#if defined(__arm__) && !defined(MIDI_REFERENCE)
+_Static_assert(MIDI_BLOCK_SAMPLES == 16 &&
+               sizeof(k_midi_waves[0]) == 1024, "MIDI block and wave layout");
+_Static_assert(offsetof(midi_voice_t, pan_l_q8) == 8 && offsetof(midi_voice_t, pan_r_q8) == 10 &&
+               offsetof(midi_voice_t, phase) == 16 && offsetof(midi_voice_t, phase_inc) == 20 &&
+               offsetof(midi_voice_t, u.mel.gain_q8) == 24 &&
+               offsetof(midi_voice_t, u.mel.gain_inc) == 28, "MIDI voice layout");
+extern void midi_melodic16_m0(midi_voice_t *v, const int16_t *wave, int32_t *left, int32_t *right);
+#else
 /* Render 16 samples of one centered melodic voice into mono buffer (leaf .ramfunc). */
 __attribute__((section(".ramfunc"), noinline))
 static void midi_melodic_center16(midi_voice_t *v, int32_t acc[MIDI_BLOCK_SAMPLES]) {
@@ -659,6 +686,7 @@ static void midi_melodic_pan16(midi_voice_t *v,
     v->phase = phase;
     v->u.mel.gain_q8 = gain;
 }
+#endif
 
 /* Render 16 samples of one percussion voice in Flash so drum switch runs once per block. */
 __attribute__((noinline))
@@ -830,6 +858,7 @@ void midi_synth_render16(midi_synth_t *m,
                 v->velocity = (uint8_t)(v->velocity - (((uint32_t)(v->velocity - v->sustain_level) >> v->decay_shift) | 1u));
             }
             set_gain_ramp(v);
+            update_rank(m, idx);
             if (v->velocity == 0u && v->u.mel.gain_q8 < 256) {
                 uint8_t sustained = (v->held != 0u || (m->sustain_mask & (1u << v->channel)) != 0u) &&
                                     (k_gm_env[m->chan[v->channel].program & 0x7Fu].sustain_level != 0u);
@@ -841,11 +870,16 @@ void midi_synth_render16(midi_synth_t *m,
         }
         v->sample_pos = (uint16_t)(spos + MIDI_BLOCK_SAMPLES);
 
-        if (v->pan_l_q8 == 256u && v->pan_r_q8 == 256u) {
+        uint32_t center = v->pan_l_q8 == 256u && v->pan_r_q8 == 256u;
+#if defined(__arm__) && !defined(MIDI_REFERENCE)
+        midi_melodic16_m0(v, k_midi_waves[v->timbre], center ? acc_m : acc_l, center ? NULL : acc_r);
+#else
+        if (center) {
             midi_melodic_center16(v, acc_m);
         } else {
             midi_melodic_pan16(v, acc_l, acc_r);
         }
+#endif
     } while (active != 0u);
 
     for (uint32_t i = 0u; i < MIDI_BLOCK_SAMPLES; ++i) {

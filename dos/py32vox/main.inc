@@ -77,7 +77,6 @@ main:
         call puts
         jmp .no_prev_tsr
 .unload_err:
-        mov dx, msg_unload_fail
         jmp exit_err_msg
 
 .no_prev_tsr:
@@ -230,12 +229,9 @@ do_unload:
         jmp exit_err_msg
 .have_res:
         call unload_resident
-        jc .fail
+        jc exit_err_msg
         mov dx, msg_unloaded
         jmp exit_ok_msg
-.fail:
-        mov dx, msg_unload_fail
-        jmp exit_err_msg
 
 do_list:
         mov dx, msg_list

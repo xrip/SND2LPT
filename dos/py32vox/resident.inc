@@ -123,15 +123,19 @@ qemm_entry:
         cmp dx, ax
         pop ax
         jae qemm_chain
-        jmp short emm386_io_handler
+        ; QEMM supplies the client's DS. Use our resident segment here only.
+        push ds
+        push cs
+        pop ds
+        jmp short dispatch_io
 qemm_chain:
         jmp far [cs:qemm_next]
 
 ; EMM386 I/O trap callback (DX=port, CL bit 2: 1=OUT 0=IN, AL=data)
 emm386_io_handler:
+        ; EMM386 supplies a writable data selector. Its CS alias is read-only.
         push ds
-        push cs
-        pop ds
+dispatch_io:
         push dx
         sub dx, [cfg_base_port]
         call word [cfg_dispatch]

@@ -121,6 +121,11 @@ void vox_delay_us(uint16_t us) {
 void vox_hal_init(void) {
     clock_init_48m();
 
+    /* Free-running core clock for debounce. SysTick interrupts stay off. */
+    PY32_SYST_RVR = 0xFFFFFFu;
+    PY32_SYST_CVR = 0u;
+    PY32_SYST_CSR = 5u;
+
     PY32_RCC->IOPENR  |= PY32_RCC_GPIOAEN | PY32_RCC_GPIOBEN | PY32_RCC_GPIOFEN;
     PY32_RCC->APBENR1 |= PY32_RCC_TIM3EN;
     PY32_RCC->APBENR2 |= PY32_RCC_TIM1EN | PY32_RCC_TIM14EN;
@@ -150,6 +155,8 @@ void vox_hal_init(void) {
 
     /* Free-running 16-bit cycle counter on TIM14 (48 MHz, 1 tick = 20.83 ns). */
     PY32_TIM14->CR1 = 0u;
+    PY32_TIM14->DIER = 0u;
+    PY32_TIM14->CCMR1 = 0u;
     PY32_TIM14->PSC = 0u;
     PY32_TIM14->ARR = 0xFFFFu;
     PY32_TIM14->EGR = 1u;
@@ -185,11 +192,12 @@ void vox_hal_init(void) {
     PY32_TIM1->CR1 = (1u << 7) | 1u;
     PY32_TIM3->CR1 = (1u << 7) | 1u;
 
-    /* NVIC priorities: LPT EXTI = 0 (highest, never miss PC writes), Audio TIM1 = 1. */
+    /* EXTI starts ACK and TIM14 ends it. Neither handler may preempt the other. */
     PY32_NVIC_IPR(1) = (PY32_NVIC_IPR(1) & 0x00FF00FFu);           /* IRQ 5, 7 = prio 0 */
     PY32_NVIC_IPR(3) = (PY32_NVIC_IPR(3) & ~0x0000FF00u) | (0x40u << 8); /* IRQ 13 = prio 1 */
+    PY32_NVIC_IPR(4) &= 0x00FFFFFFu;                             /* IRQ 19 = prio 0 */
 
     vox_exti_disable_all();
-    PY32_NVIC_ISER = (1u << PY32_IRQ_EXTI0_1) | (1u << PY32_IRQ_EXTI4_15) | (1u << PY32_IRQ_TIM1_UP);
+    PY32_NVIC_ISER = (1u << PY32_IRQ_EXTI0_1) | (1u << PY32_IRQ_EXTI4_15) | (1u << PY32_IRQ_TIM1_UP) | (1u << PY32_IRQ_TIM14);
     PY32_TIM1->DIER = 1u;
 }

@@ -1,6 +1,6 @@
 /* Copyright 2026 (c) Ilya Maslennikov aka xrip (https://xrip.ru) */
 /*
- * Pure-C fixed-point Tandy SN76489 (NCR8496) and CMS 2x SAA1099 synthesizers.
+ * Fixed-point Tandy SN76489 (NCR8496) and CMS 2x SAA1099 synthesizers.
  * Derived from Aaron Giles' BSD-3-clause square.cpp (DREAMM / PicoGUS / picovox).
  */
 
@@ -131,7 +131,7 @@ int16_t tandy_synth_sample(tandy_synth_t *s) {
 /* ((14318181 / 4) << 24) / 48000 = 1251349317 (exact 32-bit numerator, shifted by octave). */
 #define SAA_STEP_NUM    ((uint32_t)((((uint64_t)(14318181u / 4u)) << 24u) / PY32VOX_SYNTH_RATE_HZ))
 
-static const uint8_t k_saa_env[8][32] = {
+const uint8_t k_saa_env[8][32] = {
     {  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
     { 15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15, 15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15 },
     { 15,14,13,12,11,10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0,  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
@@ -248,8 +248,10 @@ static void saa_write_reg(saa1099_t *s, uint8_t reg, uint8_t data) {
     }
     case 0x08u: case 0x09u: case 0x0Au: case 0x0Bu: case 0x0Cu: case 0x0Du: {
         uint8_t ch = reg & 7u;
-        s->voice[ch].frequency = data;
-        saa_update_voice_step(s, ch);
+        if (s->voice[ch].frequency != data) {
+            s->voice[ch].frequency = data;
+            saa_update_voice_step(s, ch);
+        }
         break;
     }
     case 0x10u: case 0x11u: case 0x12u: {
@@ -308,14 +310,6 @@ static void saa_write_reg(saa1099_t *s, uint8_t reg, uint8_t data) {
     }
 }
 
-static inline uint32_t saa_step_voice(saa_voice_t *v, uint32_t nbit_sh) {
-    uint32_t pos = v->pos + v->step;
-    v->pos = pos;
-    uint32_t sh = ((pos >> 31) << 2) | nbit_sh;
-    uint32_t out = ((uint32_t)v->out_lut >> sh) & 3u;
-    return (out != 0u) ? (v->lr_half << (out - 1u)) : 0u;
-}
-
 void cms_synth_reset(cms_synth_t *c) {
     c->addr[0] = 0u;
     c->addr[1] = 0u;
@@ -337,6 +331,28 @@ void cms_synth_write(cms_synth_t *c, uint8_t chip_idx, uint8_t is_addr, uint8_t 
     } else {
         saa_write_reg(&c->chip[idx], c->addr[idx], data);
     }
+}
+
+#if defined(__arm__) && !defined(CMS_REFERENCE)
+_Static_assert(offsetof(cms_synth_t, chip) == 4 && sizeof(saa1099_t) == 148 &&
+               offsetof(saa1099_t, enable) == 0 && offsetof(saa1099_t, sync) == 1 &&
+               offsetof(saa1099_t, voice) == 4 && offsetof(saa1099_t, noise) == 100 &&
+               offsetof(saa1099_t, env) == 132, "CMS chip layout");
+_Static_assert(sizeof(saa_voice_t) == 16 && offsetof(saa_voice_t, lr_half) == 0 &&
+               offsetof(saa_voice_t, step) == 4 && offsetof(saa_voice_t, pos) == 8 &&
+               offsetof(saa_voice_t, out_lut) == 15, "CMS voice layout");
+_Static_assert(sizeof(saa_noise_t) == 16 && offsetof(saa_noise_t, step) == 4 &&
+               offsetof(saa_noise_t, pos) == 8 && offsetof(saa_noise_t, prng) == 12 &&
+               sizeof(saa_env_t) == 8 && offsetof(saa_env_t, frac) == 0 &&
+               offsetof(saa_env_t, type) == 4 && offsetof(saa_env_t, step) == 5 &&
+               offsetof(saa_env_t, vol_reg) == 6, "CMS noise and envelope layout");
+#else
+static inline uint32_t saa_step_voice(saa_voice_t *v, uint32_t nbit_sh) {
+    uint32_t pos = v->pos + v->step;
+    v->pos = pos;
+    uint32_t sh = ((pos >> 31) << 2) | nbit_sh;
+    uint32_t out = ((uint32_t)v->out_lut >> sh) & 3u;
+    return v->lr_half * out;
 }
 
 __attribute__((section(".ramfunc")))
@@ -383,3 +399,4 @@ void cms_synth_sample(cms_synth_t *c, int16_t *out_l, int16_t *out_r) {
     *out_l = (int16_t)((int32_t)(lr & 0xFFFFu) - 23040);
     *out_r = (int16_t)((int32_t)(lr >> 16) - 23040);
 }
+#endif

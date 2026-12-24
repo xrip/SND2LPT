@@ -9,12 +9,23 @@ if len(sys.argv) < 3:
 PORT = sys.argv[1]
 BIN_PATH = sys.argv[2]
 BASE_ADDR = 0x08000000
+FLASH_BYTES = 64 * 1024
+VECTOR_BYTES = 48 * 4
+EXPECTED_PID = 0x0440
 BLOCK = 128
 ACK = 0x79
 NACK = 0x1F
 BUSY = 0xAA
 
-data = open(BIN_PATH, "rb").read()
+with open(BIN_PATH, "rb") as image:
+    data = image.read(FLASH_BYTES + 1)
+if not VECTOR_BYTES < len(data) <= FLASH_BYTES:
+    sys.exit("Invalid firmware size for PY32F003F18P6TU")
+sp, reset = struct.unpack_from("<II", data)
+if not 0x20000000 < sp <= 0x20002000 or sp & 7:
+    sys.exit(f"Invalid initial stack pointer 0x{sp:08X}")
+if not reset & 1 or not BASE_ADDR + VECTOR_BYTES <= reset - 1 < BASE_ADDR + len(data) - 1:
+    sys.exit(f"Invalid Thumb reset vector 0x{reset:08X}")
 if len(data) % 4:
     data += b"\xFF" * (4 - (len(data) % 4))
 print(f"Flashing {BIN_PATH} ({len(data)} bytes) to {PORT}...")
@@ -75,10 +86,24 @@ with serial.Serial(PORT, 115200, bytesize=8, parity=serial.PARITY_EVEN, stopbits
         ser.flush()
         time.sleep(0.05)
         r = ser.read(ser.in_waiting or 8)
-    if not (len(r) >= 5 and r[0] == ACK and r[-1] == ACK):
+    if not (len(r) == 5 and r[0] == ACK and r[1] == 1 and r[-1] == ACK):
         raise RuntimeError(f"GET ID failed: {r.hex()}")
     pid = (r[2] << 8) | r[3]
     print(f"Connected: chip PID=0x{pid:04X}")
+
+    if pid != EXPECTED_PID:
+        sys.exit(f"Unexpected PID 0x{pid:04X}. Flash unchanged.")
+
+    # The PID alone does not identify the flash capacity.
+    try:
+        send_cmd(ser, 0x11, "Read memory")
+        send_addr(ser, BASE_ADDR + FLASH_BYTES - 4, "Last word address")
+        send_cmd(ser, 3, "Last word length")
+        if len(ser.read(4)) != 4:
+            raise RuntimeError("Incomplete reply")
+    except RuntimeError as error:
+        sys.exit(f"Cannot read 0x0800FFFC ({error}). Check readout protection, "
+                 "flash capacity and UART connection. Erase cancelled.")
 
     print("Erasing Flash...")
     send_cmd(ser, 0x44, "EXT_ERASE")

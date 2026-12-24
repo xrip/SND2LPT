@@ -31,8 +31,7 @@ static volatile uint16_t g_cmd_tail;
 
 /* Stereo audio ring buffer filled in main loop and consumed in TIM1 ISR (prio 1). */
 #define AUDIO_BUF_MASK (PY32VOX_AUDIO_BUF_SIZE - 1u)
-static volatile uint16_t g_audio_l[PY32VOX_AUDIO_BUF_SIZE];
-static volatile uint16_t g_audio_r[PY32VOX_AUDIO_BUF_SIZE];
+static volatile uint32_t g_audio[PY32VOX_AUDIO_BUF_SIZE];
 static volatile uint8_t  g_audio_head;
 static volatile uint8_t  g_audio_tail;
 
@@ -56,11 +55,16 @@ static uint8_t           g_opl2_addr;
 
 /* Mode switch debounce state (PF4 button + PCVX.COM LPT sequence). */
 static uint8_t           g_btn_state;
-static uint16_t          g_btn_hold_ticks;
+static uint8_t           g_btn_candidate;
+static uint32_t          g_btn_since;
+/* Cumulative counts remain available to the debugger across mode changes. */
+static volatile uint32_t g_cmd_dropped;
+static volatile uint32_t g_audio_underruns;
 static uint8_t           g_pcvx_armed;
 
-static inline uint16_t s16_to_u16(int16_t s) {
-    return (uint16_t)((uint32_t)(int32_t)s + 32768u);
+static inline uint32_t stereo_frame(int16_t left, int16_t right) {
+    /* Convert both signed lanes to offset binary in one operation. */
+    return ((uint16_t)left | ((uint32_t)(uint16_t)right << 16)) ^ 0x80008000u;
 }
 
 static inline uint32_t median3_u8(uint32_t a, uint32_t b, uint32_t c) {
@@ -76,6 +80,8 @@ static inline void cmd_fifo_push_isr(uint16_t word) {
     if (next != g_cmd_tail) {
         g_cmd_fifo[g_cmd_head] = word;
         g_cmd_head = next;
+    } else {
+        g_cmd_dropped++;
     }
 }
 
@@ -142,11 +148,10 @@ void EXTI4_15_IRQHandler(void) {
             if ((pf & 1u) != 0u) {
                 cmd_fifo_push_isr((uint16_t)d);
                 lpt_set_ack(0u);
-                uint16_t t0 = (uint16_t)PY32_TIM14->CNT;
-                uint16_t wait_8us = (uint16_t)(g_vox_pwm_arr - (g_vox_pwm_arr >> 2));
-                while ((uint16_t)((uint16_t)PY32_TIM14->CNT - t0) < wait_8us) {
-                }
-                lpt_set_ack(1u);
+                /* End the ACK pulse by compare so audio can run during the wait. */
+                PY32_TIM14->CCR1 = (uint16_t)(PY32_TIM14->CNT + (g_vox_pwm_arr + 1u) * 3u / 4u);
+                PY32_TIM14->SR = 0u;
+                PY32_TIM14->DIER = 2u;
             }
         } else if (dev == VOX_DEV_CMS) {
             /* CMSLPT: PF0=A0 (1=addr, 0=data), PB7=/CS1 (active LOW), PF1=/CS2 (active LOW). */
@@ -196,6 +201,15 @@ void EXTI4_15_IRQHandler(void) {
 }
 
 __attribute__((section(".ramfunc")))
+void TIM14_IRQHandler(void) {
+    if (PY32_TIM14->SR & PY32_TIM14->DIER & 2u) {
+        PY32_TIM14->DIER = 0u;
+        PY32_TIM14->SR = 0u;
+        lpt_set_ack(1u);
+    }
+}
+
+__attribute__((section(".ramfunc")))
 void TIM1_BRK_UP_TRG_COM_IRQHandler(void) {
     /* TIM1 enables only UIE. Clear SR directly in this leaf ISR. */
     PY32_TIM1->SR = 0u;
@@ -207,10 +221,14 @@ void TIM1_BRK_UP_TRG_COM_IRQHandler(void) {
         /* Synth devices consume the audio ring buffer (OPL2 32 kHz, TND/CMS 48 kHz, MIDI 24 kHz). */
         uint8_t tail = g_audio_tail;
         if (tail == g_audio_head) {
+            g_audio_underruns++;
+            PY32_TIM1->CCR3 = (g_vox_pwm_arr + 1u) >> 1;
+            PY32_TIM3->CCR2 = (g_vox_pwm_arr + 1u) >> 1;
             return;
         }
-        out_l = g_audio_l[tail];
-        out_r = g_audio_r[tail];
+        uint32_t frame = g_audio[tail];
+        out_l = (uint16_t)frame;
+        out_r = (uint16_t)(frame >> 16);
         g_audio_tail = (uint8_t)((tail + 1u) & AUDIO_BUF_MASK);
     } else if (dev == VOX_DEV_COVOX || dev == VOX_DEV_FTL) {
         /* 96 kHz direct DAC with 3-sample median glitch filter. */
@@ -253,6 +271,9 @@ static void vox_device_select(vox_dev_id_t dev) {
     vox_exti_disable_all();
     PY32_TIM1->DIER &= ~1u;
 
+    PY32_TIM14->DIER = 0u;
+    PY32_TIM14->SR = 0u;
+    PY32_NVIC_ICPR = 1u << PY32_IRQ_TIM14;
     g_active_dev = dev;
     g_cmd_head = 0u;
     g_cmd_tail = 0u;
@@ -342,12 +363,13 @@ static void vox_device_select(vox_dev_id_t dev) {
 void vox_devices_init(vox_dev_id_t initial_dev) {
     /* Latch initial PF4 state so holding BOOT0 HIGH during ISP boot does not switch mode. */
     g_btn_state = (uint8_t)vox_button_pressed();
-    g_btn_hold_ticks = 0u;
+    g_btn_candidate = g_btn_state;
     vox_device_select(initial_dev);
 }
 
 static void drain_cmd_fifo(vox_dev_id_t dev) {
-    while (g_cmd_tail != g_cmd_head) {
+    /* Leave time for audio even when the host keeps writing. */
+    for (unsigned n = 0; n < 16u && g_cmd_tail != g_cmd_head; ++n) {
         uint16_t word = g_cmd_fifo[g_cmd_tail];
         g_cmd_tail = (uint16_t)((g_cmd_tail + 1u) & CMD_FIFO_MASK);
 
@@ -414,19 +436,22 @@ static uint32_t pcvx_seq_active(void) {
 }
 
 static void poll_mode_inputs(void) {
-    /* 1. Hardware mode button on PF4 (active HIGH -> cycle 0..7 on press). */
-    if (vox_button_pressed()) {
-        if (!g_btn_state && ++g_btn_hold_ticks > 800u) {
-            g_btn_state = 1u;
-            vox_dev_id_t next = (vox_dev_id_t)((g_active_dev + 1u) % VOX_DEV_COUNT);
-            vox_device_select(next);
+    /* Accept both press and release after 20 ms, independent of rendering load. */
+    uint8_t pressed = (uint8_t)vox_button_pressed();
+    if (pressed != g_btn_candidate) {
+        g_btn_candidate = pressed;
+        g_btn_since = PY32_SYST_CVR;
+    } else if (pressed != g_btn_state) {
+        uint32_t elapsed = (g_btn_since - PY32_SYST_CVR) & 0xFFFFFFu;
+        if (elapsed >= (g_vox_pwm_arr + 1u) * (PY32VOX_PWM_CARRIER_HZ / 50u)) {
+            g_btn_state = pressed;
+            if (pressed) {
+                vox_device_select((vox_dev_id_t)((g_active_dev + 1u) % VOX_DEV_COUNT));
+            }
         }
-    } else {
-        g_btn_state = 0u;
-        g_btn_hold_ticks = 0u;
     }
 
-    /* 2. PCVX.COM LPT sequence: STROBE=1, AUTOFEED=0, INIT=1, SELIN=0. */
+    /* PCVX.COM LPT sequence: STROBE=1, AUTOFEED=0, INIT=1, SELIN=0. */
     if (pcvx_seq_active()) {
         if (!g_pcvx_armed) {
             vox_delay_us(50u);
@@ -454,7 +479,9 @@ void vox_device_poll(void) {
         return;
     }
 
-    drain_cmd_fifo(dev);
+    if (g_cmd_tail != g_cmd_head) {
+        drain_cmd_fifo(dev);
+    }
 
     if (dev == VOX_DEV_OPL2 || dev == VOX_DEV_MIDI) {
         /* Render OPL2 and MIDI in 16-sample blocks whenever 16 slots are free in audio FIFO. */
@@ -469,9 +496,8 @@ void vox_device_poll(void) {
             }
             uint8_t h = g_audio_head;
             for (uint32_t i = 0u; i < OPL2F_BLOCK_SAMPLES; ++i) {
-                uint16_t ul = s16_to_u16(blk_l[i]);
-                g_audio_l[h] = ul;
-                g_audio_r[h] = (dev == VOX_DEV_OPL2) ? ul : s16_to_u16(blk_r[i]);
+                int16_t right = (dev == VOX_DEV_OPL2) ? blk_l[i] : blk_r[i];
+                g_audio[h] = stereo_frame(blk_l[i], right);
                 h = (uint8_t)((h + 1u) & AUDIO_BUF_MASK);
             }
             g_audio_head = h;
@@ -479,17 +505,15 @@ void vox_device_poll(void) {
         return;
     }
 
-    uint8_t next = (uint8_t)((g_audio_head + 1u) & AUDIO_BUF_MASK);
+    uint8_t h = g_audio_head;
+    uint8_t next = (uint8_t)((h + 1u) & AUDIO_BUF_MASK);
     uint32_t max_burst = 8u;
     while (next != g_audio_tail && max_burst-- > 0u) {
-        drain_cmd_fifo(dev);
         if (dev == VOX_DEV_TANDY || dev == VOX_DEV_SID) {
             int16_t s = (dev == VOX_DEV_TANDY)
                 ? tandy_synth_sample(&g_synth.tandy)
                 : sid_synth_sample(&g_synth.sid);
-            uint16_t u = s16_to_u16(s);
-            g_audio_l[g_audio_head] = u;
-            g_audio_r[g_audio_head] = u;
+            g_audio[h] = stereo_frame(s, s);
         } else {
             int16_t l = 0, r = 0;
             if (dev == VOX_DEV_CMS) {
@@ -497,10 +521,13 @@ void vox_device_poll(void) {
             } else if (dev == VOX_DEV_AY) {
                 ay_synth_sample(&g_synth.ay, &l, &r);
             }
-            g_audio_l[g_audio_head] = s16_to_u16(l);
-            g_audio_r[g_audio_head] = s16_to_u16(r);
+            g_audio[h] = stereo_frame(l, r);
         }
-        g_audio_head = next;
-        next = (uint8_t)((g_audio_head + 1u) & AUDIO_BUF_MASK);
+        h = next;
+        g_audio_head = h;
+        next = (uint8_t)((h + 1u) & AUDIO_BUF_MASK);
+        if (g_cmd_tail != g_cmd_head) {
+            drain_cmd_fifo(dev);
+        }
     }
 }

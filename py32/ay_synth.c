@@ -17,12 +17,12 @@ static const uint32_t k_ay_duty[9] = {
 };
 
 /* MAME YM2149/AY8930 16-step and 32-step resistor-ladder volume tables (0..4095). */
-static const uint16_t k_ay_vol16[16] = {
+const uint16_t k_ay_vol16[16] = {
        0u,   27u,   48u,   69u,  102u,  139u,  201u,  271u,
      392u,  529u,  764u, 1028u, 1496u, 2035u, 2991u, 4095u
 };
 
-static const uint16_t k_ay_vol32[32] = {
+const uint16_t k_ay_vol32[32] = {
        0u,    8u,   19u,   35u,   45u,   56u,   66u,   77u,
       92u,  110u,  127u,  146u,  175u,  209u,  241u,  278u,
      334u,  399u,  463u,  537u,  644u,  770u,  894u, 1034u,
@@ -39,6 +39,19 @@ static inline int16_t ay_sat_s16(int32_t x) {
     return (int16_t)x;
 }
 
+/* Bit 31 marks envelope channels. Only those need a multiply at sample time. */
+static void update_mix(ay8930_chip_t *c, unsigned ch) {
+    uint32_t pan = c->pan_l[ch] | ((uint32_t)c->pan_r[ch] << 16);
+    unsigned reg = c->regs[8u + ch];
+    unsigned envelope = ay_is_expanded(c) ? 32u : 16u;
+    if (reg & envelope) {
+        c->mix[ch] = pan | 0x80000000u;
+    } else {
+        uint32_t amp = ay_is_expanded(c) ? k_ay_vol32[reg & 31u] : k_ay_vol16[reg & 15u];
+        c->mix[ch] = ((amp * pan) >> 3) & 0x1FFF1FFFu;
+    }
+}
+
 /* Update Covox Sound Master Chip 0 stereo routing from AY Port A (R14) and Port B (R15). */
 static void csm_update_routing(ay8930_chip_t *c) {
     uint8_t a = (c->regs[7] & 0x40u) ? c->regs[14] : 0x88u;
@@ -52,6 +65,9 @@ static void csm_update_routing(ay8930_chip_t *c) {
     c->pan_r[1] = (b & 0x10u) ? vr : 0u;
     c->pan_l[2] = (b & 0x80u) ? vl : 0u;
     c->pan_r[2] = (b & 0x80u) ? vr : 0u;
+    for (unsigned ch = 0; ch < 3; ++ch) {
+        update_mix(c, ch);
+    }
 }
 
 static void ay_env_set_shape(ay_env_t *e, uint8_t shape) {
@@ -72,6 +88,7 @@ static void ay_chip_init(ay8930_chip_t *c, uint8_t is_csm) {
     c->rng = 1u;
     for (uint32_t i = 0u; i < 3u; ++i) {
         c->tone[i].duty = 4u;
+        c->waveform[i] = 0xAAAAAAAAu;
     }
     if (is_csm) {
         c->regs[15] = 0xE0u;
@@ -90,6 +107,21 @@ void ay_synth_reset(ay_synth_t *s) {
     s->pcm_sample = 0x80u;
 }
 
+/* Store ceil(65536 / period) - 1 so period one fits in 16 bits.
+ * For cnt < 256 and period <= 112, rounding the Q16 reciprocal up
+ * adds less than 1/period to the quotient. Truncation is exact. */
+#define AY_RECIP(n) (65535u / (n))
+#define AY_RECIP8(n) AY_RECIP(n), AY_RECIP(n+1), AY_RECIP(n+2), AY_RECIP(n+3), \
+                     AY_RECIP(n+4), AY_RECIP(n+5), AY_RECIP(n+6), AY_RECIP(n+7)
+const uint16_t k_ay_recip[] = {
+    65535u, 65535u, AY_RECIP(2), AY_RECIP(3), AY_RECIP(4), AY_RECIP(5), AY_RECIP(6), AY_RECIP(7),
+    AY_RECIP8(8), AY_RECIP8(16), AY_RECIP8(24), AY_RECIP8(32), AY_RECIP8(40),
+    AY_RECIP8(48), AY_RECIP8(56), AY_RECIP8(64), AY_RECIP8(72), AY_RECIP8(80),
+    AY_RECIP8(88), AY_RECIP8(96), AY_RECIP8(104), AY_RECIP(112)
+};
+#undef AY_RECIP8
+#undef AY_RECIP
+
 static void ay_write_reg(ay8930_chip_t *c, uint8_t r, uint8_t v, uint8_t is_csm) {
     if ((r & 0x0Fu) == 13u) {
         r = 13u;
@@ -105,13 +137,21 @@ static void ay_write_reg(ay8930_chip_t *c, uint8_t r, uint8_t v, uint8_t is_csm)
     case 5u: {
         uint8_t ch = (uint8_t)(r >> 1);
         uint8_t hi = (uint8_t)(c->regs[(ch << 1) + 1u] & (ay_is_expanded(c) ? 0xFFu : 0x0Fu));
-        c->tone[ch].period = (uint16_t)(c->regs[ch << 1] | ((uint16_t)hi << 8));
+        uint16_t period = (uint16_t)(c->regs[ch << 1] | ((uint16_t)hi << 8));
+        c->tone[ch].period = period;
+        c->tone[ch].reciprocal = period <= 112u ? (uint16_t)(k_ay_recip[period] + 1u) : 0u;
         break;
     }
+    case 8u:
+    case 9u:
+    case 10u:
+        update_mix(c, r - 8u);
+        break;
     case 7u:
     case 14u:
     case 15u:
-        if (is_csm) {
+        /* An input port affects routing only when R7 switches it to output. */
+        if (is_csm && (r == 7u || (c->regs[7] & (r == 14u ? 0x40u : 0x80u)))) {
             csm_update_routing(c);
         }
         break;
@@ -149,7 +189,10 @@ static void ay_write_reg(ay8930_chip_t *c, uint8_t r, uint8_t v, uint8_t is_csm)
     case 23u:
     case 24u: {
         uint8_t d = v & 0x0Fu;
-        c->tone[r - 22u].duty = (d > 8u) ? 8u : d;
+        unsigned ch = r - 22u;
+        c->tone[ch].duty = (d > 8u) ? 8u : d;
+        /* A mode change also writes R22..R24. Compatibility uses the phase low bit. */
+        c->waveform[ch] = ay_is_expanded(c) ? k_ay_duty[c->tone[ch].duty] : 0xAAAAAAAAu;
         break;
     }
     default:
@@ -180,39 +223,57 @@ static inline void ay_rng_tick(ay8930_chip_t *c) {
     c->rng = (r >> 1) | (((r ^ (r >> 2)) & 1u) << 16);
 }
 
+#if !defined(__arm__) || defined(AY_REFERENCE)
+static inline uint32_t ay_steps(uint32_t cnt, uint32_t period) {
+    if (cnt < 256u && period <= 112u) {
+        return (cnt * (k_ay_recip[period] + 1u)) >> 16;
+    }
+    if (cnt < 2u * period) {
+        return 1u;
+    }
+    /* A register write can reduce the period while the counter is high. */
+    return cnt / period;
+}
+
 __attribute__((section(".ramfunc"), noinline))
 static void ay_step_env(ay_env_t *e, uint32_t ticks) {
-    if (e->holding != 0u) {
-        return;
-    }
     uint32_t cnt = e->count + ticks;
     uint32_t per = (e->period == 0u) ? 1u : (uint32_t)e->period;
     if (cnt < per) {
         e->count = cnt;
         return;
     }
-    do {
-        cnt -= per;
-        e->step--;
-        if (e->step < 0) {
-            if (e->hold != 0u) {
-                if (e->alt != 0u) {
-                    e->attack ^= 0x1Fu;
-                }
-                e->holding = 1u;
-                e->step = 0;
-                cnt = 0u;
-                break;
-            }
-            if (e->alt != 0u && ((uint32_t)e->step & 0x20u) != 0u) {
-                e->attack ^= 0x1Fu;
-            }
-            e->step &= 0x1F;
-        }
-    } while (cnt >= per);
-    e->count = cnt;
+    uint32_t steps = ay_steps(cnt, per);
+    uint32_t phase = (uint32_t)e->step - steps;
+    if (e->hold && steps > (uint32_t)e->step) {
+        e->holding = 1u;
+        e->count = 0u;
+        phase = 32u; /* A held envelope crosses exactly one boundary. */
+    } else {
+        e->count = cnt - steps * per;
+    }
+    if (e->alt && (phase & 32u)) {
+        e->attack ^= 31u;
+    }
+    e->step = (int8_t)(phase & 31u);
     e->vol = (uint8_t)((uint32_t)e->step ^ e->attack);
 }
+
+#else
+_Static_assert(sizeof(ay_tone_t) == 12 && offsetof(ay_tone_t, count) == 0 &&
+               offsetof(ay_tone_t, period) == 4 && offsetof(ay_tone_t, duty_pos) == 6 &&
+               offsetof(ay_tone_t, output) == 7 && offsetof(ay_tone_t, reciprocal) == 10,
+               "AY tone layout");
+_Static_assert(sizeof(ay_env_t) == 12 && offsetof(ay_env_t, count) == 0 &&
+               offsetof(ay_env_t, period) == 4 && offsetof(ay_env_t, step) == 6 &&
+               offsetof(ay_env_t, vol) == 7 && offsetof(ay_env_t, hold) == 8 &&
+               offsetof(ay_env_t, alt) == 9 && offsetof(ay_env_t, attack) == 10 &&
+               offsetof(ay_env_t, holding) == 11, "AY envelope layout");
+_Static_assert(offsetof(ay8930_chip_t, env[0].vol) == 43 &&
+               offsetof(ay8930_chip_t, mix) == 124 && offsetof(ay8930_chip_t, waveform) == 136, "AY mixer layout");
+_Static_assert(AY_STEP_Q16 >= 65536u && AY_STEP_Q16 <= 7u * 65536u, "AY tick range");
+extern uint32_t ay_mix_m0(ay8930_chip_t *chip, uint32_t ticks, uint32_t mixer, uint32_t expanded);
+#endif
 
 /* Advance one AY8930 chip by ticks internal cycles and return packed [R:16|L:16]. */
 __attribute__((section(".ramfunc"), noinline))
@@ -224,7 +285,22 @@ static uint32_t ay_chip_step_mix(ay8930_chip_t *c, uint32_t ticks) {
         nper = 1u;
     }
     uint32_t ncnt = (uint32_t)c->noise_cnt + ticks;
-    if (ncnt >= nper) {
+    if (nper == 1u && ncnt <= 15u &&
+        (!expanded || (c->regs[25] | c->regs[26]) <= 1u)) {
+        /* Compatibility mode clocks the LFSR on every second noise tick.
+         * Expanded mode clocks it on every tick when the threshold is 0 or 1. */
+        uint32_t shifts = expanded ? ncnt : (ncnt + c->noise_pre) >> 1;
+        c->noise_pre ^= ncnt & 1u;
+        if (expanded) {
+            c->noise_out ^= ncnt & 1u;
+            c->noise_val = 0u;
+        }
+        /* Up to 15 feedback bits use only the original 17-bit state and bit-2 tap. */
+        uint32_t r = c->rng;
+        uint32_t feedback = (r ^ (r >> 2)) & ((1u << shifts) - 1u);
+        c->rng = (r >> shifts) | (feedback << (17u - shifts));
+        ncnt = 0u;
+    } else if (ncnt >= nper) {
         do {
             ncnt -= nper;
             c->noise_pre ^= 1u;
@@ -242,28 +318,37 @@ static uint32_t ay_chip_step_mix(ay8930_chip_t *c, uint32_t ticks) {
     }
     c->noise_cnt = (uint16_t)ncnt;
 
-    ay_step_env(&c->env[0], ticks);
-    if (expanded) {
-        ay_step_env(&c->env[1], ticks);
-        ay_step_env(&c->env[2], ticks);
+    uint32_t noise = expanded ? c->noise_out : (c->rng & 1u);
+    /* Bits 0 and 3 gate tone and noise for the current channel. */
+    uint32_t mixer = c->regs[7] | (noise ? 0x38u : 0u);
+#if defined(__arm__) && !defined(AY_REFERENCE)
+    return ay_mix_m0(c, ticks, mixer, expanded);
+#else
+    for (unsigned ch = 0; ch < (expanded ? 3u : 1u); ++ch) {
+        ay_env_t *e = &c->env[ch];
+        if (e->holding) {
+            continue;
+        }
+        if (e->period <= 1u && !e->hold && !e->alt) {
+            e->step = (int8_t)((e->step - e->count - ticks) & 31u);
+            e->count = 0u;
+            e->vol = e->step ^ e->attack;
+        } else {
+            ay_step_env(e, ticks);
+        }
     }
 
-    uint32_t tone_inc = expanded ? (ticks << 4) : ticks;
-    uint32_t n_out = expanded ? (uint32_t)(c->noise_out & 1u) : (uint32_t)(c->rng & 1u);
-    uint32_t mix_reg = c->regs[7];
-    uint32_t sum_l = 0u;
-    uint32_t sum_r = 0u;
+    uint32_t increment = expanded ? (ticks << 4) : ticks;
+    uint32_t sum = 0u;
 
-    for (uint32_t ch = 0u; ch < 3u; ++ch) {
+    for (uint32_t ch = 0u; ch < 3u; ++ch, mixer >>= 1) {
         ay_tone_t *t = &c->tone[ch];
-        uint32_t cnt = t->count + tone_inc;
-        uint32_t per = (t->period == 0u) ? 1u : (uint32_t)t->period;
+        uint32_t cnt = t->count + increment;
+        uint32_t per = t->period ? t->period : 1u;
         if (cnt >= per) {
-            uint32_t dpos = t->duty_pos;
-            do {
-                cnt -= per;
-                dpos = (dpos - 1u) & 0x1Fu;
-            } while (cnt >= per);
+            uint32_t steps = ay_steps(cnt, per);
+            cnt -= steps * per;
+            uint32_t dpos = (t->duty_pos - steps) & 31u;
             t->duty_pos = (uint8_t)dpos;
             t->output = expanded
                 ? (uint8_t)((k_ay_duty[t->duty] >> dpos) & 1u)
@@ -271,24 +356,25 @@ static uint32_t ay_chip_step_mix(ay8930_chip_t *c, uint32_t ticks) {
         }
         t->count = cnt;
 
-        uint32_t en = ((uint32_t)t->output | ((mix_reg >> ch) & 1u)) &
-                      (n_out | ((mix_reg >> (ch + 3u)) & 1u));
-        if (en != 0u) {
-            uint32_t vreg = c->regs[8u + ch];
-            uint32_t amp;
-            if (expanded) {
-                uint32_t lvl = (vreg & 0x20u) ? (uint32_t)c->env[ch].vol : (vreg & 0x1Fu);
-                amp = k_ay_vol32[lvl];
-            } else {
-                uint32_t lvl = (vreg & 0x10u) ? ((uint32_t)c->env[0].vol >> 1) : (vreg & 0x0Fu);
-                amp = k_ay_vol16[lvl];
-            }
-            sum_l += (amp * (uint32_t)c->pan_l[ch]) >> 3;
-            sum_r += (amp * (uint32_t)c->pan_r[ch]) >> 3;
+        if (((mixer | t->output) & 9u) != 9u) {
+            continue;
         }
+        uint32_t vreg = c->regs[8u + ch];
+        uint32_t amp;
+        if (expanded) {
+            uint32_t lvl = (vreg & 0x20u) ? c->env[ch].vol : (vreg & 0x1Fu);
+            amp = k_ay_vol32[lvl];
+        } else {
+            uint32_t lvl = (vreg & 0x10u) ? (c->env[0].vol >> 1) : (vreg & 0x0Fu);
+            amp = k_ay_vol16[lvl];
+        }
+        /* Both products fit in 16 bits. Mask out the bits that cross lanes. */
+        uint32_t pan = c->pan_l[ch] | ((uint32_t)c->pan_r[ch] << 16);
+        sum += ((amp * pan) >> 3) & 0x1FFF1FFFu;
     }
 
-    return (sum_r << 16) | (sum_l & 0xFFFFu);
+    return sum;
+#endif
 }
 
 void ay_synth_sample(ay_synth_t *s, int16_t *out_l, int16_t *out_r) {
