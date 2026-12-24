@@ -122,7 +122,7 @@ main:
         call is_386
         jnc .cpu_ok
         mov dx, msg_no386
-        jmp exit_err_msg
+        jmp exit_ok_msg
 .cpu_ok:
         cmp byte [found_free_id], 0
         jne .have_id
@@ -252,28 +252,42 @@ exit_err_msg:
         mov ax, 0x4C01
         int 0x21
 
-; CF=0 if 386+, CF=1 if 8086/286
+; Detect 386+ CPU (CF=0 if 386+, CF=1 if 8086/8088/186/286)
+; 8086/186 hardwire FLAGS[15:12]=1111b; 286 hardwires [15:12]=0000b; 386+ writes NT/IOPL.
 is_386:
         pushf
-        pop ax
-        mov bx, ax
-        or ax, 0x3000           ; IOPL bits writable only on 386+ in real/V86 mode
+        pop bx
+        mov ax, bx
+        and ax, 0x0FFF          ; try clearing bits 12..15
         push ax
         popf
         pushf
         pop ax
+        and ax, 0xF000
+        cmp ax, 0xF000          ; all 1s -> 8086/8088/186
+        je .not_386
+        mov ax, bx
+        or ax, 0x7000           ; try setting NT + IOPL (bits 12..14)
+        push ax
+        popf
+        pushf
+        pop ax
+        test ax, 0x7000         ; all 0s -> 286 real mode
+        jz .not_386
         push bx
         popf
-        test ax, 0x3000
-        jnz .ok
-        stc
-        ret
-.ok:
         clc
         ret
+.not_386:
+        push bx
+        popf
+        stc
+        ret
 
-; Scan AMIS INT 2Dh safely (checks for NULL IVT vector first)
+; Scan AMIS INT 2Dh safely (skips on 8086/286 and when IVT vector is NULL)
 scan_amis:
+        call is_386
+        jc .ret_none
         mov ax, 0x352D
         int 0x21
         mov ax, es
@@ -282,6 +296,7 @@ scan_amis:
         ; INT 2Dh is unhooked (0000:0000): ID 0 is free and no TSR is loaded
         mov byte [found_free_id], 1
         mov byte [free_amis_id], 0
+.ret_none:
         push ds
         pop es
         ret

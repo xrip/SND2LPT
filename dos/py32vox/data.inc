@@ -111,7 +111,7 @@ msg_unloaded:     db 'PY32VOX TSR unloaded.', 13, 10, '$'
 msg_not_loaded:   db 'PY32VOX TSR is not loaded.', 13, 10, '$'
 msg_unload_fail:  db 'Error: Could not unload PY32VOX TSR.', 13, 10, '$'
 msg_no_lpt:       db 'Error: Selected LPT port not present.', 13, 10, '$'
-msg_no386:        db 'Error: TSR requires 386+ CPU (use NOTSR for mode switch only).', 13, 10, '$'
+msg_no386:        db '8086/286 CPU: hardware mode switched without TSR (TSR requires 386+).', 13, 10, '$'
 msg_no_emm:       db 'Error: TSR requires EMM386 4.46+ or QEMM 7.03+ (use NOTSR for mode only).', 13, 10, '$'
 msg_no_amis:      db 'Error: No free AMIS multiplex ID.', 13, 10, '$'
 
