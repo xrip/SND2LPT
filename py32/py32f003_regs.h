@@ -1,3 +1,4 @@
+/* Copyright 2026 (c) Ilya Maslennikov aka xrip (https://xrip.ru) */
 #ifndef PY32F003_REGS_H
 #define PY32F003_REGS_H
 

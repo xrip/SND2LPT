@@ -1,3 +1,4 @@
+/* Copyright 2026 (c) Ilya Maslennikov aka xrip (https://xrip.ru) */
 /*
  * Hand-tuned ARMv6-M (Cortex-M0+) Thumb-1 OPL2 (YM3812) kernels in 0-WS .ramfunc SRAM.
  *

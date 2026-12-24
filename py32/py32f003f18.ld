@@ -1,3 +1,4 @@
+/* Copyright 2026 (c) Ilya Maslennikov aka xrip (https://xrip.ru) */
 MEMORY
 {
     FLASH (rx)  : ORIGIN = 0x08000000, LENGTH = 64K

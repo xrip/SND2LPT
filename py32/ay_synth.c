@@ -1,3 +1,4 @@
+/* Copyright 2026 (c) Ilya Maslennikov aka xrip (https://xrip.ru) */
 /* Dual AY8930 (Covox Sound Master + Dual AY-3-8910) synthesizer at 32 kHz. */
 
 #include <stddef.h>

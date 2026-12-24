@@ -1,3 +1,4 @@
+; Copyright 2026 (c) Ilya Maslennikov aka xrip (https://xrip.ru)
 ; Mode 6: CMSLPT / Game Blaster (base+0..15, INIT fall + detection latch)
 
 cms_detect:     db 0

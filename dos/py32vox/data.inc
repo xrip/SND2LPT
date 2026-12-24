@@ -1,3 +1,4 @@
+; Copyright 2026 (c) Ilya Maslennikov aka xrip (https://xrip.ru)
 ; Transient data: device table, CLI tokens, and user messages
 
 dev_emm386:     db 'EMMXXXX0', 0
@@ -116,6 +117,7 @@ msg_no_emm:       db 'Error: TSR requires EMM386 4.46+ or QEMM 7.03+ (use NOTSR 
 msg_no_amis:      db 'Error: No free AMIS multiplex ID.', 13, 10, '$'
 
 msg_usage:      db 'PY32VOX 2.0 - Mode switcher and port-trapping TSR for py32vox (modes 0..9)', 13, 10
+                db 'Copyright 2026 (c) Ilya Maslennikov aka xrip (https://xrip.ru)', 13, 10
                 db 'Usage: PY32VOX [LPT1|LPT2|LPT3|ADDRxxx] [SET] <DEVICE> [PORTxxx] [ENT] [NOTSR]', 13, 10
                 db '       PY32VOX STATUS | UNLOAD | LIST | HELP', 13, 10
                 db 'Examples: PY32VOX OPL2             PY32VOX SID 280 ENT', 13, 10

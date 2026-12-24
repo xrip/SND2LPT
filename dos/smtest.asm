@@ -1,3 +1,4 @@
+; Copyright 2026 (c) Ilya Maslennikov aka xrip (https://xrip.ru)
 ; SMTEST.COM - Covox Sound Master (AY8930 + DAC) test utility for DOS
 ; Assemble: nasm -f bin -o SMTEST.COM smtest.asm
 ;

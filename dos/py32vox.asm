@@ -1,3 +1,4 @@
+; Copyright 2026 (c) Ilya Maslennikov aka xrip (https://xrip.ru)
 ; PY32VOX.COM - Universal DOS mode switcher and port-trapping TSR for py32vox
 ; Assemble from dos/:
 ;   nasm -f bin -Wall -Wno-reloc-abs-word -Werror -o PY32VOX.COM py32vox.asm

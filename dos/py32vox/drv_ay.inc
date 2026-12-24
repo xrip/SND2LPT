@@ -1,3 +1,4 @@
+; Copyright 2026 (c) Ilya Maslennikov aka xrip (https://xrip.ru)
 ; Mode 9: Covox Sound Master / AY8930 + DAC (base+0..15, SELIN/INIT fall)
 
 ay_index:       db 0

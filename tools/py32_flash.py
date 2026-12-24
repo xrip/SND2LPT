@@ -1,3 +1,4 @@
+# Copyright 2026 (c) Ilya Maslennikov aka xrip (https://xrip.ru)
 # Flash, byte-verify, and run a binary on PY32F003 via UART ROM bootloader.
 import sys, struct, time, serial
 

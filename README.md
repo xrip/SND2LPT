@@ -238,6 +238,7 @@ The separate `bench` branch (`cmake --preset bench`) provides the UART benchmark
 
 ## License and Credits
 
+- Copyright 2026 (c) Ilya Maslennikov aka xrip (https://xrip.ru).
 - Licensed under the **GNU General Public License v3.0** ([LICENSE](LICENSE)).
 - Inspired by [picovox](https://github.com/picovox/picovox) (LPT protocol and `PCVX.COM` mode-switch specification).
 - `py32/wf_rom.h` is the log-sine lookup table from **Nuked-OPL3-fast** (Nuke.YKT / Tony Gies, LGPL-2.1+).

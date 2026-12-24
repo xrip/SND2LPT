@@ -1,3 +1,4 @@
+/* Copyright 2026 (c) Ilya Maslennikov aka xrip (https://xrip.ru) */
 /* Innovation SSI-2001 (MOS 6581 SID) synthesizer at 32 kHz for PY32F003. */
 
 #include <stddef.h>

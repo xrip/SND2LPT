@@ -1,3 +1,4 @@
+# Copyright 2026 (c) Ilya Maslennikov aka xrip (https://xrip.ru)
 cmake_minimum_required(VERSION 3.21)
 
 if(NOT DEFINED CMAKE_TOOLCHAIN_FILE)

@@ -1,3 +1,4 @@
+; Copyright 2026 (c) Ilya Maslennikov aka xrip (https://xrip.ru)
 ; Transient entry point, mode switch, status/unload/list/help, 8086 helpers
 
 REQ_SET    equ 0

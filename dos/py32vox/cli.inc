@@ -1,3 +1,4 @@
+; Copyright 2026 (c) Ilya Maslennikov aka xrip (https://xrip.ru)
 ; Command-line parser, hex parser, and console output helpers (8086-safe)
 
 parse_cmdline:

@@ -1,3 +1,4 @@
+; Copyright 2026 (c) Ilya Maslennikov aka xrip (https://xrip.ru)
 ; Mode 8: Innovation SSI-2001 / MOS 6581 SID (base+0..31, SELIN fall)
 
 sid_last_bus:   db 0

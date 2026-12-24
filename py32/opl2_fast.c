@@ -1,3 +1,4 @@
+/* Copyright 2026 (c) Ilya Maslennikov aka xrip (https://xrip.ru) */
 /*
  * Block-rendered integer YM3812 (OPL2) synthesizer at 32 kHz for 48 MHz Cortex-M0+.
  * Renders 16 samples per block. The active_mask bitfield skips silent channels in 0 cycles.

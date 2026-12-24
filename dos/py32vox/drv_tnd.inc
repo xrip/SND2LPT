@@ -1,3 +1,4 @@
+; Copyright 2026 (c) Ilya Maslennikov aka xrip (https://xrip.ru)
 ; Mode 5: TNDLPT / Tandy 3-Voice (base+0, INIT rise with PF0=1, ACK handshake)
 
 tnd_dispatch:

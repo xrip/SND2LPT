@@ -1,3 +1,4 @@
+/* Copyright 2026 (c) Ilya Maslennikov aka xrip (https://xrip.ru) */
 #include <stdint.h>
 #include "py32vox_devices.h"
 #include "py32vox_hal.h"

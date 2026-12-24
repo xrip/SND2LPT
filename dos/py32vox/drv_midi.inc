@@ -1,3 +1,4 @@
+; Copyright 2026 (c) Ilya Maslennikov aka xrip (https://xrip.ru)
 ; Mode 7: DreamBlaster S2P / MPU-401 UART (base+0..1, INIT rise)
 
 mpu_uart:       db 0

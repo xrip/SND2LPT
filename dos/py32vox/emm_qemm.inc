@@ -1,3 +1,4 @@
+; Copyright 2026 (c) Ilya Maslennikov aka xrip (https://xrip.ru)
 ; EMM386 4.46+ and QEMM 7.03+ I/O virtualization install and unload (386+ only)
 
 ; Unload resident instance at [res_seg]:[res_cfg_off]. CF=0 ok, CF=1 fail.

@@ -1,3 +1,4 @@
+/* Copyright 2026 (c) Ilya Maslennikov aka xrip (https://xrip.ru) */
 #ifndef PY32VOX_SID_TABLES_H
 #define PY32VOX_SID_TABLES_H
 

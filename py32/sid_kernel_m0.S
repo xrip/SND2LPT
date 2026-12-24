@@ -1,3 +1,4 @@
+/* Copyright 2026 (c) Ilya Maslennikov aka xrip (https://xrip.ru) */
 /*
  * Thumb-1 .ramfunc 2x-oversampled nonlinear MOS 6581 SVF filter kernel for Cortex-M0+.
  *

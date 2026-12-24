@@ -1,3 +1,4 @@
+; Copyright 2026 (c) Ilya Maslennikov aka xrip (https://xrip.ru)
 ; Mode 4: OPL2LPT / AdLib (base+0..1, INIT fall, PF0=0 addr / PF0=1 data)
 
 opl_addr:       db 0

@@ -1,3 +1,4 @@
+; Copyright 2026 (c) Ilya Maslennikov aka xrip (https://xrip.ru)
 ; Resident core: AMIS INT 2Dh hook, config block, EMM386/QEMM traps, LPT pulse
 
 CONTROL_SEND    equ 0x0E

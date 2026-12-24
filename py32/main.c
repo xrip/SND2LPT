@@ -1,3 +1,4 @@
+/* Copyright 2026 (c) Ilya Maslennikov aka xrip (https://xrip.ru) */
 /*
  * py32vox — Bare-metal LPT audio card emulator for PY32F003F18P6TU (48 MHz Cortex-M0+).
  * Emulates Covox, Stereo-On-1, FTL, Disney Sound Source, OPL2LPT, TNDLPT, and CMSLPT.

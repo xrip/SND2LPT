@@ -1,3 +1,4 @@
+# Copyright 2026 (c) Ilya Maslennikov aka xrip (https://xrip.ru)
 set(CMAKE_SYSTEM_NAME Generic)
 set(CMAKE_SYSTEM_PROCESSOR arm)
 set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)

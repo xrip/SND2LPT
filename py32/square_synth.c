@@ -1,3 +1,4 @@
+/* Copyright 2026 (c) Ilya Maslennikov aka xrip (https://xrip.ru) */
 /*
  * Pure-C fixed-point Tandy SN76489 (NCR8496) and CMS 2x SAA1099 synthesizers.
  * Derived from Aaron Giles' BSD-3-clause square.cpp (DREAMM / PicoGUS / picovox).

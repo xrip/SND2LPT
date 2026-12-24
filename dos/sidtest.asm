@@ -1,3 +1,4 @@
+; Copyright 2026 (c) Ilya Maslennikov aka xrip (https://xrip.ru)
 ; SIDTEST.COM - Innovation SSI-2001 (MOS 6581 SID at 0x280) test utility
 ; Assemble: nasm -f bin -Wall -Wno-reloc-abs-word -Werror -o SIDTEST.COM sidtest.asm
 ;

@@ -1,3 +1,4 @@
+/* Copyright 2026 (c) Ilya Maslennikov aka xrip (https://xrip.ru) */
 /* 24-voice General MIDI wavetable and drum synthesizer at 24 kHz for PY32F003. */
 
 #include <stddef.h>
