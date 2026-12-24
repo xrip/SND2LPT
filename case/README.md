@@ -63,4 +63,4 @@ The [assembly viewer](../docs/viewer.html) uses the three STL files directly. Th
 
 The generator checks the plastic parts against each other, the USB clearance envelopes and the supplied board assembly. It checks each STL for a single closed volume. Omitting the board file skips the board fit check.
 
-The clearances are nominal. The KiCad DB25 model uses straight pins as a substitute for solder cups. The breakout is a clearance envelope. Verify the actual connector, printed clips and button travel on the first print.
+The clearances are nominal. The KiCad DB25 model uses straight pins as a substitute for solder cups. The breakout is a clearance envelope. Check the actual connector, printed clips and button travel on the first print.

@@ -30,7 +30,7 @@
 #define PY32VOX_SYNTH_RATE_HZ   48000u
 
 #define PY32VOX_CMD_FIFO_SIZE   256u  /* Power of two. */
-#define PY32VOX_AUDIO_BUF_SIZE  64u   /* Stereo frames, power of two. */
+#define PY32VOX_AUDIO_BUF_SIZE  128u  /* Stereo frames, power of two. */
 
 typedef enum {
     VOX_DEV_COVOX  = 0,

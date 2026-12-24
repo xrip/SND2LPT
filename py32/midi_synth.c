@@ -172,11 +172,13 @@ static inline int16_t midi_sat_s16(int32_t x) {
 }
 
 static inline uint16_t pan_left_q8(uint8_t pan) {
-    return (pan <= 64u) ? 256u : (uint16_t)((((uint32_t)(127u - pan) * 260u) + 32u) >> 6);
+    if (pan <= 64u) { return 256u; }
+    uint32_t x = 127u - (uint32_t)pan;
+    return (uint16_t)((x << 2) + ((x + 8u) >> 4));
 }
 
 static inline uint16_t pan_right_q8(uint8_t pan) {
-    return (pan >= 64u) ? 256u : (uint16_t)((((uint32_t)pan * 256u) + 32u) >> 6);
+    return (pan >= 64u) ? 256u : (uint16_t)((uint32_t)pan << 2);
 }
 
 static uint16_t calc_pitch_bend_q14(uint32_t bend, uint8_t bend_range) {
@@ -237,7 +239,9 @@ static uint8_t melodic_velocity(const midi_synth_t *m, uint8_t ch, uint8_t note,
     const gm_env_t *env = &k_gm_env[c->program & 0x7Fu];
     uint32_t v = (chan_level(c) * (uint32_t)vel) >> 7;
     v = (v * (uint32_t)env->gain) >> 7;
-    v = (v * note_gain_q8(note, wave_id)) >> 8;
+    if (note < 60u) {
+        v = (v * note_gain_q8(note, wave_id)) >> 8;
+    }
     return (v > 255u) ? 255u : (uint8_t)v;
 }
 
@@ -903,6 +907,12 @@ static void midi_drum_block16(midi_synth_t *m, midi_voice_t *v, uint32_t bit,
     }
 }
 
+static inline void midi_zero16(int32_t buf[MIDI_BLOCK_SAMPLES]) {
+    for (uint32_t i = 0u; i < MIDI_BLOCK_SAMPLES; ++i) {
+        buf[i] = 0;
+    }
+}
+
 void midi_synth_render16(midi_synth_t *m,
                          int16_t out_l[MIDI_BLOCK_SAMPLES],
                          int16_t out_r[MIDI_BLOCK_SAMPLES]) {
@@ -918,11 +928,7 @@ void midi_synth_render16(midi_synth_t *m,
     int32_t acc_l[MIDI_BLOCK_SAMPLES];
     int32_t acc_r[MIDI_BLOCK_SAMPLES];
     int32_t acc_m[MIDI_BLOCK_SAMPLES];
-    for (uint32_t i = 0u; i < MIDI_BLOCK_SAMPLES; ++i) {
-        acc_l[i] = 0;
-        acc_r[i] = 0;
-        acc_m[i] = 0;
-    }
+    uint32_t used = 0u; /* bit 0: mono acc_m, bit 1: stereo acc_l/acc_r */
 
     do {
         uint32_t idx = midi_ctz32(active);
@@ -931,6 +937,12 @@ void midi_synth_render16(midi_synth_t *m,
 
         midi_voice_t *v = &m->voice[idx];
         if (v->channel == 9u) {
+            uint32_t center = v->pan_l_q8 == 256u && v->pan_r_q8 == 256u;
+            if (center) {
+                if ((used & 1u) == 0u) { midi_zero16(acc_m); used |= 1u; }
+            } else if ((used & 2u) == 0u) {
+                midi_zero16(acc_l); midi_zero16(acc_r); used |= 2u;
+            }
             midi_drum_block16(m, v, bit, acc_l, acc_r, acc_m);
             continue;
         }
@@ -960,21 +972,44 @@ void midi_synth_render16(midi_synth_t *m,
         }
         v->sample_pos = (uint16_t)(spos + MIDI_BLOCK_SAMPLES);
 
-        uint32_t center = v->pan_l_q8 == 256u && v->pan_r_q8 == 256u;
+        if (v->pan_l_q8 == 256u && v->pan_r_q8 == 256u) {
+            if ((used & 1u) == 0u) { midi_zero16(acc_m); used |= 1u; }
 #if defined(__arm__) && !defined(MIDI_REFERENCE)
-        midi_melodic16_m0(v, k_midi_waves[v->timbre], center ? acc_m : acc_l, center ? NULL : acc_r);
+            midi_melodic16_m0(v, k_midi_waves[v->timbre], acc_m, NULL);
 #else
-        if (center) {
             midi_melodic_center16(v, acc_m);
-        } else {
-            midi_melodic_pan16(v, acc_l, acc_r);
-        }
 #endif
+        } else {
+            if ((used & 2u) == 0u) { midi_zero16(acc_l); midi_zero16(acc_r); used |= 2u; }
+#if defined(__arm__) && !defined(MIDI_REFERENCE)
+            midi_melodic16_m0(v, k_midi_waves[v->timbre], acc_l, acc_r);
+#else
+            midi_melodic_pan16(v, acc_l, acc_r);
+#endif
+        }
     } while (active != 0u);
 
-    for (uint32_t i = 0u; i < MIDI_BLOCK_SAMPLES; ++i) {
-        int32_t mono = acc_m[i];
-        out_l[i] = midi_sat_s16((acc_l[i] + mono) >> 2);
-        out_r[i] = midi_sat_s16((acc_r[i] + mono) >> 2);
+    if (used == 3u) {
+        for (uint32_t i = 0u; i < MIDI_BLOCK_SAMPLES; ++i) {
+            int32_t mono = acc_m[i];
+            out_l[i] = midi_sat_s16((acc_l[i] + mono) >> 2);
+            out_r[i] = midi_sat_s16((acc_r[i] + mono) >> 2);
+        }
+    } else if (used == 2u) {
+        for (uint32_t i = 0u; i < MIDI_BLOCK_SAMPLES; ++i) {
+            out_l[i] = midi_sat_s16(acc_l[i] >> 2);
+            out_r[i] = midi_sat_s16(acc_r[i] >> 2);
+        }
+    } else if (used == 1u) {
+        for (uint32_t i = 0u; i < MIDI_BLOCK_SAMPLES; ++i) {
+            int16_t s = midi_sat_s16(acc_m[i] >> 2);
+            out_l[i] = s;
+            out_r[i] = s;
+        }
+    } else {
+        for (uint32_t i = 0u; i < MIDI_BLOCK_SAMPLES; ++i) {
+            out_l[i] = 0;
+            out_r[i] = 0;
+        }
     }
 }

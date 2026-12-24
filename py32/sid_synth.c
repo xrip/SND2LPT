@@ -88,6 +88,30 @@ static inline uint32_t sid_noise_out12(uint32_t r) {
             ((r & (1u <<  0)) << 4));
 }
 
+static inline uint32_t sid_exp_period(uint32_t env) {
+    if (env > 0x5Du) { return 1u; }
+    if (env > 0x36u) { return 2u; }
+    if (env > 0x1Au) { return 4u; }
+    if (env > 0x0Eu) { return 8u; }
+    if (env > 0x06u) { return 16u; }
+    return (env == 0u) ? 1u : 30u;
+}
+
+static void sid_voice_update_env_cache(sid_voice_t *v) {
+    uint8_t st = v->env_state;
+    uint8_t env = v->env;
+    if ((st == SID_ENV_RELEASE && env == 0u) ||
+        (st == SID_ENV_DECAY && env == v->sus_level)) {
+        v->rate_per = 0u;
+        return;
+    }
+    uint8_t rate = (st == SID_ENV_ATTACK)
+        ? v->atk_rate
+        : ((st == SID_ENV_DECAY) ? v->dec_rate : v->rel_rate);
+    v->rate_per = k_sid_rate[rate];
+    v->exp_per = (uint8_t)sid_exp_period(env);
+}
+
 void sid_synth_reset(sid_synth_t *s) {
     memset(s, 0, sizeof(*s));
     for (uint32_t i = 0u; i < 3u; ++i) {
@@ -129,18 +153,22 @@ void sid_synth_write(sid_synth_t *s, uint8_t reg, uint8_t val) {
             }
             if ((old_ctrl & 1u) == 0u && (val & 1u) != 0u) {
                 v->env_state = SID_ENV_ATTACK;
+                sid_voice_update_env_cache(v);
             } else if ((old_ctrl & 1u) != 0u && (val & 1u) == 0u) {
                 v->env_state = SID_ENV_RELEASE;
+                sid_voice_update_env_cache(v);
             }
             break;
         }
         case 5u:
             v->atk_rate = (uint8_t)(val >> 4);
             v->dec_rate = val & 0x0Fu;
+            sid_voice_update_env_cache(v);
             break;
         case 6u:
             v->sus_level = (uint8_t)((val & 0xF0u) | (val >> 4));
             v->rel_rate = val & 0x0Fu;
+            sid_voice_update_env_cache(v);
             break;
         default:
             break;
@@ -156,41 +184,16 @@ void sid_synth_write(sid_synth_t *s, uint8_t reg, uint8_t val) {
     }
 }
 
-static inline uint32_t sid_exp_period(uint32_t env) {
-    if (env > 0x5Du) { return 1u; }
-    if (env > 0x36u) { return 2u; }
-    if (env > 0x1Au) { return 4u; }
-    if (env > 0x0Eu) { return 8u; }
-    if (env > 0x06u) { return 16u; }
-    return (env == 0u) ? 1u : 30u;
-}
-
 #ifdef __arm__
-#define SID_RAMFUNC __attribute__((section(".ramfunc"), optimize("Os"), noinline))
+__attribute__((section(".ramfunc"), noinline))
 #else
-#define SID_RAMFUNC
+__attribute__((noinline))
 #endif
-
-SID_RAMFUNC
-static void sid_step_env(sid_voice_t *v, uint32_t ticks) {
+static void sid_step_env_slow(sid_voice_t *v, uint32_t cnt) {
     uint32_t st = v->env_state;
     uint32_t env = v->env;
-    if (st == SID_ENV_RELEASE && env == 0u) {
-        return;
-    }
-    if (st == SID_ENV_DECAY && env == v->sus_level) {
-        return;
-    }
-
-    uint32_t per = (st == SID_ENV_ATTACK)
-        ? k_sid_rate[v->atk_rate]
-        : ((st == SID_ENV_DECAY) ? k_sid_rate[v->dec_rate] : k_sid_rate[v->rel_rate]);
-
-    uint32_t cnt = (uint32_t)v->rate_cnt + ticks;
-    if (cnt < per) {
-        v->rate_cnt = (uint16_t)cnt;
-        return;
-    }
+    uint32_t per = v->rate_per;
+    uint32_t eper = v->exp_per;
 
     do {
         cnt -= per;
@@ -198,19 +201,17 @@ static void sid_step_env(sid_voice_t *v, uint32_t ticks) {
             if (++env >= 255u) {
                 env = 255u;
                 st = SID_ENV_DECAY;
-                per = k_sid_rate[v->dec_rate];
                 v->exp_cnt = 0u;
+                eper = 1u;
+                per = k_sid_rate[v->dec_rate];
+                v->rate_per = (uint16_t)per;
             }
         } else {
-            uint32_t eper = sid_exp_period(env);
             if (++v->exp_cnt >= eper) {
                 v->exp_cnt = 0u;
-                if (st == SID_ENV_DECAY) {
-                    if (env != v->sus_level && env > 0u) {
-                        env--;
-                    }
-                } else if (env > 0u) {
+                if (env > 0u && (st != SID_ENV_DECAY || env != v->sus_level)) {
                     env--;
+                    eper = sid_exp_period(env);
                 }
             }
         }
@@ -219,6 +220,11 @@ static void sid_step_env(sid_voice_t *v, uint32_t ticks) {
     v->rate_cnt = (uint16_t)cnt;
     v->env = (uint8_t)env;
     v->env_state = (uint8_t)st;
+    v->exp_per = (uint8_t)eper;
+    if ((st == SID_ENV_RELEASE && env == 0u) ||
+        (st == SID_ENV_DECAY && env == v->sus_level)) {
+        v->rate_per = 0u;
+    }
 }
 
 static inline uint32_t sid_tri_xor(uint32_t ctrl, uint32_t p, uint32_t mod_phase) {
@@ -226,8 +232,22 @@ static inline uint32_t sid_tri_xor(uint32_t ctrl, uint32_t p, uint32_t mod_phase
     return p ^ (uint32_t)((int32_t)msb_src >> 31);
 }
 
-SID_RAMFUNC
-static int32_t sid_voice_wave12(sid_voice_t *v, uint32_t mod_phase) {
+__attribute__((noinline))
+static uint32_t sid_comb_wave12(const sid_voice_t *v, uint32_t wf, uint32_t p, uint32_t mod_phase) {
+    if (wf == 3u) {
+        return (uint32_t)k_sid_comb[0][p >> 24] << 4;
+    }
+    if (wf == 5u) {
+        uint32_t tri_idx = (sid_tri_xor(v->ctrl, p, mod_phase) >> 23) & 0xFFu;
+        return ((p >> 20) >= v->pw) ? ((uint32_t)k_sid_comb[1][tri_idx] << 4) : 0u;
+    }
+    if (wf < 8u) {
+        return ((p >> 20) >= v->pw) ? ((uint32_t)k_sid_comb[wf - 4u][p >> 24] << 4) : 0u;
+    }
+    return 0u;
+}
+
+static inline int32_t sid_voice_wave12(sid_voice_t *v, uint32_t mod_phase) {
     uint32_t wf = (uint32_t)v->ctrl >> 4;
     if (wf == 0u) {
         return (int32_t)v->last_out12;
@@ -236,31 +256,26 @@ static int32_t sid_voice_wave12(sid_voice_t *v, uint32_t mod_phase) {
     uint32_t p = v->phase;
     uint32_t out12;
 
-    if (wf == 1u) {
-        /* Branch-free 12-bit triangle with ring modulation via sign-bit XOR. */
-        out12 = (sid_tri_xor(v->ctrl, p, mod_phase) >> 19) & 0xFFEu;
+    if (wf == 4u) {
+        out12 = ((p >> 20) >= v->pw) ? 0xFFFu : 0u;
     } else if (wf == 2u) {
         out12 = p >> 20;
-    } else if (wf == 4u) {
-        out12 = ((p >> 20) >= v->pw) ? 0xFFFu : 0u;
+    } else if (wf == 1u) {
+        /* Branch-free 12-bit triangle with ring modulation via sign-bit XOR. */
+        out12 = (sid_tri_xor(v->ctrl, p, mod_phase) >> 19) & 0xFFEu;
     } else if (wf == 8u) {
         out12 = v->noise_out12;
-    } else if (wf == 3u) {
-        out12 = (uint32_t)k_sid_comb[0][p >> 24] << 4;
-    } else if (wf == 5u) {
-        uint32_t tri_idx = (sid_tri_xor(v->ctrl, p, mod_phase) >> 23) & 0xFFu;
-        out12 = ((p >> 20) >= v->pw) ? ((uint32_t)k_sid_comb[1][tri_idx] << 4) : 0u;
-    } else if (wf < 8u) {
-        out12 = ((p >> 20) >= v->pw) ? ((uint32_t)k_sid_comb[wf - 4u][p >> 24] << 4) : 0u;
     } else {
-        out12 = 0u;
+        out12 = sid_comb_wave12(v, wf, p, mod_phase);
     }
 
     v->last_out12 = (uint16_t)out12;
     return (int32_t)out12;
 }
 
-SID_RAMFUNC
+#ifdef __arm__
+__attribute__((section(".ramfunc")))
+#endif
 int16_t sid_synth_sample(sid_synth_t *s) {
     s->tick_frac += SID_CYCLES_Q16;
     uint32_t ticks = s->tick_frac >> 16;
@@ -269,24 +284,27 @@ int16_t sid_synth_sample(sid_synth_t *s) {
     uint32_t prev[3];
     for (uint32_t i = 0u; i < 3u; ++i) {
         sid_voice_t *v = &s->voice[i];
-        prev[i] = v->phase;
-        if ((v->ctrl & 0x08u) == 0u) {
+        uint32_t ph = v->phase;
+        prev[i] = ph;
+        uint32_t ctrl = v->ctrl;
+        if ((ctrl & 0x08u) == 0u) {
             uint32_t inc = v->phase_inc;
-            if ((v->ctrl & 0x80u) != 0u) {
+            if ((ctrl & 0x80u) != 0u) {
                 /* Count rising edges of bit 19 (bit 27 left-aligned) for 23-bit LFSR. */
-                uint32_t off = (prev[i] + 0x08000000u) & 0x0FFFFFFFu;
+                uint32_t off = (ph + 0x08000000u) & 0x0FFFFFFFu;
                 uint32_t edges = (off + inc) >> 28;
                 if (edges != 0u) {
                     uint32_t r = v->lfsr;
                     do {
                         uint32_t b0 = ((r >> 22) ^ (r >> 17)) & 1u;
-                        r = ((r << 1) | b0) & 0x7FFFFFu;
+                        r = (r << 1) | b0;
                     } while (--edges != 0u);
+                    r &= 0x7FFFFFu;
                     v->lfsr = r;
                     v->noise_out12 = (uint16_t)sid_noise_out12(r);
                 }
             }
-            v->phase = prev[i] + inc;
+            v->phase = ph + inc;
         }
     }
 
@@ -297,12 +315,21 @@ int16_t sid_synth_sample(sid_synth_t *s) {
     for (uint32_t i = 0u; i < 3u; ++i) {
         sid_voice_t *v = &s->voice[i];
         uint32_t mod = (i == 0u) ? 2u : (i - 1u);
-        if ((v->ctrl & 0x02u) != 0u && (v->ctrl & 0x08u) == 0u) {
+        uint32_t ctrl = v->ctrl;
+        if ((ctrl & 0x0Au) == 0x02u) {
             if ((int32_t)(~prev[mod] & s->voice[mod].phase) < 0) {
                 v->phase = 0u;
             }
         }
-        sid_step_env(v, ticks);
+        uint32_t per = v->rate_per;
+        if (per != 0u) {
+            uint32_t cnt = (uint32_t)v->rate_cnt + ticks;
+            if (cnt < per) {
+                v->rate_cnt = (uint16_t)cnt;
+            } else {
+                sid_step_env_slow(v, cnt);
+            }
+        }
         if (v->env != 0u) {
             int32_t w = sid_voice_wave12(v, s->voice[mod].phase);
             int32_t out = ((w - 2048) * (int32_t)v->env) >> 8;

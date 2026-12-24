@@ -25,6 +25,9 @@ typedef struct {
     uint8_t  rel_rate;    /* Release rate nibble (0..15). */
     uint16_t last_out12;  /* Last 12-bit waveform sample (held when wave=0). */
     uint16_t noise_out12; /* Cached 12-bit noise DAC output (updated on LFSR tick). */
+    uint16_t rate_per;    /* Cached ADSR rate period (0 when envelope is idle). */
+    uint8_t  exp_per;     /* Cached exponential decay prescaler period. */
+    uint8_t  _pad;
 } sid_voice_t;
 
 typedef struct {

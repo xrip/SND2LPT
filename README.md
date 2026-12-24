@@ -201,7 +201,7 @@ The TSR requires a 386 or later CPU. Some protected-mode games bypass its I/O tr
 
 The firmware attempts a 48 MHz overclock. [Puya specifies a maximum of 32 MHz](https://www.puyasemi.com/download_path/%E6%95%B0%E6%8D%AE%E6%89%8B%E5%86%8C/MCU%20%E5%BE%AE%E5%A4%84%E7%90%86%E5%99%A8/PY32F003_Datasheet_V1.10.pdf). On the test device (PID 0x0440), 480 million SysTick counts took 9.993 seconds against the host clock. If the PLL fails to lock, the firmware falls back to 24 MHz. High-load modes can then run out of audio samples.
 
-We measured isolated synthesis costs with TIM14 on an earlier diagnostic build before the MT-32 change and the removal of the interrupt counters. The table excludes LPT input, command decoding and PWM interrupt overhead. The maximum synthesis rate is not the sustainable LPT write rate.
+We measured isolated synthesis costs with TIM14 on the current diagnostic build (`128`-frame audio buffer, `48 MHz`). The table excludes LPT input, command decoding and PWM interrupt overhead. The maximum synthesis rate is not the sustainable LPT write rate.
 
 | Synth Workload | Cycles / Sample | Max Rate | CPU Load (Native Rate) |
 | :--- | :---: | :---: | :---: |
@@ -209,22 +209,22 @@ We measured isolated synthesis costs with TIM14 on an earlier diagnostic build b
 | **TNDLPT max** (div=1 DAC + ch2 noise) | `260` | `184.6 kHz` | `26%` @ 48 kHz |
 | **CMSLPT** (12 voices + 2 noise + envelopes) | `507` | `94.6 kHz` | `50%` @ 48 kHz |
 | **CMSLPT max** (12 tone+noise + max 3-bit env) | `567` | `84.6 kHz` | `56%` @ 48 kHz |
-| **OPL2** (0 / 1 / 4 active FM channels) | `33` / `142` / `408` | `1454` / `338` / `117 kHz` | `2%` / `9%` / `27%` @ 32 kHz |
-| **OPL2** (all 9 active FM channels) | `852` | `56.3 kHz` | **`56%`** @ 32 kHz |
-| **S2P MIDI** (8 / 16 melodic voices) | `322` / `562` | `149.0` / `85.4 kHz` | `16%` / `28%` @ 24 kHz |
-| **S2P MIDI** (16 melodic + 4 drums) | `1,033` | `46.4 kHz` | **`51%`** @ 24 kHz |
-| **S2P MIDI** (all 24 melodic / 24 panned) | `802` / `982` | `59.8` / `48.8 kHz` | `40%` / `49%` @ 24 kHz |
-| **Sound Master AY8930** (compat / expanded) | `524` / `643` | `91.6` / `74.6 kHz` | `34%` / `42%` @ 32 kHz |
-| **Dual AY8930** (all 6 voices + noise + env) | `849` | `56.5 kHz` | **`56%`** @ 32 kHz |
-| **SSI-2001 SID** (3 voices, sync + ring + noise) | `855` | `56.1 kHz` | `57%` @ 32 kHz |
-| **SSI-2001 SID** (3 voices + 2x 6581 SVF `Q=15`) | `936` | `51.2 kHz` | **`62%`** @ 32 kHz |
+| **OPL2** (0 / 1 / 4 active FM channels) | `33` / `141` / `404` | `1454` / `340` / `118 kHz` | `2%` / `9%` / `26%` @ 32 kHz |
+| **OPL2** (all 9 active FM channels) | `843` | `56.9 kHz` | **`56%`** @ 32 kHz |
+| **S2P MIDI** (8 / 16 melodic voices) | `294` / `537` | `163.2` / `89.3 kHz` | `14%` / `26%` @ 24 kHz |
+| **S2P MIDI** (16 melodic + 4 drums) | `1,016` | `47.2 kHz` | **`50%`** @ 24 kHz |
+| **S2P MIDI** (all 24 melodic / 24 panned) | `779` / `978` | `61.6` / `49.0 kHz` | `38%` / `48%` @ 24 kHz |
+| **Sound Master AY8930** (compat / expanded) | `400` / `504` | `120.0` / `95.2 kHz` | `26%` / `33%` @ 32 kHz |
+| **Dual AY8930** (all 6 voices + noise + env) | `653` | `73.5 kHz` | **`43%`** @ 32 kHz |
+| **SSI-2001 SID** (3 voices, sync + ring + noise) | `758` | `63.3 kHz` | `50%` @ 32 kHz |
+| **SSI-2001 SID** (3 voices + 2x 6581 SVF `Q=15`) | `857` | `56.0 kHz` | **`57%`** @ 32 kHz |
 
 See the [on-chip LPT load test](docs/LPT_STRESS.md) for input rates, short bursts and the first failures under sustained load.
 
 ### Release firmware footprint (GCC 15.2.1)
 
-- **Flash**: `42,796 B` (`65%` of 64 KB)
-- **SRAM**: `6,628 B` (`.data` + `.ramfunc` = `4,776 B`, `.bss` = `1,852 B`, leaving `1,564 B` free for stack)
+- **Flash**: `43,484 B` (`66%` of 64 KB)
+- **SRAM**: `7,228 B` (`.data` + `.ramfunc` = `5,120 B`, `.bss` = `2,108 B`, leaving `964 B` free for stack)
 
 ## Building and Flashing
 
@@ -274,9 +274,12 @@ Run `cc -std=c11 -O2 tests/midi_parser_test.c -o midi_parser_test && ./midi_pars
 
 - Copyright 2026 (c) Ilya Maslennikov aka xrip (https://xrip.ru).
 - Licensed under the **GNU General Public License v3.0** ([LICENSE](LICENSE)).
-- Inspired by [picovox](https://github.com/picovox/picovox) (LPT protocol and `PCVX.COM` mode-switch specification).
-- `py32/wf_rom.h` is the log-sine lookup table from **Nuked-OPL3-fast** (Nuke.YKT / Tony Gies, LGPL-2.1+).
-- `py32/square_synth.c` is an integer port derived from Aaron Giles' BSD-3-clause `square.cpp` (DREAMM / PicoGUS).
-- `py32/midi_synth.c` implements the 6-waveform General MIDI wavetable and drum synthesizer for DreamBlaster S2P (`SoftMPU` / `S2PPATCH`).
-- `py32/ay_synth.c` implements a MAME-accurate Dual AY8930 synthesizer with 86Box-accurate Covox Sound Master stereo routing and 8-bit DAC support (`dos/py32vox.asm`).
-- `py32/sid_tables.h` derives its 256-entry MOS 6581 combined waveform and cutoff tables from **reSID** (Dag Lem, GPL-2+).
+- Inspired by [picovox](https://github.com/picovox/picovox) (LPT protocol, multi-device architecture, and `PCVX.COM` mode-switch specification) and the [Serdaco](https://www.serdashop.com/) parallel-port audio ecosystem (`OPL2LPT`, `TNDLPT`, `CMSLPT`, `DreamBlaster S2P`).
+- `py32/wf_rom.h` uses the log-sine lookup table from [Nuked-OPL3-fast](https://github.com/tgies/Nuked-OPL3-fast) (Tony Gies, derived from [Nuked-OPL3](https://github.com/nukeykt/Nuked-OPL3) by Nuke.YKT, LGPL-2.1+).
+- `py32/square_synth.c` is an integer port derived from Aaron Giles' BSD-3-clause `square.cpp` ([DREAMM](https://aarongiles.com/dreamm/) / [PicoGUS](https://github.com/polpo/picogus) by Ian Scott), checked against [MAME](https://github.com/mamedev/mame) (`sn76496.cpp`, `saa1099.cpp`).
+- `py32/ay_synth.c` implements a Dual AY8930 synthesizer using [MAME](https://github.com/mamedev/mame) (`ay8910.cpp`) timing and duty tables, and [86Box](https://github.com/86Box/86Box) Covox Sound Master `R14`/`R15` stereo routing and 8-bit DAC behavior.
+- `py32/sid_tables.h` derives its 256-entry MOS 6581 combined waveform and cutoff tables from [reSID](https://github.com/daglem/reSID) (Dag Lem, GPL-2+).
+- `py32/midi_synth.c` implements a 6-waveform General MIDI wavetable and drum synth with MT-32 preset remapping for DreamBlaster S2P. It works with Peter De Wachter's [softmpu](https://github.com/pdewacht/softmpu) (fork of [bjt42/softmpu](https://github.com/bjt42/softmpu)) and [s2ptools](https://github.com/pdewacht/s2ptools).
+- `dos/py32vox.asm` draws on EMM386/QEMM I/O virtualization patterns from Peter De Wachter's [adlipt](https://github.com/pdewacht/adlipt), [tndlpt](https://github.com/pdewacht/tndlpt), and [cmslpt](https://github.com/pdewacht/cmslpt).
+- `py32/py32f003_regs.h` uses register layouts checked against `py32f003x8.h` from [IOsetting/py32f0-template](https://github.com/IOsetting/py32f0-template).
+- PCB, enclosure, viewer, and test tooling use [KiCad](https://www.kicad.org/), [InteractiveHtmlBom](https://github.com/openscopeproject/InteractiveHtmlBom), [CadQuery](https://github.com/CadQuery/cadquery), [Three.js](https://threejs.org/), and [Unicorn Engine](https://www.unicorn-engine.org/).

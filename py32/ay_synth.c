@@ -270,13 +270,21 @@ _Static_assert(sizeof(ay_env_t) == 12 && offsetof(ay_env_t, count) == 0 &&
                offsetof(ay_env_t, alt) == 9 && offsetof(ay_env_t, attack) == 10 &&
                offsetof(ay_env_t, holding) == 11, "AY envelope layout");
 _Static_assert(offsetof(ay8930_chip_t, env[0].vol) == 43 &&
-               offsetof(ay8930_chip_t, mix) == 124 && offsetof(ay8930_chip_t, waveform) == 136, "AY mixer layout");
+               offsetof(ay8930_chip_t, rng) == 72 &&
+               offsetof(ay8930_chip_t, regs) == 76 &&
+               offsetof(ay8930_chip_t, noise_cnt) == 108 &&
+               offsetof(ay8930_chip_t, mode) == 111 &&
+               offsetof(ay8930_chip_t, noise_out) == 113 &&
+               offsetof(ay8930_chip_t, noise_val) == 114 &&
+               offsetof(ay8930_chip_t, noise_pre) == 115 &&
+               offsetof(ay8930_chip_t, mix) == 124 &&
+               offsetof(ay8930_chip_t, waveform) == 136, "AY chip layout");
 _Static_assert(AY_STEP_Q16 >= 65536u && AY_STEP_Q16 <= 7u * 65536u, "AY tick range");
-extern uint32_t ay_mix_m0(ay8930_chip_t *chip, uint32_t ticks, uint32_t mixer, uint32_t expanded);
+extern uint32_t ay_chip_step_m0(ay8930_chip_t *chip, uint32_t ticks);
 #endif
 
+#if !defined(__arm__) || defined(AY_REFERENCE)
 /* Advance one AY8930 chip by ticks internal cycles and return packed [R:16|L:16]. */
-__attribute__((section(".ramfunc"), noinline))
 static uint32_t ay_chip_step_mix(ay8930_chip_t *c, uint32_t ticks) {
     uint32_t expanded = ay_is_expanded(c);
 
@@ -321,9 +329,6 @@ static uint32_t ay_chip_step_mix(ay8930_chip_t *c, uint32_t ticks) {
     uint32_t noise = expanded ? c->noise_out : (c->rng & 1u);
     /* Bits 0 and 3 gate tone and noise for the current channel. */
     uint32_t mixer = c->regs[7] | (noise ? 0x38u : 0u);
-#if defined(__arm__) && !defined(AY_REFERENCE)
-    return ay_mix_m0(c, ticks, mixer, expanded);
-#else
     for (unsigned ch = 0; ch < (expanded ? 3u : 1u); ++ch) {
         ay_env_t *e = &c->env[ch];
         if (!e->holding) {
@@ -367,9 +372,12 @@ static uint32_t ay_chip_step_mix(ay8930_chip_t *c, uint32_t ticks) {
     }
 
     return sum;
-#endif
 }
+#endif
 
+#if defined(__arm__) && !defined(AY_REFERENCE)
+__attribute__((section(".ramfunc")))
+#endif
 void ay_synth_sample(ay_synth_t *s, int16_t *out_l, int16_t *out_r) {
     s->tick_frac += AY_STEP_Q16;
     uint32_t ticks = s->tick_frac >> 16;
@@ -377,10 +385,18 @@ void ay_synth_sample(ay_synth_t *s, int16_t *out_l, int16_t *out_r) {
 
     uint32_t packed = 0u;
     if (s->chip[0].active) {
+#if defined(__arm__) && !defined(AY_REFERENCE)
+        packed = ay_chip_step_m0(&s->chip[0], ticks);
+#else
         packed = ay_chip_step_mix(&s->chip[0], ticks);
+#endif
     }
     if (s->chip[1].active) {
+#if defined(__arm__) && !defined(AY_REFERENCE)
+        packed += ay_chip_step_m0(&s->chip[1], ticks);
+#else
         packed += ay_chip_step_mix(&s->chip[1], ticks);
+#endif
     }
 
     int32_t raw_l = (int32_t)(packed & 0xFFFFu);
