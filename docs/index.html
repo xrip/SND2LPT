@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>py32vox PCB — 3D Viewer &amp; Interactive BOM</title>
+  <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js"></script>
+  <style>
+    :root {
+      --bg: #0f1419;
+      --bar: #171e26;
+      --border: #2a3441;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #3fb950;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 16px;
+      background: var(--bar);
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+    .brand {
+      font-weight: 700;
+      font-size: 16px;
+      letter-spacing: 0.3px;
+      margin-right: 8px;
+    }
+    .brand span { color: var(--accent); }
+    nav {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    button.tab {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 12px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    button.tab:hover { color: var(--text); border-color: #4b5a6d; }
+    button.tab.active {
+      background: var(--accent);
+      color: #0b1116;
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+    .spacer { flex: 1; }
+    a.repo {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 13px;
+    }
+    a.repo:hover { color: var(--text); }
+    main {
+      flex: 1;
+      position: relative;
+      min-height: 0;
+    }
+    .panel {
+      display: none;
+      width: 100%;
+      height: 100%;
+    }
+    .panel.active { display: block; }
+    model-viewer {
+      width: 100%;
+      height: 100%;
+      background: radial-gradient(circle at 50% 45%, #1d2733 0%, #0f1419 75%);
+    }
+    .cam-controls {
+      position: absolute;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 8px;
+      background: rgba(23, 30, 38, 0.88);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 10px;
+      z-index: 2;
+    }
+    .cam-controls button {
+      background: #212b36;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 5px 10px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .cam-controls button:hover { border-color: var(--accent); }
+    iframe {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      background: #111;
+    }
+    .scroll-panel {
+      overflow: auto;
+      padding: 20px;
+      text-align: center;
+    }
+    .renders {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+      gap: 16px;
+      max-width: 1400px;
+      margin: 0 auto;
+    }
+    .card {
+      background: var(--bar);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+    }
+    .card img {
+      width: 100%;
+      height: auto;
+      border-radius: 4px;
+      display: block;
+    }
+    .card p {
+      margin: 10px 0 2px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .sch-wrap {
+      max-width: 1400px;
+      margin: 0 auto;
+      background: #fff;
+      border-radius: 8px;
+      padding: 12px;
+    }
+    .sch-wrap img {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+    .sublink {
+      display: inline-block;
+      margin-bottom: 12px;
+      color: var(--accent);
+      font-size: 13px;
+      text-decoration: none;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand"><span>py32vox</span> PCB</div>
+    <nav>
+      <button class="tab active" data-tab="view3d">3D Interactive</button>
+      <button class="tab" data-tab="ibom">Interactive BOM</button>
+      <button class="tab" data-tab="schematic">Schematic</button>
+      <button class="tab" data-tab="renders">3D Renders</button>
+    </nav>
+    <div class="spacer"></div>
+    <a class="repo" href="ibom.html" target="_blank" rel="noopener">Open iBOM Fullscreen</a>
+    <a class="repo" href="https://github.com/xrip/py32vox" target="_blank" rel="noopener">GitHub</a>
+  </header>
+
+  <main>
+    <section id="view3d" class="panel active">
+      <model-viewer
+        id="pcb3d"
+        src="py32vox.glb"
+        poster="py32vox_3d_top.png"
+        alt="py32vox 2-layer LPT audio card PCB 3D model"
+        camera-controls
+        auto-rotate
+        auto-rotate-delay="2500"
+        rotation-per-second="18deg"
+        shadow-intensity="0.8"
+        exposure="1.05"
+        camera-orbit="25deg 55deg auto"
+      ></model-viewer>
+      <div class="cam-controls">
+        <button onclick="setView('25deg 55deg auto')">Isometric</button>
+        <button onclick="setView('0deg 0deg auto')">Top</button>
+        <button onclick="setView('0deg 180deg auto')">Bottom</button>
+        <button onclick="setView('-90deg 75deg auto')">DB25 Side</button>
+        <button onclick="toggleSpin()">Pause / Spin</button>
+      </div>
+    </section>
+
+    <section id="ibom" class="panel">
+      <iframe id="ibomFrame" title="py32vox Interactive HTML BOM"></iframe>
+    </section>
+
+    <section id="schematic" class="panel scroll-panel">
+      <a class="sublink" href="py32vox.svg" target="_blank" rel="noopener">Open schematic SVG in new tab</a>
+      <div class="sch-wrap">
+        <img src="py32vox.svg" alt="py32vox KiCad schematic">
+      </div>
+    </section>
+
+    <section id="renders" class="panel scroll-panel">
+      <div class="renders">
+        <div class="card">
+          <img src="py32vox_3d_top.png" alt="py32vox PCB top 3D render">
+          <p>Top view (F.Cu) — DB25 pins 1–13, PY32F003F18P6TU, hybrid THT/SMD 1206/0805 passives</p>
+        </div>
+        <div class="card">
+          <img src="py32vox_3d_bottom.png" alt="py32vox PCB bottom 3D render">
+          <p>Bottom view (B.Cu) — DB25 pins 14–25 straddle mount, solid ground pour</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const tabs = document.querySelectorAll('.tab');
+    const panels = document.querySelectorAll('.panel');
+    const ibomFrame = document.getElementById('ibomFrame');
+    let ibomLoaded = false;
+
+    tabs.forEach(btn => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.tab;
+        tabs.forEach(b => b.classList.toggle('active', b === btn));
+        panels.forEach(p => p.classList.toggle('active', p.id === target));
+        if (target === 'ibom' && !ibomLoaded) {
+          ibomFrame.src = 'ibom.html';
+          ibomLoaded = true;
+        }
+      });
+    });
+
+    const viewer = document.getElementById('pcb3d');
+    function setView(orbit) {
+      viewer.autoRotate = false;
+      viewer.cameraOrbit = orbit;
+    }
+    function toggleSpin() {
+      viewer.autoRotate = !viewer.autoRotate;
+    }
+  </script>
+</body>
+</html>

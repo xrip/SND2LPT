@@ -1,0 +1,266 @@
+(footprint "DB25_Male_EdgeStraddle"
+  (version 20241229)
+  (generator "kicad-mcp")
+  (generator_version "9.0")
+  (layer "F.Cu")
+  (descr "DB25 Male solder-cup edge-straddle PCB footprint (pins 1-13 F.Cu, 14-25 B.Cu, 2.7686mm pitch, 1.6mm PCB)")
+  (tags "DB25 D-SUB edge straddle solder-cup LPT")
+
+  (property "Reference" "REF**" (at 7.8 -18.2 0)
+    (layer "F.SilkS")
+    (uuid "b222c4fa-6006-4416-b64e-25ff883c3dfd")
+    (effects (font (size 1 1) (thickness 0.15)))
+  )
+  (property "Value" "DB25_Male_EdgeStraddle" (at 7 16.6 0)
+    (layer "F.Fab")
+    (uuid "9e0f8545-9f00-4739-ac0b-a8d834eca601")
+    (effects (font (size 1 1) (thickness 0.15)))
+  )
+  (property "Datasheet" "" (at 0 0 0)
+    (layer "F.Fab")
+    (uuid "82ca0f94-99b8-437e-948f-a8f707ffd348")
+    (effects (font (size 1 1) (thickness 0.15)))
+  )
+
+  (fp_rect
+    (start 0 -17.8)
+    (end 5.8 17.8)
+    (stroke (width 0.05) (type default))
+    (fill none)
+    (layer "F.CrtYd")
+    (uuid "1477cfdd-3149-45e3-9604-60eb06bff2e2")
+  )
+
+  (fp_rect
+    (start -6 -19.5)
+    (end 0 19.5)
+    (stroke (width 0.1) (type default))
+    (fill none)
+    (layer "F.Fab")
+    (uuid "80e04151-cb6f-4979-8b87-00246d22c4e7")
+  )
+
+  (fp_text user "1" (at 6.5 -16.61 0)
+    (layer "F.SilkS")
+    (effects (font (size 0.9 0.9) (thickness 0.15)))
+  )
+  (fp_text user "13" (at 6.8 16.61 0)
+    (layer "F.SilkS")
+    (effects (font (size 0.9 0.9) (thickness 0.15)))
+  )
+  (fp_text user "14" (at 6.8 -15.23 0)
+    (layer "B.SilkS")
+    (effects (font (size 0.9 0.9) (thickness 0.15)) (justify mirror))
+  )
+  (fp_text user "25" (at 6.8 15.23 0)
+    (layer "B.SilkS")
+    (effects (font (size 0.9 0.9) (thickness 0.15)) (justify mirror))
+  )
+
+  (pad "1" smd roundrect
+    (at 3.15 -16.6116)
+    (size 5.2 1.75)
+    (layers "F.Cu" "F.Mask" "F.Paste")
+    (roundrect_rratio 0.15)
+    (uuid "99be759e-a025-4a34-9fee-82bd69a77b13")
+  )
+
+  (pad "2" smd roundrect
+    (at 3.15 -13.843)
+    (size 5.2 1.75)
+    (layers "F.Cu" "F.Mask" "F.Paste")
+    (roundrect_rratio 0.15)
+    (uuid "975819b0-70bf-45aa-86ee-64b2824a8814")
+  )
+
+  (pad "3" smd roundrect
+    (at 3.15 -11.0744)
+    (size 5.2 1.75)
+    (layers "F.Cu" "F.Mask" "F.Paste")
+    (roundrect_rratio 0.15)
+    (uuid "4a026ca4-9091-41b0-b1d8-80c83d58a87c")
+  )
+
+  (pad "4" smd roundrect
+    (at 3.15 -8.3058)
+    (size 5.2 1.75)
+    (layers "F.Cu" "F.Mask" "F.Paste")
+    (roundrect_rratio 0.15)
+    (uuid "ec68d8d1-c366-4f42-ba61-81fd452dd160")
+  )
+
+  (pad "5" smd roundrect
+    (at 3.15 -5.5372)
+    (size 5.2 1.75)
+    (layers "F.Cu" "F.Mask" "F.Paste")
+    (roundrect_rratio 0.15)
+    (uuid "0f4a8c62-4a0e-4cf5-9ba1-408c88bd42d5")
+  )
+
+  (pad "6" smd roundrect
+    (at 3.15 -2.7686)
+    (size 5.2 1.75)
+    (layers "F.Cu" "F.Mask" "F.Paste")
+    (roundrect_rratio 0.15)
+    (uuid "b97401c6-ebd7-4a15-9e83-b4e708aa1bea")
+  )
+
+  (pad "7" smd roundrect
+    (at 3.15 0)
+    (size 5.2 1.75)
+    (layers "F.Cu" "F.Mask" "F.Paste")
+    (roundrect_rratio 0.15)
+    (uuid "833a52f6-1e02-4084-8572-af8cda9f82b5")
+  )
+
+  (pad "8" smd roundrect
+    (at 3.15 2.7686)
+    (size 5.2 1.75)
+    (layers "F.Cu" "F.Mask" "F.Paste")
+    (roundrect_rratio 0.15)
+    (uuid "08d2654d-039d-49c9-b679-7f119d48e2e6")
+  )
+
+  (pad "9" smd roundrect
+    (at 3.15 5.5372)
+    (size 5.2 1.75)
+    (layers "F.Cu" "F.Mask" "F.Paste")
+    (roundrect_rratio 0.15)
+    (uuid "8357a227-c5d2-456f-a070-193f4adf4209")
+  )
+
+  (pad "10" smd roundrect
+    (at 3.15 8.3058)
+    (size 5.2 1.75)
+    (layers "F.Cu" "F.Mask" "F.Paste")
+    (roundrect_rratio 0.15)
+    (uuid "c032c483-782f-4f4a-a3da-9cfd47ee8110")
+  )
+
+  (pad "11" smd roundrect
+    (at 3.15 11.0744)
+    (size 5.2 1.75)
+    (layers "F.Cu" "F.Mask" "F.Paste")
+    (roundrect_rratio 0.15)
+    (uuid "2ba8b12f-c902-4919-99e5-e79f60ed0d3a")
+  )
+
+  (pad "12" smd roundrect
+    (at 3.15 13.843)
+    (size 5.2 1.75)
+    (layers "F.Cu" "F.Mask" "F.Paste")
+    (roundrect_rratio 0.15)
+    (uuid "53810281-759f-43d7-b135-a676de9b4aad")
+  )
+
+  (pad "13" smd roundrect
+    (at 3.15 16.6116)
+    (size 5.2 1.75)
+    (layers "F.Cu" "F.Mask" "F.Paste")
+    (roundrect_rratio 0.15)
+    (uuid "204be3a0-db57-4e62-8863-d0531a4139f7")
+  )
+
+  (pad "14" smd roundrect
+    (at 3.15 -15.2273)
+    (size 5.2 1.75)
+    (layers "B.Cu" "B.Mask" "B.Paste")
+    (roundrect_rratio 0.15)
+    (uuid "771974ab-59c7-476f-959e-84032fd144b1")
+  )
+
+  (pad "15" smd roundrect
+    (at 3.15 -12.4587)
+    (size 5.2 1.75)
+    (layers "B.Cu" "B.Mask" "B.Paste")
+    (roundrect_rratio 0.15)
+    (uuid "fa3ec776-9c4a-432b-be2a-30bf325a83f7")
+  )
+
+  (pad "16" smd roundrect
+    (at 3.15 -9.6901)
+    (size 5.2 1.75)
+    (layers "B.Cu" "B.Mask" "B.Paste")
+    (roundrect_rratio 0.15)
+    (uuid "a1582ba6-e70e-4960-8a95-37ce81dc9746")
+  )
+
+  (pad "17" smd roundrect
+    (at 3.15 -6.9215)
+    (size 5.2 1.75)
+    (layers "B.Cu" "B.Mask" "B.Paste")
+    (roundrect_rratio 0.15)
+    (uuid "8be2b0a9-eb81-43d6-9b55-a4368f20b886")
+  )
+
+  (pad "18" smd roundrect
+    (at 3.15 -4.1529)
+    (size 5.2 1.75)
+    (layers "B.Cu" "B.Mask" "B.Paste")
+    (roundrect_rratio 0.15)
+    (uuid "9863568c-b102-4711-b059-b630ea54daf0")
+  )
+
+  (pad "19" smd roundrect
+    (at 3.15 -1.3843)
+    (size 5.2 1.75)
+    (layers "B.Cu" "B.Mask" "B.Paste")
+    (roundrect_rratio 0.15)
+    (uuid "831c8973-c3e8-44fa-8ac1-04f884371772")
+  )
+
+  (pad "20" smd roundrect
+    (at 3.15 1.3843)
+    (size 5.2 1.75)
+    (layers "B.Cu" "B.Mask" "B.Paste")
+    (roundrect_rratio 0.15)
+    (uuid "98f84890-ef4e-433d-8fff-576fa567e90b")
+  )
+
+  (pad "21" smd roundrect
+    (at 3.15 4.1529)
+    (size 5.2 1.75)
+    (layers "B.Cu" "B.Mask" "B.Paste")
+    (roundrect_rratio 0.15)
+    (uuid "4553adc2-44b8-494f-ac90-cc89082796d9")
+  )
+
+  (pad "22" smd roundrect
+    (at 3.15 6.9215)
+    (size 5.2 1.75)
+    (layers "B.Cu" "B.Mask" "B.Paste")
+    (roundrect_rratio 0.15)
+    (uuid "977db924-4c26-4bb6-9376-f6a58c2d5a6a")
+  )
+
+  (pad "23" smd roundrect
+    (at 3.15 9.6901)
+    (size 5.2 1.75)
+    (layers "B.Cu" "B.Mask" "B.Paste")
+    (roundrect_rratio 0.15)
+    (uuid "42a47fcc-b3cc-44d2-9a4a-a486088fe533")
+  )
+
+  (pad "24" smd roundrect
+    (at 3.15 12.4587)
+    (size 5.2 1.75)
+    (layers "B.Cu" "B.Mask" "B.Paste")
+    (roundrect_rratio 0.15)
+    (uuid "7bdbe36e-d1d7-476a-95c9-289c21747b9d")
+  )
+
+  (pad "25" smd roundrect
+    (at 3.15 15.2273)
+    (size 5.2 1.75)
+    (layers "B.Cu" "B.Mask" "B.Paste")
+    (roundrect_rratio 0.15)
+    (uuid "80225e32-e109-4810-8e28-f9736db6f803")
+  )
+
+  (model "${KICAD10_3DMODEL_DIR}/Connector_Dsub.3dshapes/DSUB-25_Pins_Vertical_P2.77x2.84mm.step"
+    (offset (xyz 0 16.62 0.62))
+    (scale (xyz 1 1 1))
+    (rotate (xyz -90 0 90))
+  )
+
+)

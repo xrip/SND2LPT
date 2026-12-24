@@ -1,0 +1,4 @@
+(sym_lib_table
+  (version 7)
+  (lib (name "py32vox")(type "KiCad")(uri "${KIPRJMOD}/py32vox.kicad_sym")(options "")(descr "py32vox project symbols"))
+)

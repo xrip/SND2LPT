@@ -4,3 +4,9 @@ build/
 *.bin
 *.hex
 *.map
+pcb/*.lck
+pcb/.history/
+pcb/.mcp-backups/
+pcb/*-backups/
+pcb/fp-info-cache
+pcb/*.kicad_prl

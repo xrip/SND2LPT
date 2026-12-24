@@ -19,6 +19,17 @@ The chip runs from a `5 V` supply with native `5 V` LPT logic levels and no exte
 | `8` | **Innovation SSI-2001 (MOS 6581 SID)** | 32 kHz | 3-voice MOS 6581 + Thumb-1 2x-oversampled SVF filter + `$D418` digi (`PY32VOX SID`) |
 | `9` | **Covox Sound Master / Dual AY8930** | 32 kHz | 2x AY8930 (compatible + expanded modes), `R14`/`R15` stereo, 8-bit DAC (`PY32VOX AY`, `LPT-AY`) |
 
+## PCB (KiCad 10)
+
+![py32vox 2-Layer PCB 3D Render](docs/py32vox_3d_top.png)
+
+A compact 2-layer KiCad 10 PCB (`45.0 x 39.0 mm`, standard `1.6 mm` thickness) is included in [pcb/](pcb/):
+
+- **[Interactive 3D Viewer & BOM (GitHub Pages)](https://xrip.github.io/py32vox/)** — rotate the 3D board, inspect traces and nets in the [Interactive HTML BOM](https://xrip.github.io/py32vox/ibom.html), and view the schematic.
+- **DB25 edge-straddle mount**: Slide a solder-cup male DB25 connector onto the left board edge and solder pins `1–13` on top (`F.Cu`) and pins `14–25` on bottom (`B.Cu`). The `39.0 mm` width clears the `47.04 mm` DB25 mounting screws.
+- **Hybrid THT + SMD passives**: All resistors and capacitors (`R1–R4`, `C1–C6`) accept through-hole leads, SMD `1206`, or tight SMD `0805`, with single-line `Ref Value` silkscreen labels.
+- **Power and ISP**: Uses a standard 4-pin `V / D- / D+ / G` USB-C breakout module (`J2`), a 4-pin `2.54 mm` UART ISP header (`J4`), `MODE/BOOT0` and `RST` tactile switches (`SW1`, `SW2`), dual `330 Ohm` `PA14` resistors (`R3`, `R4`), and a `3.5 mm` stereo jack (`J3`).
+
 ## Wiring Guide (PY32F003F18P6TU on SSOP20-to-DIP20 Adapter)
 
 ![PY32F003F18P6TU LPT Wiring Diagram](PY32F003F18P6TU.png)
