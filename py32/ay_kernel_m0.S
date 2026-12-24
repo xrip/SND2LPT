@@ -2,17 +2,192 @@
     .syntax unified
     .cpu cortex-m0plus
     .thumb
-    .section .ramfunc.ay_mix_m0, "ax", %progbits
+/* Parallel 17-bit LFSR shift by r5 (0..15). r6 = &c->rng, r2 = 1. Result in r3. */
+.macro ay_lfsr_shift
+    ldr     r3, [r6, #0]
+    lsrs    r4, r3, #2
+    eors    r4, r3
+    lsls    r2, r5
+    subs    r2, #1
+    ands    r4, r2
+    lsrs    r3, r5
+    movs    r2, #17
+    subs    r2, r2, r5
+    lsls    r4, r2
+    orrs    r3, r4
+    str     r3, [r6, #0]
+.endm
+
+/* Single 17-bit LFSR tick on r5 using scratch register tmp. */
+.macro ay_lfsr_tick tmp
+    lsrs    \tmp, r5, #2
+    eors    \tmp, r5
+    lsls    \tmp, \tmp, #31
+    lsrs    \tmp, \tmp, #15
+    lsrs    r5, r5, #1
+    orrs    r5, \tmp
+.endm
+
+    .section .ramfunc.ay_chip_step_m0, "ax", %progbits
     .align 2
-    .global ay_mix_m0
-    .type ay_mix_m0, %function
+    .global ay_chip_step_m0
+    .type ay_chip_step_m0, %function
     .thumb_func
-/* r0 = chip, r1 = ticks, r2 = mixer, r3 = expanded.
- * r8 points to env[0], immediately after the three tone records. */
-ay_mix_m0:
+/* uint32_t ay_chip_step_m0(ay8930_chip_t *chip, uint32_t ticks)
+ * Advance noise, envelopes, and tones, then return packed [R:16|L:16]. */
+ay_chip_step_m0:
     push    {r4-r7, lr}
     mov     r4, r8
     push    {r4}
+
+    movs    r6, r0
+    adds    r6, #72             /* r6 = &c->rng (regs[6]=+10, [7]=+11, [25]=+29, [26]=+30) */
+    movs    r7, r6
+    adds    r7, #36             /* r7 = &c->noise_cnt (mode=+3, out=+5, val=+6, pre=+7) */
+    ldrb    r3, [r7, #3]        /* c->mode */
+    movs    r4, #14
+    ands    r3, r4
+    cmp     r3, #10
+    beq     .Lnoise_exp
+
+    /* Compatibility-mode noise (5-bit period, LFSR clocked every 2nd tick). */
+    ldrb    r2, [r6, #10]       /* c->regs[6] */
+    movs    r4, #31
+    ands    r2, r4
+    bne     1f
+    movs    r2, #1
+1:
+    ldrh    r3, [r7, #0]        /* c->noise_cnt */
+    adds    r3, r3, r1          /* ncnt = noise_cnt + ticks */
+    cmp     r2, #1
+    bne     .Lnc_slow
+    cmp     r3, #15
+    bhi     .Lnc_slow
+    ldrb    r4, [r7, #7]        /* noise_pre */
+    adds    r5, r3, r4          /* ncnt + noise_pre */
+    lsrs    r5, r5, #1          /* shifts */
+    eors    r4, r3
+    movs    r2, #1
+    ands    r4, r2
+    strb    r4, [r7, #7]
+    ay_lfsr_shift
+    movs    r2, #0
+    strh    r2, [r7, #0]
+    b       .Lnc_done
+
+.Lnc_slow:
+    cmp     r3, r2
+    blo     .Lnc_store
+    mov     ip, r1
+    ldrb    r4, [r7, #7]
+    ldr     r5, [r6, #0]
+.Lnc_loop:
+    subs    r3, r3, r2
+    movs    r1, #1
+    eors    r4, r1
+    bne     .Lnc_next
+    ay_lfsr_tick r1
+.Lnc_next:
+    cmp     r3, r2
+    bhs     .Lnc_loop
+    strb    r4, [r7, #7]
+    str     r5, [r6, #0]
+    mov     r1, ip
+.Lnc_store:
+    strh    r3, [r7, #0]
+    ldr     r3, [r6, #0]
+.Lnc_done:
+    lsls    r3, r3, #31
+    ldrb    r2, [r6, #11]       /* c->regs[7] */
+    bpl     1f
+    movs    r3, #0x38
+    orrs    r2, r3
+1:
+    movs    r3, #0              /* expanded = 0 */
+    b       .Lmix_start
+
+    /* Expanded-mode noise (8-bit period, AND/OR threshold masks). */
+.Lnoise_exp:
+    ldrb    r2, [r6, #10]       /* c->regs[6] */
+    cmp     r2, #0
+    bne     1f
+    movs    r2, #1
+1:
+    ldrh    r3, [r7, #0]        /* c->noise_cnt */
+    adds    r3, r3, r1          /* ncnt */
+    cmp     r2, #1
+    bne     .Lne_slow
+    cmp     r3, #15
+    bhi     .Lne_slow
+    ldrb    r4, [r6, #29]       /* regs[25] */
+    ldrb    r5, [r6, #30]       /* regs[26] */
+    orrs    r4, r5
+    cmp     r4, #1
+    bhi     .Lne_slow
+    movs    r5, r3              /* shifts = ncnt */
+    movs    r2, #1
+    ands    r3, r2              /* ncnt & 1 */
+    ldrb    r4, [r7, #7]
+    eors    r4, r3
+    strb    r4, [r7, #7]        /* noise_pre ^= ncnt & 1 */
+    ldrb    r4, [r7, #5]
+    eors    r4, r3
+    strb    r4, [r7, #5]        /* noise_out ^= ncnt & 1 */
+    movs    r4, #0
+    strb    r4, [r7, #6]        /* noise_val = 0 */
+    strh    r4, [r7, #0]        /* noise_cnt = 0 */
+    ay_lfsr_shift
+    b       .Lne_done
+
+.Lne_slow:
+    cmp     r3, r2
+    blo     .Lne_store
+    mov     r8, r0
+    mov     ip, r1
+    ldr     r5, [r6, #0]
+    ldrb    r4, [r7, #6]
+.Lne_loop:
+    subs    r3, r3, r2
+    ldrb    r0, [r7, #7]
+    movs    r1, #1
+    eors    r0, r1
+    strb    r0, [r7, #7]
+    ldrb    r0, [r6, #29]
+    ands    r0, r5
+    ldrb    r1, [r6, #30]
+    orrs    r0, r1
+    adds    r4, #1
+    uxtb    r4, r4
+    cmp     r4, r0
+    blo     .Lne_next
+    movs    r4, #0
+    ldrb    r0, [r7, #5]
+    movs    r1, #1
+    eors    r0, r1
+    strb    r0, [r7, #5]
+    ay_lfsr_tick r0
+.Lne_next:
+    cmp     r3, r2
+    bhs     .Lne_loop
+    str     r5, [r6, #0]
+    strb    r4, [r7, #6]
+    mov     r0, r8
+    mov     r1, ip
+.Lne_store:
+    strh    r3, [r7, #0]
+.Lne_done:
+    ldrb    r3, [r7, #5]        /* noise_out */
+    ldrb    r2, [r6, #11]       /* c->regs[7] */
+    cmp     r3, #0
+    beq     1f
+    movs    r3, #0x38
+    orrs    r2, r3
+1:
+    movs    r3, #1              /* expanded = 1 */
+
+.Lmix_start:
+    /* r0 = chip, r1 = ticks, r2 = mixer, r3 = expanded.
+     * r8 points to env[0], immediately after the three tone records. */
     movs    r7, r0
     adds    r7, #36
     mov     r8, r7
@@ -202,4 +377,4 @@ ay_mix_m0:
     movs    r3, r1
     mov     ip, r6
     pop     {r0-r2, pc}
-    .size ay_mix_m0, .-ay_mix_m0
+    .size ay_chip_step_m0, .-ay_chip_step_m0

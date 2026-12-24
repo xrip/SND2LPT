@@ -2,6 +2,7 @@ build/
 *.o
 *.elf
 *.bin
+!docs/py32vox.bin
 *.hex
 *.map
 pcb/*.lck

@@ -108,6 +108,26 @@ static const gm_env_t k_gm_env[128] = {
     {0, 2, 200,  91}, {3, 7, 200, 173}, {3, 2, 200, 205}, {0, 7,   0, 205}
 };
 
+/* Roland MT-32 ROM preset (0..127) -> closest General MIDI program (0..127). */
+static const uint8_t k_mt32_to_gm[128] = {
+      0,   1,   2,   4,   5,   5,   4,   3,  /*   0..7   Piano              */
+     16,  17,  18,  16,  19,  19,  20,  21,  /*   8..15  Organ / Accordion  */
+      6,   6,   6,   7,   7,   7,   8,   8,  /*  16..23  Harpsi / Clav / Cel*/
+     62,  63,  62,  63,  38,  39,  38,  39,  /*  24..31  Syn Brass / Bass   */
+     88,  89,  52,  92,  97,  99,  98,  54,  /*  32..39  Synth Pads / FX    */
+     98,  96,  68, 102,  81, 101,  88,  80,  /*  40..47  Synth / Lead       */
+     48,  48,  49,  45,  40,  40,  42,  42,  /*  48..55  Strings            */
+     43,  46,  46,  24,  25,  26,  27, 104,  /*  56..63  Bass / Harp / Gtr  */
+     32,  32,  33,  34,  36,  37,  35,  35,  /*  64..71  Bass               */
+     73,  73,  72,  72,  74,  75,  64,  65,  /*  72..79  Pipe / Sax         */
+     66,  67,  71,  71,  68,  69,  70,  22,  /*  80..87  Reed / Harmonica   */
+     56,  56,  57,  57,  60,  60,  58,  61,  /*  88..95  Brass              */
+     61,  11,  11,  12, 112,   9,  14,  13,  /*  96..103 Brass / Mallet     */
+     12, 107, 109,  77,  78,  78,  76,  75,  /* 104..111 Ethnic / Pipe      */
+     47, 117, 118, 115, 118, 116, 116, 119,  /* 112..119 Tuned Percussion   */
+    115, 112,  55, 124, 123,  55,  98, 115   /* 120..127 Sound Effects      */
+};
+
 /* Pitch bend +/-12 semitones in Q14 (16384 = unity). */
 static const uint16_t k_pitch_bend_q14[25] = {
      8192u,  8679u,  9195u,  9742u, 10321u, 10935u, 11585u, 12274u, 13004u, 13777u,
@@ -152,11 +172,13 @@ static inline int16_t midi_sat_s16(int32_t x) {
 }
 
 static inline uint16_t pan_left_q8(uint8_t pan) {
-    return (pan <= 64u) ? 256u : (uint16_t)((((uint32_t)(127u - pan) * 260u) + 32u) >> 6);
+    if (pan <= 64u) { return 256u; }
+    uint32_t x = 127u - (uint32_t)pan;
+    return (uint16_t)((x << 2) + ((x + 8u) >> 4));
 }
 
 static inline uint16_t pan_right_q8(uint8_t pan) {
-    return (pan >= 64u) ? 256u : (uint16_t)((((uint32_t)pan * 256u) + 32u) >> 6);
+    return (pan >= 64u) ? 256u : (uint16_t)((uint32_t)pan << 2);
 }
 
 static uint16_t calc_pitch_bend_q14(uint32_t bend, uint8_t bend_range) {
@@ -217,16 +239,81 @@ static uint8_t melodic_velocity(const midi_synth_t *m, uint8_t ch, uint8_t note,
     const gm_env_t *env = &k_gm_env[c->program & 0x7Fu];
     uint32_t v = (chan_level(c) * (uint32_t)vel) >> 7;
     v = (v * (uint32_t)env->gain) >> 7;
-    v = (v * note_gain_q8(note, wave_id)) >> 8;
+    if (note < 60u) {
+        v = (v * note_gain_q8(note, wave_id)) >> 8;
+    }
     return (v > 255u) ? 255u : (uint8_t)v;
+}
+
+enum {
+    SYSEX_IDLE = 0,
+    SYSEX_MFR,
+    SYSEX_ROLAND_DEV,
+    SYSEX_UNIV_DEV,
+    SYSEX_ROLAND_MODEL,
+    SYSEX_UNIV_SUB1,
+    SYSEX_MT32_CMD,
+    SYSEX_GS_CMD,
+    SYSEX_GM_SUB2
+};
+
+static inline uint8_t default_bend_range(uint8_t mt32_mode) {
+    return mt32_mode ? 12u : 2u;
 }
 
 static void reset_channel_controllers(midi_synth_t *m, uint8_t ch) {
     m->chan[ch].pitch_q14 = 16384u;
     m->chan[ch].expression = 127u;
-    m->chan[ch].bend_range = 2u;
+    m->chan[ch].bend_range = default_bend_range(m->mt32_mode);
     m->chan[ch].rpn_flags = 0u;
     m->sustain_mask &= (uint16_t)~(1u << ch);
+}
+
+/* Match Roland MT-32 (41 xx 16 12), GS (41 xx 42 12), and GM On (7E xx 09 01/03). */
+__attribute__((noinline))
+static void midi_sysex_byte(midi_synth_t *m, uint8_t byte) {
+    uint8_t next = SYSEX_IDLE;
+    int8_t target = -1;
+
+    switch (m->sysex_state) {
+    case SYSEX_MFR:
+        if (byte == 0x41u) { next = SYSEX_ROLAND_DEV; }
+        else if (byte == 0x7Eu) { next = SYSEX_UNIV_DEV; }
+        break;
+    case SYSEX_ROLAND_DEV:
+        next = SYSEX_ROLAND_MODEL;
+        break;
+    case SYSEX_UNIV_DEV:
+        next = SYSEX_UNIV_SUB1;
+        break;
+    case SYSEX_ROLAND_MODEL:
+        if (byte == 0x16u) { next = SYSEX_MT32_CMD; }
+        else if (byte == 0x42u) { next = SYSEX_GS_CMD; }
+        break;
+    case SYSEX_UNIV_SUB1:
+        if (byte == 0x09u) { next = SYSEX_GM_SUB2; }
+        break;
+    case SYSEX_MT32_CMD:
+        if (byte == 0x12u) { target = 1; }
+        break;
+    case SYSEX_GS_CMD:
+        if (byte == 0x12u) { target = 0; }
+        break;
+    case SYSEX_GM_SUB2:
+        if (byte == 0x01u || byte == 0x03u) { target = 0; }
+        break;
+    default:
+        break;
+    }
+
+    m->sysex_state = next;
+    if (target >= 0 && m->mt32_mode != (uint8_t)target) {
+        m->mt32_mode = (uint8_t)target;
+        uint8_t range = default_bend_range(m->mt32_mode);
+        for (uint8_t i = 0u; i < MIDI_CHANNELS; ++i) {
+            m->chan[i].bend_range = range;
+        }
+    }
 }
 
 void midi_synth_reset(midi_synth_t *m) {
@@ -546,7 +633,8 @@ static void midi_dispatch(midi_synth_t *m, uint8_t status, uint8_t d1, uint8_t d
     }
 
     if (cmd == 0xCu) {
-        m->chan[ch].program = d1 & 0x7Fu;
+        uint8_t prog = d1 & 0x7Fu;
+        m->chan[ch].program = m->mt32_mode ? k_mt32_to_gm[prog] : prog;
         return;
     }
 
@@ -571,7 +659,12 @@ void midi_synth_write_byte(midi_synth_t *m, uint8_t byte) {
         /* SysEx and system-common status clear running status. */
         uint8_t len = m->msg_len;
         if (!len) {
-            if (!m->run_status) return;
+            if (!m->run_status) {
+                if (m->sysex_state != SYSEX_IDLE) {
+                    midi_sysex_byte(m, byte);
+                }
+                return;
+            }
             len = chan_msg_len(m->run_status);
             m->msg_len = len;
             m->msg_pos = 1;
@@ -593,8 +686,10 @@ void midi_synth_write_byte(midi_synth_t *m, uint8_t byte) {
     if (byte == 0xF0u) {
         m->run_status = 0u;
         m->msg_len = 0u;
+        m->sysex_state = SYSEX_MFR;
         return;
     }
+    m->sysex_state = SYSEX_IDLE;
     if (byte == 0xF7u) {
         return;
     }
@@ -607,7 +702,6 @@ void midi_synth_write_byte(midi_synth_t *m, uint8_t byte) {
         m->run_status = 0u;
         m->msg_len = (byte == 0xF2u) ? 3u : ((byte == 0xF1u || byte == 0xF3u) ? 2u : 0u);
     }
-    return;
 }
 
 void midi_synth_write_cmd(midi_synth_t *m, uint8_t cmd) {
@@ -813,6 +907,12 @@ static void midi_drum_block16(midi_synth_t *m, midi_voice_t *v, uint32_t bit,
     }
 }
 
+static inline void midi_zero16(int32_t buf[MIDI_BLOCK_SAMPLES]) {
+    for (uint32_t i = 0u; i < MIDI_BLOCK_SAMPLES; ++i) {
+        buf[i] = 0;
+    }
+}
+
 void midi_synth_render16(midi_synth_t *m,
                          int16_t out_l[MIDI_BLOCK_SAMPLES],
                          int16_t out_r[MIDI_BLOCK_SAMPLES]) {
@@ -828,11 +928,7 @@ void midi_synth_render16(midi_synth_t *m,
     int32_t acc_l[MIDI_BLOCK_SAMPLES];
     int32_t acc_r[MIDI_BLOCK_SAMPLES];
     int32_t acc_m[MIDI_BLOCK_SAMPLES];
-    for (uint32_t i = 0u; i < MIDI_BLOCK_SAMPLES; ++i) {
-        acc_l[i] = 0;
-        acc_r[i] = 0;
-        acc_m[i] = 0;
-    }
+    uint32_t used = 0u; /* bit 0: mono acc_m, bit 1: stereo acc_l/acc_r */
 
     do {
         uint32_t idx = midi_ctz32(active);
@@ -841,6 +937,12 @@ void midi_synth_render16(midi_synth_t *m,
 
         midi_voice_t *v = &m->voice[idx];
         if (v->channel == 9u) {
+            uint32_t center = v->pan_l_q8 == 256u && v->pan_r_q8 == 256u;
+            if (center) {
+                if ((used & 1u) == 0u) { midi_zero16(acc_m); used |= 1u; }
+            } else if ((used & 2u) == 0u) {
+                midi_zero16(acc_l); midi_zero16(acc_r); used |= 2u;
+            }
             midi_drum_block16(m, v, bit, acc_l, acc_r, acc_m);
             continue;
         }
@@ -870,21 +972,44 @@ void midi_synth_render16(midi_synth_t *m,
         }
         v->sample_pos = (uint16_t)(spos + MIDI_BLOCK_SAMPLES);
 
-        uint32_t center = v->pan_l_q8 == 256u && v->pan_r_q8 == 256u;
+        if (v->pan_l_q8 == 256u && v->pan_r_q8 == 256u) {
+            if ((used & 1u) == 0u) { midi_zero16(acc_m); used |= 1u; }
 #if defined(__arm__) && !defined(MIDI_REFERENCE)
-        midi_melodic16_m0(v, k_midi_waves[v->timbre], center ? acc_m : acc_l, center ? NULL : acc_r);
+            midi_melodic16_m0(v, k_midi_waves[v->timbre], acc_m, NULL);
 #else
-        if (center) {
             midi_melodic_center16(v, acc_m);
-        } else {
-            midi_melodic_pan16(v, acc_l, acc_r);
-        }
 #endif
+        } else {
+            if ((used & 2u) == 0u) { midi_zero16(acc_l); midi_zero16(acc_r); used |= 2u; }
+#if defined(__arm__) && !defined(MIDI_REFERENCE)
+            midi_melodic16_m0(v, k_midi_waves[v->timbre], acc_l, acc_r);
+#else
+            midi_melodic_pan16(v, acc_l, acc_r);
+#endif
+        }
     } while (active != 0u);
 
-    for (uint32_t i = 0u; i < MIDI_BLOCK_SAMPLES; ++i) {
-        int32_t mono = acc_m[i];
-        out_l[i] = midi_sat_s16((acc_l[i] + mono) >> 2);
-        out_r[i] = midi_sat_s16((acc_r[i] + mono) >> 2);
+    if (used == 3u) {
+        for (uint32_t i = 0u; i < MIDI_BLOCK_SAMPLES; ++i) {
+            int32_t mono = acc_m[i];
+            out_l[i] = midi_sat_s16((acc_l[i] + mono) >> 2);
+            out_r[i] = midi_sat_s16((acc_r[i] + mono) >> 2);
+        }
+    } else if (used == 2u) {
+        for (uint32_t i = 0u; i < MIDI_BLOCK_SAMPLES; ++i) {
+            out_l[i] = midi_sat_s16(acc_l[i] >> 2);
+            out_r[i] = midi_sat_s16(acc_r[i] >> 2);
+        }
+    } else if (used == 1u) {
+        for (uint32_t i = 0u; i < MIDI_BLOCK_SAMPLES; ++i) {
+            int16_t s = midi_sat_s16(acc_m[i] >> 2);
+            out_l[i] = s;
+            out_r[i] = s;
+        }
+    } else {
+        for (uint32_t i = 0u; i < MIDI_BLOCK_SAMPLES; ++i) {
+            out_l[i] = 0;
+            out_r[i] = 0;
+        }
     }
 }

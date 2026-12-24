@@ -80,23 +80,23 @@ opl2_fm_ch16_m0:
     movs    r3, #0xC0
     lsls    r3, r3, #4
     cmp     r2, r3
-    bhs     .Lcar_only
+    blo     1f
+    b       .Lcar_only
+1:
 
     /* Check feedback shift: 0 = no feedback, else fb_sh in 2..8. */
     ldr     r3, [r0, #20]
     cmp     r3, #0
     bne     .Lfm_fb_setup
 
-/* -------- Path 1: 2-op FM, no feedback (ZERO stack accesses in inner loop!) -------- */
-.Lfm_nofb_loop:
+/* One 2-op FM sample without feedback. r6 = env_m, r12 = env_c. */
+.macro fm_nofb_sample
     lsrs    r3, r4, #9
     lsls    r3, r3, #22
     lsrs    r3, r3, #21
     mov     r2, r8
     ldrh    r3, [r2, r3]
-    mov     r0, r12
-    uxth    r0, r0
-    adds    r3, r3, r0
+    adds    r3, r3, r6
     eval_exp_r3
     add     r4, r10
 
@@ -107,7 +107,6 @@ opl2_fm_ch16_m0:
     mov     r2, r9
     ldrh    r3, [r2, r3]
     mov     r0, r12
-    lsrs    r0, r0, #16
     adds    r3, r3, r0
     eval_exp_r3
     add     r5, r11
@@ -115,7 +114,16 @@ opl2_fm_ch16_m0:
     ldr     r3, [r1, #0]
     adds    r3, r3, r0
     stmia   r1!, {r3}
+.endm
 
+/* -------- Path 1: 2-op FM, no feedback (unrolled 2x, r6=env_m, r12=env_c) -------- */
+    movs    r6, r2              /* r6 = env_m (0..0xBFF) */
+    mov     r0, r12
+    lsrs    r0, r0, #16
+    mov     r12, r0             /* r12 = env_c (0..0xBFF) */
+.Lfm_nofb_loop:
+    fm_nofb_sample
+    fm_nofb_sample
     cmp     r1, lr
     bne     .Lfm_nofb_loop
     b       .Lstore_phases

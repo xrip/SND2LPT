@@ -94,7 +94,6 @@ const char *vox_device_name(vox_dev_id_t dev) {
 vox_dev_id_t vox_device_current(void) {
     return g_active_dev;
 }
-
 static inline uint32_t stereo_frame(int16_t left, int16_t right) {
     /* Convert both signed lanes to offset binary in one operation. */
     return ((uint16_t)left | ((uint32_t)(uint16_t)right << 16)) ^ 0x80008000u;

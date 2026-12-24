@@ -1,0 +1,139 @@
+#view3d.active {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 238px;
+  --green: #79dfa1;
+}
+#stage {
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 44%, #304155, #121a24 80%);
+}
+#stage canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: grab;
+  touch-action: none;
+}
+#stage canvas:active { cursor: grabbing; }
+#status {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  background: var(--bar);
+  padding: 12px 18px;
+  border-radius: 8px;
+}
+#view3d button {
+  border: 0;
+  border-radius: 6px;
+  padding: 8px;
+  background: transparent;
+  color: #cad6e1;
+  cursor: pointer;
+  font-family: inherit; font-size: 13px; font-weight: 500;
+  white-space: nowrap;
+}
+#view3d button:hover, #view3d label:hover { background: #ffffff10; }
+#view3d button[aria-pressed="true"] { color: var(--green); background: #79dfa116; }
+.views, .transport, .presets {
+  display: flex;
+  gap: 2px;
+  align-items: center;
+  border-radius: 10px;
+  padding: 4px;
+  border: 1px solid #ffffff1c;
+  background: #101820eb;
+}
+.views, .transport {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.views { top: 15px; }
+.transport { bottom: 18px; width: min(420px, 95%); }
+#view3d .transport button { color: var(--green); font-weight: 600; }
+#spread { flex: 1; min-width: 40px; margin: 0 8px; accent-color: var(--green); cursor: pointer; }
+#view3d svg {
+  display: block;
+  width: 17px;
+  height: 17px;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  fill: none;
+  stroke-linejoin: round;
+}
+#parts {
+  overflow-y: auto;
+  min-height: 0;
+  font-size: 14px;
+  background: var(--bar);
+  border-left: 1px solid var(--border);
+  padding: 16px 12px;
+}
+.presets { justify-content: space-between; }
+#view3d .presets button { padding: 8px 5px; font-size: 12px; }
+.group-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 36px;
+  margin: 16px 6px 4px;
+  font-weight: 600;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 1.3px;
+  color: #a7b8c9;
+}
+#view3d #caseToggle { color: var(--green); font-size: 12px; }
+#parts label {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 7px;
+  border-radius: 6px;
+}
+#parts label::before {
+  content: "";
+  background: var(--swatch);
+  border-radius: 3px;
+  border: 1px solid #ffffff30;
+  width: 10px;
+  height: 10px;
+}
+#parts input { margin: 0 0 0 auto; accent-color: var(--green); width: 16px; height: 16px; }
+#parts label:has(:not(:checked)) { color: #92a0b1; }
+.hint {
+  margin: 20px 6px 12px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  color: #a7b8c9;
+  font-size: 12px;
+  line-height: 1.7;
+}
+#parts a { margin-left: 6px; color: var(--green); font-size: 13px; text-decoration: none; }
+@media (max-width: 760px) {
+  header { padding: 6px 8px; gap: 6px; }
+  header .repo, header .spacer { display: none; }
+  nav { gap: 3px; width: 100%; justify-content: space-between; }
+  button.tab { font-size: clamp(10px, 3vw, 12px); padding: 6px 4px; }
+  #view3d.active { grid-template-columns: 1fr; grid-template-rows: minmax(0,1fr) auto; }
+  #parts { max-height: min(33dvh, 224px); padding: 6px 10px; border: 0; font-size: 12px; }
+  #shellRows, #pcbRows { display: grid; grid-template-columns: repeat(3, 1fr); }
+  #parts label { padding: 6px 4px; gap: 4px; }
+  #parts label::before, .hint, #parts a { display: none; }
+  .group-title { height: 22px; margin: 3px 3px 0; font-size: 10px; }
+  .presets { justify-content: space-around; padding: 0; }
+  .views { top: 6px; }
+  .transport { bottom: 6px; }
+  #view3d button { font-size: 12px; padding: 7px; }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  #view3d.active { grid-template-columns: minmax(0,1fr) 205px; grid-template-rows: 1fr; }
+  #parts { max-height: none; }
+  #shellRows, #pcbRows { grid-template-columns: 1fr; }
+}
