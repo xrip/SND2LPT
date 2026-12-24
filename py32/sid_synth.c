@@ -321,6 +321,6 @@ int16_t sid_synth_sample(sid_synth_t *s) {
 
     /* Add 6581 master-volume DC bias so $D418 4-bit digi speech works, then DC-block. */
     int32_t raw = ((mixed + 320) * (int32_t)s->master_vol) >> 2;
-    s->dc_state += ((raw << 10) - s->dc_state) >> 10;
+    s->dc_state += ((raw * 1024) - s->dc_state) >> 10;
     return sid_sat_s16(raw - (s->dc_state >> 10));
 }

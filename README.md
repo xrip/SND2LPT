@@ -1,8 +1,8 @@
 # py32vox
 
-`py32vox` is a bare-metal DOS LPT audio card emulator for the **PY32F003F18P6TU** (TSSOP20 Pinout1, 48 MHz Cortex-M0+, 64 KB Flash, 8 KB SRAM).
+`py32vox` is a bare-metal DOS LPT audio card emulator for the **PY32F003F18P6TU** (TSSOP20 Pinout1, Cortex-M0+, 64 KB Flash, 8 KB SRAM).
 
-The chip runs from a `5 V` supply with native `5 V` LPT logic levels and no external level shifters. Two hardware timers generate `96 kHz` stereo PWM audio with 1st-order noise shaping.
+The board uses a 5 V supply and connects directly to compatible LPT ports. Two hardware timers generate `96 kHz` stereo PWM audio with 1st-order noise shaping.
 
 ## Emulated Devices
 
@@ -60,7 +60,7 @@ DB25 #10 (ACK out)      <-- | 10  PA13 PA14 11| --> DB25 #11 (BUSY) or #12 (PE)
 
 1. **Power (`+5 V` and `GND`)**: Connect `+5 V` from USB or the PC to adapter pin `9` (`VCC`). Connect `GND` to adapter pin `7` (`VSS`). Place a `100 nF` ceramic capacitor close to pins `9` and `7`. Connect pin `7` (`VSS`) to DB25 pins `18–25` (`GND`) and to the 3.5 mm audio jack sleeve.
 2. **Reset (`NRST`)**: Connect a `100 nF` capacitor between adapter pin `18` (`PF2`) and `GND`. Add an optional momentary reset button across this capacitor.
-3. **LPT Data Bus (`D0..D7`)**: Connect adapter pins `19, 20, 1, 2, 3, 4, 5, 6` (`PA0..PA7`) directly to DB25 pins `2..9`. At `5 V` supply, the chip needs no level shifters or series resistors.
+3. **LPT Data Bus (`D0..D7`)**: Connect adapter pins `19, 20, 1, 2, 3, 4, 5, 6` (`PA0..PA7`) directly to DB25 pins `2..9`. At 5 V, the specified input HIGH minimum is 3.5 V. Check the host output levels and the voltage tolerance of its status inputs. Use level conversion for incompatible ports.
 4. **LPT Control Inputs**:
    - Connect pin `16` (`PF0`) to DB25 `#1` (`STROBE`).
    - Connect pin `17` (`PF1`) to DB25 `#14` (`AUTOFEED`).
@@ -196,28 +196,30 @@ Protected-mode games (such as *DOOM*) and 8086/286 PCs cannot use `EMM386` I/O t
 
 ## Measured Silicon Performance (48 MHz PY32F003F18P6TU)
 
-Real `PY32F003F18P6TU` silicon (`PID=0x0440`) produced these measurements using `TIM14` at 48 MHz:
+The firmware attempts a 48 MHz overclock. [Puya specifies a maximum of 32 MHz](https://www.puyasemi.com/download_path/%E6%95%B0%E6%8D%AE%E6%89%8B%E5%86%8C/MCU%20%E5%BE%AE%E5%A4%84%E7%90%86%E5%99%A8/PY32F003_Datasheet_V1.10.pdf). On the test device (PID 0x0440), 480 million SysTick counts took 9.993 seconds against the host clock. If the PLL fails to lock, the firmware falls back to 24 MHz. High-load modes can then run out of audio samples.
+
+The table shows isolated synthesis costs measured with TIM14. It excludes LPT input, command decoding and PWM interrupt overhead. The maximum synthesis rate is not the sustainable LPT write rate.
 
 | Synth Workload | Cycles / Sample | Max Rate | CPU Load (Native Rate) |
 | :--- | :---: | :---: | :---: |
-| **TNDLPT** (4 voices + noise) | `192` | `250.0 kHz` | `19%` @ 48 kHz |
-| **TNDLPT max** (div=1 DAC + ch2 noise) | `257` | `186.7 kHz` | `25%` @ 48 kHz |
-| **CMSLPT** (12 voices + 2 noise + envelopes) | `632` | `75.9 kHz` | `63%` @ 48 kHz |
-| **CMSLPT max** (12 tone+noise + max 3-bit env) | `751` | `63.9 kHz` | `75%` @ 48 kHz |
+| **TNDLPT** (4 voices + noise) | `195` | `246.1 kHz` | `19%` @ 48 kHz |
+| **TNDLPT max** (div=1 DAC + ch2 noise) | `260` | `184.6 kHz` | `26%` @ 48 kHz |
+| **CMSLPT** (12 voices + 2 noise + envelopes) | `507` | `94.6 kHz` | `50%` @ 48 kHz |
+| **CMSLPT max** (12 tone+noise + max 3-bit env) | `567` | `84.6 kHz` | `56%` @ 48 kHz |
 | **OPL2** (0 / 1 / 4 active FM channels) | `33` / `142` / `408` | `1454` / `338` / `117 kHz` | `2%` / `9%` / `27%` @ 32 kHz |
 | **OPL2** (all 9 active FM channels) | `852` | `56.3 kHz` | **`56%`** @ 32 kHz |
-| **S2P MIDI** (8 / 16 melodic voices) | `330` / `583` | `145.4` / `82.3 kHz` | `16%` / `29%` @ 24 kHz |
-| **S2P MIDI** (16 melodic + 4 drums) | `1,054` | `45.5 kHz` | **`52%`** @ 24 kHz |
-| **S2P MIDI** (all 24 melodic / 24 panned) | `836` / `1,243` | `57.4` / `38.6 kHz` | `41%` / `62%` @ 24 kHz |
-| **Sound Master AY8930** (compat / expanded) | `587` / `775` | `81.7` / `61.9 kHz` | `39%` / `51%` @ 32 kHz |
-| **Dual AY8930** (all 6 voices + noise + env) | `977` | `49.1 kHz` | **`65%`** @ 32 kHz |
-| **SSI-2001 SID** (3 voices, sync + ring + noise) | `860` | `55.8 kHz` | `57%` @ 32 kHz |
-| **SSI-2001 SID** (3 voices + 2x 6581 SVF `Q=15`) | `941` | `51.0 kHz` | **`62%`** @ 32 kHz |
+| **S2P MIDI** (8 / 16 melodic voices) | `322` / `562` | `149.0` / `85.4 kHz` | `16%` / `28%` @ 24 kHz |
+| **S2P MIDI** (16 melodic + 4 drums) | `1,033` | `46.4 kHz` | **`51%`** @ 24 kHz |
+| **S2P MIDI** (all 24 melodic / 24 panned) | `802` / `982` | `59.8` / `48.8 kHz` | `40%` / `49%` @ 24 kHz |
+| **Sound Master AY8930** (compat / expanded) | `524` / `643` | `91.6` / `74.6 kHz` | `34%` / `42%` @ 32 kHz |
+| **Dual AY8930** (all 6 voices + noise + env) | `849` | `56.5 kHz` | **`56%`** @ 32 kHz |
+| **SSI-2001 SID** (3 voices, sync + ring + noise) | `855` | `56.1 kHz` | `57%` @ 32 kHz |
+| **SSI-2001 SID** (3 voices + 2x 6581 SVF `Q=15`) | `936` | `51.2 kHz` | **`62%`** @ 32 kHz |
 
-### Firmware Footprint
+### Release firmware footprint
 
-- **Flash**: `41,176 B` (`63%` of 64 KB)
-- **SRAM**: `6,700 B` (`.data` + `.ramfunc` = `4,852 B`, `.bss` = `1,848 B`, leaving `1,492 B` free for stack)
+- **Flash**: `42,392 B` (`65%` of 64 KB)
+- **SRAM**: `6,708 B` (`.data` + `.ramfunc` = `4,848 B`, `.bss` = `1,860 B`, leaving `1,484 B` free for stack)
 
 ## Building and Flashing
 
@@ -247,13 +249,21 @@ nasm -f bin -I dos/ -Wall -Wno-reloc-abs-word -Werror -o dos/PY32VOX.COM dos/py3
 
 1. Hold `PF4` (`BOOT0`) HIGH.
 2. Reset the chip.
-3. Run the flash script to write and verify the firmware:
+3. Run the flash script to write and check the firmware.
 
 ```bash
 python tools/py32_flash.py COM4 build/release/py32vox.bin
 ```
 
-The separate `bench` branch (`cmake --preset bench`) provides the UART benchmark, demo tone, and hardware self-test harness.
+The `bench` branch provides UART diagnostics. Build with `cmake --preset bench` and `cmake --build --preset bench`. Disconnect the DB25 before using the diagnostic firmware. It uses PA2/PA3 for UART and drives test pins during the load test.
+
+At 115200 8N1, send `H` for pin and timer checks, `B` for isolated synthesis costs, or `L` for the timed LPT load sweep. The sweep combines timer-driven data on PA6 with DMA requests to EXTI. It exercises the firmware without a DOS host. It cannot check cable timing or input voltage margins. The OPL2 test temporarily drives UART TX low, so a terminal may receive a break.
+
+For each 200 ms run, compare `sent` with `edges` and check `dropped`, `mismatch` and `underrun`. A count of 128 requests identifies a burst. Covox samples the bus directly without EXTI. DSS reports writes attempted while full in `DSSfull`. The generator ignores flow control. For OPL2 and MIDI, profile 1 repeats a value. Profile 2 alternates pitches or notes. AY profiles 1, 2 and 3 exercise single expanded, dual expanded and dual compatibility mode, respectively.
+
+The Cortex-M0+ build uses Thumb-1 kernels for AY, CMS, MIDI, OPL2 and SID. The MIDI mixer and note search are in `py32/midi_kernel_m0.S`. The regression tests cover AY, CMS, MIDI and OPL2 pitch writes. Run `python3 tests/arm_kernels.py` on Linux or WSL with Arm GNU tools and Unicorn 2.1.4 to compare output and state with the C references.
+
+Run `cc -std=c11 -O2 tests/midi_parser_test.c -o midi_parser_test && ./midi_parser_test` on the host to compare one million input bytes with the previous MIDI parser. The test includes running status, SysEx, system common and real-time messages.
 
 ## License and Credits
 
@@ -261,7 +271,7 @@ The separate `bench` branch (`cmake --preset bench`) provides the UART benchmark
 - Licensed under the **GNU General Public License v3.0** ([LICENSE](LICENSE)).
 - Inspired by [picovox](https://github.com/picovox/picovox) (LPT protocol and `PCVX.COM` mode-switch specification).
 - `py32/wf_rom.h` is the log-sine lookup table from **Nuked-OPL3-fast** (Nuke.YKT / Tony Gies, LGPL-2.1+).
-- `py32/square_synth.c` is a pure-C integer port derived from Aaron Giles' BSD-3-clause `square.cpp` (DREAMM / PicoGUS).
+- `py32/square_synth.c` is an integer port derived from Aaron Giles' BSD-3-clause `square.cpp` (DREAMM / PicoGUS).
 - `py32/midi_synth.c` implements the 6-waveform General MIDI wavetable and drum synthesizer for DreamBlaster S2P (`SoftMPU` / `S2PPATCH`).
 - `py32/ay_synth.c` implements a MAME-accurate Dual AY8930 synthesizer with 86Box-accurate Covox Sound Master stereo routing and 8-bit DAC support (`dos/py32vox.asm`).
 - `py32/sid_tables.h` derives its 256-entry MOS 6581 combined waveform and cutoff tables from **reSID** (Dag Lem, GPL-2+).

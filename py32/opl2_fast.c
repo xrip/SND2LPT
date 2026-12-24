@@ -114,6 +114,7 @@ static inline uint32_t scale_49k_to_32k(uint32_t x) {
     return x + (x >> 1) + ((x * 14u) >> 8);
 }
 
+#ifdef OPL2_REFERENCE
 static uint32_t calc_block_rate(uint8_t raw_rate, uint8_t ksv, uint8_t ksr) {
     if (raw_rate == 0u) {
         return 0u;
@@ -128,6 +129,21 @@ static uint32_t calc_block_rate(uint8_t raw_rate, uint8_t ksv, uint8_t ksr) {
     return scale_49k_to_32k((4u + lo) << hi);
 }
 
+#else
+/* Key scaling can push a 4-bit rate up to index 75. The chip clamps at 63. */
+#define RATE(x) ((x) + ((x) >> 1) + (((x) * 14u) >> 8))
+#define ROW(n) RATE(4u << (n)), RATE(5u << (n)), RATE(6u << (n)), RATE(7u << (n))
+#define MAX_ROW RATE(7u << 15), RATE(7u << 15), RATE(7u << 15), RATE(7u << 15)
+static const uint32_t k_block_rate[] = {
+    ROW(0), ROW(1), ROW(2), ROW(3), ROW(4), ROW(5), ROW(6), ROW(7),
+    ROW(8), ROW(9), ROW(10), ROW(11), ROW(12), ROW(13), ROW(14), ROW(15),
+    MAX_ROW, MAX_ROW, MAX_ROW
+};
+#undef MAX_ROW
+#undef ROW
+#undef RATE
+#endif
+
 static void op_update_ksl(opl2f_op_t *op, const opl2f_ch_t *ch) {
     int32_t ksl = ((int32_t)k_kslrom[ch->fnum >> 6] << 2) - ((8 - (int32_t)ch->block) << 5);
     if (ksl < 0) {
@@ -137,9 +153,16 @@ static void op_update_ksl(opl2f_op_t *op, const opl2f_ch_t *ch) {
 }
 
 static void op_update_rates(opl2f_op_t *op, const opl2f_ch_t *ch) {
+#ifdef OPL2_REFERENCE
     op->atk_step = calc_block_rate(op->ar, ch->ksv, op->ksr);
     op->dec_step = calc_block_rate(op->dr, ch->ksv, op->ksr);
     op->rel_step = calc_block_rate(op->rr, ch->ksv, op->ksr);
+#else
+    const uint32_t *rates = k_block_rate + (op->ksr ? ch->ksv : ch->ksv >> 2);
+    op->atk_step = op->ar ? rates[op->ar * 4u] : 0;
+    op->dec_step = op->dr ? rates[op->dr * 4u] : 0;
+    op->rel_step = op->rr ? rates[op->rr * 4u] : 0;
+#endif
 }
 
 static void op_update_inc(opl2f_op_t *op, const opl2f_ch_t *ch) {
@@ -169,13 +192,33 @@ static void op_key_off(opl2f_op_t *op, uint8_t mask) {
     }
 }
 
-static void ch_update_all(opl2_fast_t *chip, uint32_t ch_idx) {
-    opl2f_ch_t *ch = &chip->ch[ch_idx];
-    ch->ksv = (uint8_t)((ch->block << 1) | ((ch->fnum >> (9u - chip->nts)) & 1u));
-    for (uint32_t i = 0u; i < 2u; ++i) {
-        op_update_ksl(&ch->op[i], ch);
-        op_update_rates(&ch->op[i], ch);
-        op_update_inc(&ch->op[i], ch);
+static void ch_set_pitch(opl2f_ch_t *ch, uint16_t fnum, uint8_t block, uint8_t nts) {
+    uint8_t ksv = (uint8_t)((block << 1) | ((fnum >> (9u - nts)) & 1u));
+#ifdef OPL2_REFERENCE
+    const uint32_t rates_changed = 1, pitch_changed = 1, level_changed = 1;
+#else
+    /* NTS can change the key scale even when both pitch bytes repeat. */
+    if (ch->ksv == ksv && ch->fnum == fnum) {
+        return;
+    }
+    uint32_t rates_changed = ch->ksv != ksv;
+    uint32_t pitch_changed = ch->fnum != fnum || ch->block != block;
+    uint32_t level_changed = (ch->fnum >> 6) != (fnum >> 6) || ch->block != block;
+#endif
+    ch->ksv = ksv;
+    ch->fnum = fnum;
+    ch->block = block;
+    if (rates_changed) {
+        op_update_rates(&ch->op[0], ch);
+        op_update_rates(&ch->op[1], ch);
+    }
+    if (level_changed) {
+        op_update_ksl(&ch->op[0], ch);
+        op_update_ksl(&ch->op[1], ch);
+    }
+    if (pitch_changed) {
+        op_update_inc(&ch->op[0], ch);
+        op_update_inc(&ch->op[1], ch);
     }
 }
 
@@ -266,8 +309,8 @@ void opl2_fast_write(opl2_fast_t *chip, uint8_t reg, uint8_t val) {
     case 0xA0u: {
         uint8_t ch_idx = reg & 0x0Fu;
         if (ch_idx < 9u) {
-            chip->ch[ch_idx].fnum = (uint16_t)((chip->ch[ch_idx].fnum & 0x300u) | val);
-            ch_update_all(chip, ch_idx);
+            opl2f_ch_t *ch = &chip->ch[ch_idx];
+            ch_set_pitch(ch, (uint16_t)((ch->fnum & 0x300u) | val), ch->block, chip->nts);
         }
         break;
     }
@@ -295,9 +338,8 @@ void opl2_fast_write(opl2_fast_t *chip, uint8_t reg, uint8_t val) {
         uint8_t ch_idx = reg & 0x0Fu;
         if (ch_idx < 9u) {
             opl2f_ch_t *ch = &chip->ch[ch_idx];
-            ch->fnum  = (uint16_t)((ch->fnum & 0x0FFu) | ((uint16_t)(val & 3u) << 8));
-            ch->block = (val >> 2) & 7u;
-            ch_update_all(chip, ch_idx);
+            uint16_t fnum = (uint16_t)((ch->fnum & 0xFFu) | ((uint16_t)(val & 3u) << 8));
+            ch_set_pitch(ch, fnum, (val >> 2) & 7u, chip->nts);
             if (val & 0x20u) {
                 op_key_on(chip, ch_idx, &ch->op[0], 1u);
                 op_key_on(chip, ch_idx, &ch->op[1], 1u);
@@ -449,23 +491,23 @@ static void render_rhythm16(opl2_fast_t *chip, uint32_t trem, int32_t *mix) {
             bd_m->phase += bd_m->phase_inc;
             uint32_t ph = (bd_c->phase >> 9) + (chip->ch[6].con ? 0u : (uint32_t)bdm);
             bd_c->phase += bd_c->phase_inc;
-            mix[i] += op_lookup(bd_c->wf_ptr, ph, env_bd_c) << 1;
+            mix[i] += op_lookup(bd_c->wf_ptr, ph, env_bd_c) * 2;
         }
         if (env_hh < 0x0C00u) {
             uint32_t ph = (rm_xor << 9) | ((rm_xor ^ (n & 1u)) ? 0xD0u : 0x34u);
-            mix[i] += op_lookup(hh->wf_ptr, ph, env_hh) << 1;
+            mix[i] += op_lookup(hh->wf_ptr, ph, env_hh) * 2;
         }
         if (env_sd < 0x0C00u) {
             uint32_t ph = (hh_b8 << 9) | ((hh_b8 ^ (n & 1u)) << 8);
-            mix[i] += op_lookup(sd->wf_ptr, ph, env_sd) << 1;
+            mix[i] += op_lookup(sd->wf_ptr, ph, env_sd) * 2;
         }
         if (env_tt < 0x0C00u) {
-            mix[i] += op_lookup(tt->wf_ptr, tt->phase >> 9, env_tt) << 1;
+            mix[i] += op_lookup(tt->wf_ptr, tt->phase >> 9, env_tt) * 2;
             tt->phase += tt->phase_inc;
         }
         if (env_tc < 0x0C00u) {
             uint32_t ph = (rm_xor << 9) | 0x100u;
-            mix[i] += op_lookup(tc->wf_ptr, ph, env_tc) << 1;
+            mix[i] += op_lookup(tc->wf_ptr, ph, env_tc) * 2;
         }
     }
     bd_m->out = (int16_t)bd_o0;

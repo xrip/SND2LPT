@@ -22,6 +22,7 @@ void Default_Handler(void);
 void EXTI0_1_IRQHandler(void);
 void EXTI4_15_IRQHandler(void);
 void TIM1_BRK_UP_TRG_COM_IRQHandler(void);
+void TIM14_IRQHandler(void);
 
 /* Cortex-M0+ vector table (16 core exceptions + 32 NVIC IRQs). */
 __attribute__((section(".vectors"), used))
@@ -34,7 +35,9 @@ const void *const g_vectors[48] = {
     [23]        = EXTI4_15_IRQHandler,            /* IRQ 7  */
     [24 ... 28] = Default_Handler,
     [29]        = TIM1_BRK_UP_TRG_COM_IRQHandler, /* IRQ 13 */
-    [30 ... 47] = Default_Handler
+    [30 ... 34] = Default_Handler,
+    [35]        = TIM14_IRQHandler,               /* IRQ 19 */
+    [36 ... 47] = Default_Handler
 };
 
 void Default_Handler(void) {
@@ -49,8 +52,8 @@ static void bench_print_menu(void) {
     uart_puts(" MHz) active=");
     uart_puts(vox_device_name(vox_device_current()));
     uart_puts(" ---\r\n");
-    uart_puts("0:Covox 1:Stereo 2:FTL 3:DSS 4:OPL2 5:Tandy 6:CMS\r\n");
-    uart_puts("B:Benchmark  H:HW self-test  P:Demo tone  R:Reboot->ISP\r\n> ");
+    uart_puts("0:Covox 1:Stereo 2:FTL 3:DSS 4:OPL2 5:Tandy 6:CMS 7:MIDI 8:SID 9:AY\r\n");
+    uart_puts("B:Benchmark  H:HW self-test  L:LPT stress (disconnect LPT)  P:Demo tone  R:Reboot->ISP\r\n> ");
 }
 
 static uint8_t g_tilde_esc;
@@ -76,7 +79,7 @@ static void bench_poll_uart(void) {
     if (ch >= 'a' && ch <= 'z') {
         ch -= 32;
     }
-    if (ch >= '0' && ch <= '6') {
+    if (ch >= '0' && ch <= '9') {
         vox_dev_id_t dev = (vox_dev_id_t)(ch - '0');
         vox_device_select(dev);
         uart_puts("\r\nMODE -> ");
@@ -84,6 +87,9 @@ static void bench_poll_uart(void) {
         uart_puts("\r\n> ");
     } else if (ch == 'B') {
         vox_bench_run_all();
+        uart_puts("> ");
+    } else if (ch == 'L') {
+        vox_bench_lpt();
         uart_puts("> ");
     } else if (ch == 'H') {
         vox_bench_hw_test();

@@ -17,6 +17,7 @@ void vox_device_poll(void);
 void vox_bench_run_all(void);
 void vox_bench_toggle_demo(void);
 void vox_bench_hw_test(void);
+void vox_bench_lpt(void);
 #endif
 
 #endif /* PY32VOX_DEVICES_H */

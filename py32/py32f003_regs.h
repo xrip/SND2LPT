@@ -94,6 +94,9 @@ typedef struct {
 #define PY32_GPIOB          ((py32_gpio_t *)0x50000400u)
 #define PY32_GPIOF          ((py32_gpio_t *)0x50001400u)
 
+#define PY32_SYST_CSR       (*(volatile uint32_t *)0xE000E010u)
+#define PY32_SYST_RVR       (*(volatile uint32_t *)0xE000E014u)
+#define PY32_SYST_CVR       (*(volatile uint32_t *)0xE000E018u)
 #define PY32_NVIC_ISER      (*(volatile uint32_t *)0xE000E100u)
 #define PY32_NVIC_ICPR      (*(volatile uint32_t *)0xE000E280u)
 #define PY32_NVIC_IPR(n)    (*(volatile uint32_t *)(0xE000E400u + ((uint32_t)(n) * 4u)))
@@ -104,6 +107,7 @@ typedef struct {
 #define PY32_IRQ_EXTI0_1    5u
 #define PY32_IRQ_EXTI4_15   7u
 #define PY32_IRQ_TIM1_UP    13u
+#define PY32_IRQ_TIM14      19u
 
 /* RCC peripheral clock enable bits. */
 #define PY32_RCC_GPIOAEN    (1u << 0)

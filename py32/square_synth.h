@@ -4,7 +4,7 @@
 
 #include <stdint.h>
 
-/* Pure-C integer Tandy SN76489 (NCR8496) and CMS 2x SAA1099 synthesizers at 48 kHz. */
+/* Integer Tandy SN76489 (NCR8496) and CMS 2x SAA1099 synthesizers at 48 kHz. */
 
 typedef struct {
     int16_t volume;

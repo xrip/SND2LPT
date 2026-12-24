@@ -15,7 +15,8 @@ typedef struct {
     uint8_t  duty_pos;
     uint8_t  output;
     uint8_t  duty;
-    uint8_t  _pad[3];
+    uint8_t  _pad;
+    uint16_t reciprocal;
 } ay_tone_t;
 
 typedef struct {
@@ -43,6 +44,8 @@ typedef struct {
     uint8_t   noise_pre;
     uint8_t   pan_l[3];
     uint8_t   pan_r[3];
+    uint32_t  mix[3];
+    uint32_t  waveform[3];
 } ay8930_chip_t;
 
 typedef struct {

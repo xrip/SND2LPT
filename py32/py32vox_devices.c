@@ -31,8 +31,7 @@ static volatile uint16_t g_cmd_tail;
 
 /* Stereo audio ring buffer filled in main loop and consumed in TIM1 ISR (prio 1). */
 #define AUDIO_BUF_MASK (PY32VOX_AUDIO_BUF_SIZE - 1u)
-static volatile uint16_t g_audio_l[PY32VOX_AUDIO_BUF_SIZE];
-static volatile uint16_t g_audio_r[PY32VOX_AUDIO_BUF_SIZE];
+static volatile uint32_t g_audio[PY32VOX_AUDIO_BUF_SIZE];
 static volatile uint8_t  g_audio_head;
 static volatile uint8_t  g_audio_tail;
 
@@ -56,7 +55,11 @@ static uint8_t           g_opl2_addr;
 
 /* Mode switch debounce state (PF4 button + PCVX.COM LPT sequence). */
 static uint8_t           g_btn_state;
-static uint16_t          g_btn_hold_ticks;
+static uint8_t           g_btn_candidate;
+static uint32_t          g_btn_since;
+/* Cumulative counts remain available to the debugger across mode changes. */
+static volatile uint32_t g_cmd_dropped;
+static volatile uint32_t g_audio_underruns;
 static uint8_t           g_pcvx_armed;
 
 #if PY32VOX_BENCH
@@ -65,6 +68,8 @@ static uint32_t          g_demo_ticks;
 static uint8_t           g_demo_step;
 static uint32_t          g_demo_tone_phase;
 static volatile uint32_t g_hwtest_tim1_ticks;
+static volatile uint32_t g_stress_edges, g_stress_full, g_stress_ack;
+static uint32_t g_stress_words, g_stress_expected[4], g_stress_bad;
 static volatile uint32_t g_hwtest_exti01_pr;
 static volatile uint32_t g_hwtest_exti415_pr;
 #endif
@@ -77,7 +82,9 @@ static const char *const k_dev_names[VOX_DEV_COUNT] = {
     "OPL2LPT",
     "TNDLPT",
     "CMSLPT",
-    "S2P MIDI"
+    "S2P MIDI",
+    "SID",
+    "AY"
 };
 
 const char *vox_device_name(vox_dev_id_t dev) {
@@ -88,8 +95,9 @@ vox_dev_id_t vox_device_current(void) {
     return g_active_dev;
 }
 
-static inline uint16_t s16_to_u16(int16_t s) {
-    return (uint16_t)((uint32_t)(int32_t)s + 32768u);
+static inline uint32_t stereo_frame(int16_t left, int16_t right) {
+    /* Convert both signed lanes to offset binary in one operation. */
+    return ((uint16_t)left | ((uint32_t)(uint16_t)right << 16)) ^ 0x80008000u;
 }
 
 static inline uint32_t median3_u8(uint32_t a, uint32_t b, uint32_t c) {
@@ -105,6 +113,8 @@ static inline void cmd_fifo_push_isr(uint16_t word) {
     if (next != g_cmd_tail) {
         g_cmd_fifo[g_cmd_head] = word;
         g_cmd_head = next;
+    } else {
+        g_cmd_dropped++;
     }
 }
 
@@ -134,6 +144,7 @@ void EXTI0_1_IRQHandler(void) {
     uint32_t pr = PY32_EXTI->PR & 0x3u;
     PY32_EXTI->PR = pr;
 #if PY32VOX_BENCH
+    g_stress_edges++;
     g_hwtest_exti01_pr |= pr;
 #endif
     uint8_t d = (uint8_t)(pa & 0xFFu);
@@ -163,6 +174,7 @@ void EXTI4_15_IRQHandler(void) {
     uint32_t pr = PY32_EXTI->PR & 0xFFF0u;
     PY32_EXTI->PR = pr;
 #if PY32VOX_BENCH
+    g_stress_edges++;
     g_hwtest_exti415_pr |= pr;
 #endif
     uint8_t d = (uint8_t)(pa & 0xFFu);
@@ -177,11 +189,10 @@ void EXTI4_15_IRQHandler(void) {
             if ((pf & 1u) != 0u) {
                 cmd_fifo_push_isr((uint16_t)d);
                 lpt_set_ack(0u);
-                uint16_t t0 = (uint16_t)PY32_TIM14->CNT;
-                uint16_t wait_8us = (uint16_t)(g_vox_pwm_arr - (g_vox_pwm_arr >> 2));
-                while ((uint16_t)((uint16_t)PY32_TIM14->CNT - t0) < wait_8us) {
-                }
-                lpt_set_ack(1u);
+                /* End the ACK pulse by compare so audio can run during the wait. */
+                PY32_TIM14->CCR1 = (uint16_t)(PY32_TIM14->CNT + (g_vox_pwm_arr + 1u) * 3u / 4u);
+                PY32_TIM14->SR = 0u;
+                PY32_TIM14->DIER = 2u;
             }
         } else if (dev == VOX_DEV_CMS) {
             /* CMSLPT: PF0=A0 (1=addr, 0=data), PB7=/CS1 (active LOW), PF1=/CS2 (active LOW). */
@@ -217,6 +228,10 @@ void EXTI4_15_IRQHandler(void) {
                 g_dss_fifo[g_dss_head & (DSS_FIFO_SIZE - 1u)] = d;
                 g_dss_head++;
                 used++;
+#if PY32VOX_BENCH
+            } else {
+                g_stress_full++;
+#endif
             }
             if (used >= DSS_FIFO_SIZE) {
                 lpt_set_ack(1u);
@@ -227,6 +242,18 @@ void EXTI4_15_IRQHandler(void) {
                 cmd_fifo_push_isr((uint16_t)(((pf & 1u) << 8) | d));
             }
         }
+    }
+}
+
+__attribute__((section(".ramfunc")))
+void TIM14_IRQHandler(void) {
+    if (PY32_TIM14->SR & PY32_TIM14->DIER & 2u) {
+        PY32_TIM14->DIER = 0u;
+        PY32_TIM14->SR = 0u;
+        lpt_set_ack(1u);
+#if PY32VOX_BENCH
+        g_stress_ack++;
+#endif
     }
 }
 
@@ -245,10 +272,14 @@ void TIM1_BRK_UP_TRG_COM_IRQHandler(void) {
         /* Synth devices consume the audio ring buffer (OPL2 32 kHz, TND/CMS 48 kHz, MIDI 24 kHz). */
         uint8_t tail = g_audio_tail;
         if (tail == g_audio_head) {
+            g_audio_underruns++;
+            PY32_TIM1->CCR3 = (g_vox_pwm_arr + 1u) >> 1;
+            PY32_TIM3->CCR2 = (g_vox_pwm_arr + 1u) >> 1;
             return;
         }
-        out_l = g_audio_l[tail];
-        out_r = g_audio_r[tail];
+        uint32_t frame = g_audio[tail];
+        out_l = (uint16_t)frame;
+        out_r = (uint16_t)(frame >> 16);
         g_audio_tail = (uint8_t)((tail + 1u) & AUDIO_BUF_MASK);
     } else if (dev == VOX_DEV_COVOX || dev == VOX_DEV_FTL) {
         /* 96 kHz direct DAC with 3-sample median glitch filter. */
@@ -309,6 +340,9 @@ void vox_device_select(vox_dev_id_t dev) {
     vox_exti_disable_all();
     PY32_TIM1->DIER &= ~1u;
 
+    PY32_TIM14->DIER = 0u;
+    PY32_TIM14->SR = 0u;
+    PY32_NVIC_ICPR = 1u << PY32_IRQ_TIM14;
     g_active_dev = dev;
     g_cmd_head = 0u;
     g_cmd_tail = 0u;
@@ -398,14 +432,19 @@ void vox_device_select(vox_dev_id_t dev) {
 void vox_devices_init(vox_dev_id_t initial_dev) {
     /* Latch initial PF4 state so holding BOOT0 HIGH during ISP boot does not switch mode. */
     g_btn_state = (uint8_t)vox_button_pressed();
-    g_btn_hold_ticks = 0u;
+    g_btn_candidate = g_btn_state;
     vox_device_select(initial_dev);
 }
 
 static void drain_cmd_fifo(vox_dev_id_t dev) {
-    while (g_cmd_tail != g_cmd_head) {
+    /* Leave time for audio even when the host keeps writing. */
+    for (unsigned n = 0; n < 16u && g_cmd_tail != g_cmd_head; ++n) {
         uint16_t word = g_cmd_fifo[g_cmd_tail];
         g_cmd_tail = (uint16_t)((g_cmd_tail + 1u) & CMD_FIFO_MASK);
+#if PY32VOX_BENCH
+        uint32_t index = g_stress_words++ & 3u;
+        if (word != g_stress_expected[index]) g_stress_bad++;
+#endif
 
         if (dev == VOX_DEV_OPL2) {
             if ((word & 0x0100u) == 0u) {
@@ -470,19 +509,22 @@ static uint32_t pcvx_seq_active(void) {
 }
 
 static void poll_mode_inputs(void) {
-    /* 1. Hardware mode button on PF4 (active HIGH -> cycle 0..7 on press). */
-    if (vox_button_pressed()) {
-        if (!g_btn_state && ++g_btn_hold_ticks > 800u) {
-            g_btn_state = 1u;
-            vox_dev_id_t next = (vox_dev_id_t)((g_active_dev + 1u) % VOX_DEV_COUNT);
-            vox_device_select(next);
+    /* Accept both press and release after 20 ms, independent of rendering load. */
+    uint8_t pressed = (uint8_t)vox_button_pressed();
+    if (pressed != g_btn_candidate) {
+        g_btn_candidate = pressed;
+        g_btn_since = PY32_SYST_CVR;
+    } else if (pressed != g_btn_state) {
+        uint32_t elapsed = (g_btn_since - PY32_SYST_CVR) & 0xFFFFFFu;
+        if (elapsed >= (g_vox_pwm_arr + 1u) * (PY32VOX_PWM_CARRIER_HZ / 50u)) {
+            g_btn_state = pressed;
+            if (pressed) {
+                vox_device_select((vox_dev_id_t)((g_active_dev + 1u) % VOX_DEV_COUNT));
+            }
         }
-    } else {
-        g_btn_state = 0u;
-        g_btn_hold_ticks = 0u;
     }
 
-    /* 2. PCVX.COM LPT sequence: STROBE=1, AUTOFEED=0, INIT=1, SELIN=0. */
+    /* PCVX.COM LPT sequence: STROBE=1, AUTOFEED=0, INIT=1, SELIN=0. */
     if (pcvx_seq_active()) {
         if (!g_pcvx_armed) {
             vox_delay_us(50u);
@@ -601,6 +643,63 @@ static void setup_opl2_channels(uint32_t n_ch) {
     }
 }
 
+static void setup_tandy(void) {
+    tandy_synth_reset(&g_synth.tandy);
+    tandy_synth_write(&g_synth.tandy, 0x8Au); tandy_synth_write(&g_synth.tandy, 0x10u); tandy_synth_write(&g_synth.tandy, 0x90u);
+    tandy_synth_write(&g_synth.tandy, 0xAAu); tandy_synth_write(&g_synth.tandy, 0x0Cu); tandy_synth_write(&g_synth.tandy, 0xB0u);
+    tandy_synth_write(&g_synth.tandy, 0xCAu); tandy_synth_write(&g_synth.tandy, 0x08u); tandy_synth_write(&g_synth.tandy, 0xD0u);
+    tandy_synth_write(&g_synth.tandy, 0xE5u); tandy_synth_write(&g_synth.tandy, 0xF0u);
+}
+
+static void setup_cms(void) {
+    cms_synth_reset(&g_synth.cms);
+    for (uint8_t c = 0u; c < 2u; ++c) {
+        cms_synth_write(&g_synth.cms, c, 1u, 0x1Cu); cms_synth_write(&g_synth.cms, c, 0u, 0x01u);
+        cms_synth_write(&g_synth.cms, c, 1u, 0x14u); cms_synth_write(&g_synth.cms, c, 0u, 0x3Fu);
+        cms_synth_write(&g_synth.cms, c, 1u, 0x15u); cms_synth_write(&g_synth.cms, c, 0u, 0x09u);
+        cms_synth_write(&g_synth.cms, c, 1u, 0x18u); cms_synth_write(&g_synth.cms, c, 0u, 0x86u);
+        cms_synth_write(&g_synth.cms, c, 1u, 0x19u); cms_synth_write(&g_synth.cms, c, 0u, 0x86u);
+        for (uint8_t v = 0u; v < 6u; ++v) {
+            cms_synth_write(&g_synth.cms, c, 1u, v); cms_synth_write(&g_synth.cms, c, 0u, 0xFFu);
+            cms_synth_write(&g_synth.cms, c, 1u, (uint8_t)(0x08u + v)); cms_synth_write(&g_synth.cms, c, 0u, (uint8_t)(40u + v * 30u));
+        }
+    }
+}
+
+static void setup_midi(unsigned voices, uint8_t pan) {
+    midi_synth_reset(&g_synth.midi);
+    midi_synth_write_byte(&g_synth.midi, 0xC0u);
+    midi_synth_write_byte(&g_synth.midi, 16u); /* Organ: high sustain */
+    midi_synth_write_byte(&g_synth.midi, 0xB0u);
+    midi_synth_write_byte(&g_synth.midi, 0x0Au);
+    midi_synth_write_byte(&g_synth.midi, pan);
+    for (uint32_t v = 0u; v < voices; ++v) {
+        midi_synth_write_byte(&g_synth.midi, 0x90u);
+        midi_synth_write_byte(&g_synth.midi, (uint8_t)(48u + v));
+        midi_synth_write_byte(&g_synth.midi, 110u);
+    }
+}
+
+static void setup_sid(unsigned k) {
+    sid_synth_reset(&g_synth.sid);
+    sid_synth_write(&g_synth.sid, 0x00u, 0x39u); sid_synth_write(&g_synth.sid, 0x01u, 0x20u);
+    sid_synth_write(&g_synth.sid, 0x02u, 0x00u); sid_synth_write(&g_synth.sid, 0x03u, 0x06u);
+    sid_synth_write(&g_synth.sid, 0x05u, 0x04u); sid_synth_write(&g_synth.sid, 0x06u, 0x84u);
+    sid_synth_write(&g_synth.sid, 0x04u, 0x43u); /* Pulse + Sync + Gate */
+
+    sid_synth_write(&g_synth.sid, 0x07u, 0x80u); sid_synth_write(&g_synth.sid, 0x08u, 0x18u);
+    sid_synth_write(&g_synth.sid, 0x0Cu, 0x04u); sid_synth_write(&g_synth.sid, 0x0Du, 0x84u);
+    sid_synth_write(&g_synth.sid, 0x0Bu, 0x15u); /* Tri + Ring + Gate */
+
+    sid_synth_write(&g_synth.sid, 0x0Eu, 0x00u); sid_synth_write(&g_synth.sid, 0x0Fu, 0x50u);
+    sid_synth_write(&g_synth.sid, 0x13u, 0x04u); sid_synth_write(&g_synth.sid, 0x14u, 0x84u);
+    sid_synth_write(&g_synth.sid, 0x12u, 0x81u); /* Noise + Gate */
+
+    sid_synth_write(&g_synth.sid, 0x15u, 0x04u); sid_synth_write(&g_synth.sid, 0x16u, 0x60u);
+    sid_synth_write(&g_synth.sid, 0x17u, (k == 1u) ? 0xF7u : 0x00u);
+    sid_synth_write(&g_synth.sid, 0x18u, (k == 1u) ? 0x7Fu : 0x0Fu);
+}
+
 void vox_bench_run_all(void) {
     vox_dev_id_t saved = g_active_dev;
     PY32_TIM1->DIER &= ~1u;
@@ -611,11 +710,7 @@ void vox_bench_run_all(void) {
     uart_puts(" MHz) ===\r\n");
 
     /* 1. Tandy SN76489 (all 4 voices active). */
-    tandy_synth_reset(&g_synth.tandy);
-    tandy_synth_write(&g_synth.tandy, 0x8Au); tandy_synth_write(&g_synth.tandy, 0x10u); tandy_synth_write(&g_synth.tandy, 0x90u);
-    tandy_synth_write(&g_synth.tandy, 0xAAu); tandy_synth_write(&g_synth.tandy, 0x0Cu); tandy_synth_write(&g_synth.tandy, 0xB0u);
-    tandy_synth_write(&g_synth.tandy, 0xCAu); tandy_synth_write(&g_synth.tandy, 0x08u); tandy_synth_write(&g_synth.tandy, 0xD0u);
-    tandy_synth_write(&g_synth.tandy, 0xE5u); tandy_synth_write(&g_synth.tandy, 0xF0u);
+    setup_tandy();
     uint32_t acc = 0u;
     volatile int16_t sink = 0;
     for (uint32_t i = 0u; i < 256u; ++i) {
@@ -637,18 +732,7 @@ void vox_bench_run_all(void) {
     print_bench_row("TNDLPT max ", acc, 256u);
 
     /* 2. CMS 2x SAA1099 (all 12 voices + 2 noise + envelopes active). */
-    cms_synth_reset(&g_synth.cms);
-    for (uint8_t c = 0u; c < 2u; ++c) {
-        cms_synth_write(&g_synth.cms, c, 1u, 0x1Cu); cms_synth_write(&g_synth.cms, c, 0u, 0x01u);
-        cms_synth_write(&g_synth.cms, c, 1u, 0x14u); cms_synth_write(&g_synth.cms, c, 0u, 0x3Fu);
-        cms_synth_write(&g_synth.cms, c, 1u, 0x15u); cms_synth_write(&g_synth.cms, c, 0u, 0x09u);
-        cms_synth_write(&g_synth.cms, c, 1u, 0x18u); cms_synth_write(&g_synth.cms, c, 0u, 0x86u);
-        cms_synth_write(&g_synth.cms, c, 1u, 0x19u); cms_synth_write(&g_synth.cms, c, 0u, 0x86u);
-        for (uint8_t v = 0u; v < 6u; ++v) {
-            cms_synth_write(&g_synth.cms, c, 1u, v); cms_synth_write(&g_synth.cms, c, 0u, 0xFFu);
-            cms_synth_write(&g_synth.cms, c, 1u, (uint8_t)(0x08u + v)); cms_synth_write(&g_synth.cms, c, 0u, (uint8_t)(40u + v * 30u));
-        }
-    }
+    setup_cms();
     acc = 0u;
     int16_t sl = 0, sr = 0;
     for (uint32_t i = 0u; i < 256u; ++i) {
@@ -704,17 +788,7 @@ void vox_bench_run_all(void) {
     };
     static const uint8_t k_drums[4] = { 36u, 38u, 42u, 49u };
     for (uint32_t k = 0u; k < 5u; ++k) {
-        midi_synth_reset(&g_synth.midi);
-        midi_synth_write_byte(&g_synth.midi, 0xC0u);
-        midi_synth_write_byte(&g_synth.midi, 16u); /* Organ: high sustain */
-        midi_synth_write_byte(&g_synth.midi, 0xB0u);
-        midi_synth_write_byte(&g_synth.midi, 0x0Au);
-        midi_synth_write_byte(&g_synth.midi, k_midi_pan[k]);
-        for (uint32_t v = 0u; v < k_midi_mel[k]; ++v) {
-            midi_synth_write_byte(&g_synth.midi, 0x90u);
-            midi_synth_write_byte(&g_synth.midi, (uint8_t)(48u + v));
-            midi_synth_write_byte(&g_synth.midi, 110u);
-        }
+        setup_midi(k_midi_mel[k], k_midi_pan[k]);
         for (uint32_t d = 0u; d < k_midi_drm[k]; ++d) {
             midi_synth_write_byte(&g_synth.midi, 0x99u);
             midi_synth_write_byte(&g_synth.midi, k_drums[d]);
@@ -767,24 +841,7 @@ void vox_bench_run_all(void) {
     /* 6. Innovation SSI-2001 (MOS 6581 SID, 32 kHz) */
     for (uint32_t k = 0u; k < 2u; ++k) {
         static const char *const k_sid_lbl[2] = { "SID 3ch    ", "SID 3ch+flt" };
-        sid_synth_reset(&g_synth.sid);
-        sid_synth_write(&g_synth.sid, 0x00u, 0x39u); sid_synth_write(&g_synth.sid, 0x01u, 0x20u);
-        sid_synth_write(&g_synth.sid, 0x02u, 0x00u); sid_synth_write(&g_synth.sid, 0x03u, 0x06u);
-        sid_synth_write(&g_synth.sid, 0x05u, 0x04u); sid_synth_write(&g_synth.sid, 0x06u, 0x84u);
-        sid_synth_write(&g_synth.sid, 0x04u, 0x43u); /* Pulse + Sync + Gate */
-
-        sid_synth_write(&g_synth.sid, 0x07u, 0x80u); sid_synth_write(&g_synth.sid, 0x08u, 0x18u);
-        sid_synth_write(&g_synth.sid, 0x0Cu, 0x04u); sid_synth_write(&g_synth.sid, 0x0Du, 0x84u);
-        sid_synth_write(&g_synth.sid, 0x0Bu, 0x15u); /* Tri + Ring + Gate */
-
-        sid_synth_write(&g_synth.sid, 0x0Eu, 0x00u); sid_synth_write(&g_synth.sid, 0x0Fu, 0x50u);
-        sid_synth_write(&g_synth.sid, 0x13u, 0x04u); sid_synth_write(&g_synth.sid, 0x14u, 0x84u);
-        sid_synth_write(&g_synth.sid, 0x12u, 0x81u); /* Noise + Gate */
-
-        sid_synth_write(&g_synth.sid, 0x15u, 0x04u); sid_synth_write(&g_synth.sid, 0x16u, 0x60u);
-        sid_synth_write(&g_synth.sid, 0x17u, (k == 1u) ? 0xF7u : 0x00u);
-        sid_synth_write(&g_synth.sid, 0x18u, (k == 1u) ? 0x7Fu : 0x0Fu);
-
+        setup_sid(k);
         acc = 0u;
         for (uint32_t i = 0u; i < 64u; ++i) {
             uint16_t t0 = vox_cycles_now();
@@ -814,6 +871,8 @@ static void hw_set_af_only(py32_gpio_t *port, uint32_t pin, uint32_t af) {
         port->AFRH = (port->AFRH & ~(0xFu << ash)) | (af << ash);
     }
 }
+
+#include "lpt_stress.inc"
 
 static uint32_t hw_test_pwm_pin(py32_gpio_t *port, uint32_t pin,
                                 volatile uint32_t *ccr, uint32_t arr, uint32_t af) {
@@ -898,6 +957,12 @@ void vox_bench_hw_test(void) {
 
     uart_puts("\r\n=== PY32F003F18P6TU Live Hardware Verification ===\r\n");
 
+    uart_puts("Dropped commands: ");
+    uart_put_u32(g_cmd_dropped);
+    uart_puts("  Audio underruns: ");
+    uart_put_u32(g_audio_underruns);
+    uart_puts("\r\n");
+
     /* 1. Bonded GPIO input pins: pull-up must read 1, pull-down must read 0. */
     static const struct {
         const char *name;
@@ -967,24 +1032,28 @@ void vox_bench_hw_test(void) {
         fails++;
     }
 
-    /* 4. TIM1 Update IRQ rate verification against 48 MHz TIM14. */
-    uart_puts("[4] TIM1 Update IRQ Rate (48 MHz TIM14 ticks/IRQ):\r\n");
+    /* Limit the wait even if TIM1 fails to interrupt. */
+    uart_puts("[4] TIM1 Update IRQ Rate (TIM14 ticks/IRQ):\r\n");
     g_active_dev = VOX_DEV_COVOX;
-    static const uint8_t k_rcr[3] = { 0u, 1u, 2u };
-    static const uint32_t k_exp_cyc[3] = { 500u, 1000u, 1500u };
-    static const char *const k_rate_lbl[3] = { "RCR=0 (96 kHz)", "RCR=1 (48 kHz)", "RCR=2 (32 kHz)" };
-    for (uint32_t k = 0u; k < 3u; ++k) {
-        vox_pwm_set_irq_div(k_rcr[k]);
+    static const char *const k_rate_lbl[] = {
+        "RCR=0 (96 kHz)", "RCR=1 (48 kHz)", "RCR=2 (32 kHz)", "RCR=3 (24 kHz)"
+    };
+    for (uint32_t k = 0u; k < 4u; ++k) {
+        uint32_t expected = (g_vox_pwm_arr + 1u) * (k + 1u);
+        vox_pwm_set_irq_div((uint8_t)k);
         uint32_t t_start = g_hwtest_tim1_ticks;
-        while (g_hwtest_tim1_ticks == t_start) {
+        uint32_t deadline = PY32_SYST_CVR;
+        while (g_hwtest_tim1_ticks == t_start &&
+               ((deadline - PY32_SYST_CVR) & 0xFFFFFFu) < 10000u) {
         }
         uint16_t c0 = vox_cycles_now();
-        uint32_t target = g_hwtest_tim1_ticks + 32u;
-        while (g_hwtest_tim1_ticks < target) {
+        t_start = g_hwtest_tim1_ticks;
+        while (g_hwtest_tim1_ticks - t_start < 16u &&
+               ((deadline - PY32_SYST_CVR) & 0xFFFFFFu) < 50000u) {
         }
         uint16_t dt = (uint16_t)(vox_cycles_now() - c0);
-        uint32_t avg = dt / 32u;
-        uint32_t diff = (avg > k_exp_cyc[k]) ? (avg - k_exp_cyc[k]) : (k_exp_cyc[k] - avg);
+        uint32_t avg = g_hwtest_tim1_ticks - t_start == 16u ? dt / 16u : 0u;
+        uint32_t diff = (avg > expected) ? (avg - expected) : (expected - avg);
         uint32_t ok = (diff <= 4u);
         if (!ok) { fails++; }
         uart_puts("  ");
@@ -992,7 +1061,7 @@ void vox_bench_hw_test(void) {
         uart_puts(": ");
         uart_put_u32(avg);
         uart_puts(" cyc (exp ");
-        uart_put_u32(k_exp_cyc[k]);
+        uart_put_u32(expected);
         uart_puts(ok ? ") PASS\r\n" : ") FAIL\r\n");
     }
     PY32_TIM1->DIER &= ~1u;
@@ -1011,14 +1080,16 @@ void vox_bench_hw_test(void) {
     g_hwtest_exti415_pr = 0u;
 
     hw_set_pupd(PY32_GPIOF, 0u, 2u); vox_delay_us(30u); hw_set_pupd(PY32_GPIOF, 0u, 1u);
+    vox_delay_us(30u);
     uint32_t exti0_ok = ((g_hwtest_exti01_pr & (1u << 0)) != 0u);
     if (!exti0_ok) { fails++; }
-    hw_print_result("EXTI0  PF0  (STROBE fall)", exti0_ok);
+    hw_print_result("EXTI0  PF0  (STROBE rise)", exti0_ok);
 
     hw_set_pupd(PY32_GPIOF, 1u, 2u); vox_delay_us(30u); hw_set_pupd(PY32_GPIOF, 1u, 1u);
+    vox_delay_us(30u);
     uint32_t exti1_ok = ((g_hwtest_exti01_pr & (1u << 1)) != 0u);
     if (!exti1_ok) { fails++; }
-    hw_print_result("EXTI1  PF1  (AFD    fall)", exti1_ok);
+    hw_print_result("EXTI1  PF1  (AFD    rise)", exti1_ok);
 
     hw_set_pupd(PY32_GPIOA, 7u, 2u); vox_delay_us(30u);
     uint32_t busy_lo = (PY32_GPIOA->IDR >> 14) & 1u;
@@ -1083,7 +1154,9 @@ void vox_device_poll(void) {
         return;
     }
 
-    drain_cmd_fifo(dev);
+    if (g_cmd_tail != g_cmd_head) {
+        drain_cmd_fifo(dev);
+    }
 
     if (dev == VOX_DEV_OPL2 || dev == VOX_DEV_MIDI) {
         /* Render OPL2 and MIDI in 16-sample blocks whenever 16 slots are free in audio FIFO. */
@@ -1098,9 +1171,8 @@ void vox_device_poll(void) {
             }
             uint8_t h = g_audio_head;
             for (uint32_t i = 0u; i < OPL2F_BLOCK_SAMPLES; ++i) {
-                uint16_t ul = s16_to_u16(blk_l[i]);
-                g_audio_l[h] = ul;
-                g_audio_r[h] = (dev == VOX_DEV_OPL2) ? ul : s16_to_u16(blk_r[i]);
+                int16_t right = (dev == VOX_DEV_OPL2) ? blk_l[i] : blk_r[i];
+                g_audio[h] = stereo_frame(blk_l[i], right);
                 h = (uint8_t)((h + 1u) & AUDIO_BUF_MASK);
             }
             g_audio_head = h;
@@ -1117,17 +1189,15 @@ void vox_device_poll(void) {
         return;
     }
 
-    uint8_t next = (uint8_t)((g_audio_head + 1u) & AUDIO_BUF_MASK);
+    uint8_t h = g_audio_head;
+    uint8_t next = (uint8_t)((h + 1u) & AUDIO_BUF_MASK);
     uint32_t max_burst = 8u;
     while (next != g_audio_tail && max_burst-- > 0u) {
-        drain_cmd_fifo(dev);
         if (dev == VOX_DEV_TANDY || dev == VOX_DEV_SID) {
             int16_t s = (dev == VOX_DEV_TANDY)
                 ? tandy_synth_sample(&g_synth.tandy)
                 : sid_synth_sample(&g_synth.sid);
-            uint16_t u = s16_to_u16(s);
-            g_audio_l[g_audio_head] = u;
-            g_audio_r[g_audio_head] = u;
+            g_audio[h] = stereo_frame(s, s);
         } else {
             int16_t l = 0, r = 0;
             if (dev == VOX_DEV_CMS) {
@@ -1135,11 +1205,14 @@ void vox_device_poll(void) {
             } else if (dev == VOX_DEV_AY) {
                 ay_synth_sample(&g_synth.ay, &l, &r);
             }
-            g_audio_l[g_audio_head] = s16_to_u16(l);
-            g_audio_r[g_audio_head] = s16_to_u16(r);
+            g_audio[h] = stereo_frame(l, r);
         }
-        g_audio_head = next;
-        next = (uint8_t)((g_audio_head + 1u) & AUDIO_BUF_MASK);
+        h = next;
+        g_audio_head = h;
+        next = (uint8_t)((h + 1u) & AUDIO_BUF_MASK);
+        if (g_cmd_tail != g_cmd_head) {
+            drain_cmd_fifo(dev);
+        }
 
 #if PY32VOX_BENCH
         if (g_demo_on && ++g_demo_ticks >= 12000u) {

@@ -1,16 +1,23 @@
 ; Copyright 2026 (c) Ilya Maslennikov aka xrip (https://xrip.ru)
 ; EMM386 4.46+ and QEMM 7.03+ I/O virtualization install and unload (386+ only)
 
-; Unload resident instance at [res_seg]:[res_cfg_off]. CF=0 ok, CF=1 fail.
+; Unload resident instance at [res_seg]:[res_cfg_off]. CF=1 returns an error message in DS:DX.
 unload_resident:
+        ; Check both chains before removing any traps.
+        mov ax, 0x352D
+        int 0x21
+        mov ax, es
+        cmp ax, [res_seg]
+        jne .fail
+        cmp bx, amis_handler
+        jne .fail
         mov es, [res_seg]
         mov bx, [res_cfg_off]
         cmp byte [es:bx + CFG_EMM_TYPE], 1
         je .un_emm386
         cmp byte [es:bx + CFG_EMM_TYPE], 2
         je .un_qemm
-        stc
-        ret
+        jmp .fail
 
 .un_emm386:
         cmp byte [es:bx + CFG_ENT_MODE], 0
@@ -22,6 +29,9 @@ unload_resident:
         stc
         int 0x2F
         pop bx
+        jc .fail
+        ; If the main removal fails, a retry must skip the released handle.
+        mov byte [es:bx + CFG_ENT_MODE], 0
 .un_emm_main:
         mov si, [es:bx + CFG_EMM_HANDLE]
         mov ax, 0x4A15
@@ -32,6 +42,13 @@ unload_resident:
         jmp .un_unhook
 
 .un_qemm:
+        mov ax, 0x1A06
+        call far [es:bx + CFG_QPI_ENTRY]
+        mov ax, es
+        cmp ax, [res_seg]
+        jne .fail
+        cmp di, qemm_handler
+        jne .fail
         cmp byte [es:bx + CFG_ENT_MODE], 0
         je .q_clr_main
         mov dx, 0x0200
@@ -48,11 +65,6 @@ unload_resident:
         inc dx
         pop cx
         loop .q_clrlp
-        mov ax, 0x1A06
-        call far [es:bx + CFG_QPI_ENTRY]
-        mov ax, es
-        cmp ax, [res_seg]
-        jne .fail
         mov es, [res_seg]
         mov di, [es:qemm_next]
         mov ax, [es:qemm_next + 2]
@@ -67,13 +79,6 @@ unload_resident:
         pop es
 
 .un_unhook:
-        mov ax, 0x352D
-        int 0x21
-        mov ax, es
-        cmp ax, [res_seg]
-        jne .fail
-        cmp bx, amis_handler
-        jne .fail
         push ds
         mov ds, [res_seg]
         mov dx, [amis_next]
@@ -94,11 +99,12 @@ unload_resident:
         mov es, [res_seg]
         mov ah, 0x49
         int 0x21
+        mov dx, msg_free_fail   ; Preserve CF. The hooks are already gone.
         push ds
         pop es
-        clc
         ret
 .fail:
+        mov dx, msg_unload_fail
         push ds
         pop es
         stc
@@ -166,7 +172,10 @@ try_emm386:
         xor bx, bx
         stc
         int 0x2F
-        jc .ok
+        jnc .ent_installed
+        mov byte [cfg_ent_mode], 0
+        jmp .ok
+.ent_installed:
         mov [cfg_ent_handle], ax
 .ok:
         clc
