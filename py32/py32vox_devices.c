@@ -114,7 +114,7 @@ void EXTI4_15_IRQHandler(void) {
     vox_dev_id_t dev = g_active_dev;
 
     if (pr & (1u << 12)) {
-        /* PA12 = INIT falling edge for OPL2LPT, TNDLPT, and CMSLPT. */
+        /* PA12 = INIT edge (falling: OPL2LPT/CMSLPT, rising: TNDLPT). */
         if (dev == VOX_DEV_OPL2) {
             cmd_fifo_push_isr((uint16_t)(((pf & 1u) << 8) | d));
         } else if (dev == VOX_DEV_TANDY) {
@@ -123,8 +123,8 @@ void EXTI4_15_IRQHandler(void) {
                 cmd_fifo_push_isr((uint16_t)d);
                 lpt_set_ack(0u);
                 uint16_t t0 = (uint16_t)PY32_TIM14->CNT;
-                uint16_t wait = (uint16_t)(g_vox_pwm_arr - (g_vox_pwm_arr >> 2));
-                while ((uint16_t)((uint16_t)PY32_TIM14->CNT - t0) < wait) {
+                uint16_t wait_8us = (uint16_t)(g_vox_pwm_arr - (g_vox_pwm_arr >> 2));
+                while ((uint16_t)((uint16_t)PY32_TIM14->CNT - t0) < wait_8us) {
                 }
                 lpt_set_ack(1u);
             }
@@ -198,9 +198,7 @@ void TIM1_BRK_UP_TRG_COM_IRQHandler(void) {
             if (g_dss_head != g_dss_tail) {
                 g_dss_sample = g_dss_fifo[g_dss_tail & (DSS_FIFO_SIZE - 1u)];
                 g_dss_tail++;
-                if ((uint8_t)(g_dss_head - g_dss_tail) < DSS_FIFO_SIZE) {
-                    lpt_set_ack(0u);
-                }
+                lpt_set_ack(0u);
             }
             __asm__ volatile ("cpsie i" ::: "memory");
         }
