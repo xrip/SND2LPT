@@ -44,7 +44,6 @@ static uint8_t           g_dss_sample = 0x80u;
 
 /* Synth helper state. */
 static uint8_t           g_opl2_addr;
-static volatile uint8_t  g_tnd_ack_hold;
 
 /* Mode switch debounce state (PF4 button + PCVX.COM LPT sequence). */
 static uint8_t           g_btn_state;
@@ -119,10 +118,15 @@ void EXTI4_15_IRQHandler(void) {
         if (dev == VOX_DEV_OPL2) {
             cmd_fifo_push_isr((uint16_t)(((pf & 1u) << 8) | d));
         } else if (dev == VOX_DEV_TANDY) {
-            if ((pf & 1u) == 0u) {
+            /* TNDLPT writes 0x0C (INIT rises, STROBE=1) and polls ACK LOW then HIGH (~8 us). */
+            if ((pf & 1u) != 0u) {
                 cmd_fifo_push_isr((uint16_t)d);
                 lpt_set_ack(0u);
-                g_tnd_ack_hold = 2u; /* Hold ACK low ~21..42 us for TNDLPT detection. */
+                uint16_t t0 = (uint16_t)PY32_TIM14->CNT;
+                uint16_t wait = (uint16_t)(g_vox_pwm_arr - (g_vox_pwm_arr >> 2));
+                while ((uint16_t)((uint16_t)PY32_TIM14->CNT - t0) < wait) {
+                }
+                lpt_set_ack(1u);
             }
         } else if (dev == VOX_DEV_CMS) {
             uint16_t is_addr = (uint16_t)(pf & 1u);
@@ -167,13 +171,6 @@ void TIM1_BRK_UP_TRG_COM_IRQHandler(void) {
 
     if (dev >= VOX_DEV_OPL2) {
         /* Synth devices (OPL2 @32 kHz, TNDLPT/CMSLPT @48 kHz) consume the audio ring buffer. */
-        if (dev == VOX_DEV_TANDY && g_tnd_ack_hold > 0u) {
-            if (--g_tnd_ack_hold == 0u && lpt_read_init()) {
-                lpt_set_ack(1u);
-            } else if (g_tnd_ack_hold == 0u) {
-                g_tnd_ack_hold = 1u;
-            }
-        }
         uint8_t tail = g_audio_tail;
         if (tail == g_audio_head) {
             return;
@@ -186,8 +183,7 @@ void TIM1_BRK_UP_TRG_COM_IRQHandler(void) {
         uint32_t s1 = lpt_read_data();
         uint32_t s2 = lpt_read_data();
         uint32_t s3 = lpt_read_data();
-        uint32_t m = median3_u8(s1, s2, s3);
-        out_l = (m == 0u) ? 0x8000u : (uint16_t)(m << 8);
+        out_l = (uint16_t)(median3_u8(s1, s2, s3) << 8);
         out_r = out_l;
     } else if (dev == VOX_DEV_STEREO) {
         /* 96 kHz stereo latched DAC. */
@@ -237,7 +233,6 @@ static void vox_device_select(vox_dev_id_t dev) {
     g_stereo_l = 0x80u;
     g_stereo_r = 0x80u;
     g_opl2_addr = 0u;
-    g_tnd_ack_hold = 0u;
 
     lpt_set_ack(0u);
     lpt_set_busy(0u);
@@ -249,8 +244,8 @@ static void vox_device_select(vox_dev_id_t dev) {
 
     case VOX_DEV_STEREO:
         lpt_set_busy((PY32_GPIOA->IDR >> 7) & 1u);
-        vox_exti_enable_line(0u, 2u, 0u, 1u); /* PF0 STROBE falling   */
-        vox_exti_enable_line(1u, 2u, 0u, 1u); /* PF1 AUTOFEED falling */
+        vox_exti_enable_line(0u, 2u, 1u, 0u); /* PF0 STROBE rising    */
+        vox_exti_enable_line(1u, 2u, 1u, 0u); /* PF1 AUTOFEED rising  */
         vox_exti_enable_line(7u, 0u, 1u, 1u); /* PA7 D7 both edges    */
         vox_pwm_set_irq_div(0u); /* 96 kHz ISR */
         break;
@@ -275,7 +270,7 @@ static void vox_device_select(vox_dev_id_t dev) {
     case VOX_DEV_TANDY:
         tandy_synth_reset(&g_synth.tandy);
         lpt_set_ack(1u); /* TNDLPT idles with ACK HIGH. */
-        vox_exti_enable_line(12u, 0u, 0u, 1u); /* PA12 INIT falling */
+        vox_exti_enable_line(12u, 0u, 1u, 0u); /* PA12 INIT rising */
         vox_pwm_set_irq_div(1u); /* 48 kHz ISR */
         break;
 
