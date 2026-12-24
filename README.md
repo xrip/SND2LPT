@@ -152,7 +152,8 @@ PCVX LPT1 SET OPL3
 REM 2. Start the SoftMPU TSR (requires EMM386 or QEMM)
 SOFTMPU.EXE /MPU:330 /OUTPUT:LPT1
 
-REM 3. Configure the game for General MIDI on port 330 and run it
+REM 3. Select General MIDI on port 330 in the game setup
+REM 4. Start the game
 ```
 
 ### Example DOS Session (AdLib / OPL2LPT on `LPT1`)
@@ -163,7 +164,7 @@ ADLiPT
 OPL2TEST
 ```
 
-Unload TSR drivers before switching modes with `ADLiPT UNLOAD`, `TNDLPT UNLOAD`, or `CMSLPT UNLOAD`. For protected-mode games (such as *DOOM*) or 8086/286 PCs that cannot use `EMM386` I/O trapping, patch the game executable with `ADPATCH` (for OPL2) or `S2PPATCH` (for General MIDI).
+Before you switch modes, unload the active TSR driver with `ADLiPT UNLOAD`, `TNDLPT UNLOAD`, or `CMSLPT UNLOAD`. Protected-mode games (such as *DOOM*) and 8086/286 PCs cannot use `EMM386` I/O trapping. Patch those game executables with `ADPATCH` for OPL2 or `S2PPATCH` for General MIDI.
 
 ## Measured Silicon Performance (48 MHz PY32F003F18P6TU)
 
