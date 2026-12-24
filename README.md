@@ -82,25 +82,27 @@ Real `PY32F003F18P6TU` silicon (`PID=0x0440`) produced these measurements using 
 
 ### Requirements
 
-- `arm-none-eabi-gcc` and `make`
+- `arm-none-eabi-gcc`, `cmake` (>= 3.21), and `ninja`
 - Python 3 + `pyserial` (for `tools/py32_flash.py`)
 - Any USB-UART adapter on `PA2` (TX) / `PA3` (RX)
 
 ### Production Build (for real PC LPT port)
 
 ```bash
-make clean && make
+cmake --preset release
+cmake --build --preset release
 ```
 
-Keep `BENCH=0` for LPT use so `PA2` and `PA3` remain pure `D2`/`D3` inputs.
+Keep `PY32VOX_BENCH=OFF` for LPT use so `PA2` and `PA3` remain pure `D2`/`D3` inputs. Output binary: `build/release/py32vox.bin`.
 
 ### Diagnostic / Benchmark Build (UART console on `PA2`/`PA3`, `115200 8N1`)
 
 ```bash
-make clean && make BENCH=1
+cmake --preset bench
+cmake --build --preset bench
 ```
 
-UART commands in `BENCH=1`:
+Output binary: `build/bench/py32vox.bin`. UART commands in `PY32VOX_BENCH=ON`:
 - `0`–`6`: Switch active device mode
 - `B`: Run real-silicon synth benchmark
 - `H`: Run live hardware self-test (all GPIO inputs, `PA13`/`PA14` outputs, `PB6`/`PB5` PWM outputs, `TIM1` IRQ rates, and all EXTI lines)
@@ -112,13 +114,13 @@ UART commands in `BENCH=1`:
 Hold `PF4` (`BOOT0`) HIGH and reset the chip, then flash and byte-verify:
 
 ```bash
-python tools/py32_flash.py COM4 build/py32vox.bin
+python tools/py32_flash.py COM4 build/release/py32vox.bin
 ```
 
-If the chip already runs a `BENCH=1` build with `PF4` HIGH, add `--reboot` to enter ISP automatically without touching the board:
+If the chip already runs a `bench` build with `PF4` HIGH, add `--reboot` to enter ISP automatically without touching the board:
 
 ```bash
-python tools/py32_flash.py COM4 build/py32vox.bin --reboot
+python tools/py32_flash.py COM4 build/bench/py32vox.bin --reboot
 ```
 
 ## License and Credits
