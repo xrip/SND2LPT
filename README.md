@@ -21,7 +21,7 @@ The chip runs from a `5 V` supply with native `5 V` LPT logic levels and no exte
 
 ## PCB (KiCad 10)
 
-![py32vox 2-Layer PCB 3D Render](docs/py32vox_3d_top.png)
+![py32vox 2-Layer PCB 3D Render](docs/py32vox_3d_top.png?v=4fb06f5)
 
 The [pcb/](pcb/) folder holds a compact 2-layer KiCad 10 PCB (`41.5 x 39.0 mm`, `1.6 mm` thickness):
 
