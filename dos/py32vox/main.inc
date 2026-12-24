@@ -8,9 +8,7 @@ REQ_HELP   equ 4
 
 req_mode:       db REQ_SET
 opt_notsr:      db 0
-opt_has_port:   db 0
 user_base_port: dw 0
-dev_found:      db 0
 dev_entry:      dw 0
 found_free_id:  db 0
 free_amis_id:   db 0
@@ -41,7 +39,7 @@ main:
         jne .not_unload
         jmp do_unload
 .not_unload:
-        cmp byte [dev_found], 0
+        cmp word [dev_entry], 0
         jne .have_dev
         jmp do_help
 .have_dev:
@@ -60,9 +58,7 @@ main:
         test ax, ax
         jnz .port_ok
         mov dx, msg_no_lpt
-        call puts
-        mov ax, 0x4C01
-        int 0x21
+        jmp exit_err_msg
 .port_ok:
         mov [cfg_lpt_port], ax
 
@@ -81,34 +77,29 @@ main:
         jmp .no_prev_tsr
 .unload_err:
         mov dx, msg_unload_fail
-        call puts
-        mov ax, 0x4C01
-        int 0x21
+        jmp exit_err_msg
 
 .no_prev_tsr:
-        ; Populate selected device parameters from dev_table entry
         mov si, [dev_entry]
-        mov al, [si + 2]        ; device id (0..9)
+        mov al, [si + DEV_ID]
         mov [cfg_dev_id], al
-        mov bl, [si + 3]        ; port count (0 for DAC modes)
+        mov bl, [si + DEV_PORTS]
         mov [cfg_port_cnt], bl
-        mov ax, [si + 4]        ; default I/O base port
-        cmp byte [opt_has_port], 0
-        je .use_def_port
         mov ax, [user_base_port]
-.use_def_port:
+        test ax, ax
+        jnz .use_port
+        mov ax, [si + DEV_BASE]
+.use_port:
         mov [cfg_base_port], ax
-        mov ax, [si + 6]        ; near dispatcher pointer
+        mov ax, [si + DEV_DISP]
         mov [cfg_dispatch], ax
 
-        ; Switch py32vox hardware mode over LPT (works on 8086+)
         call send_pcvx_mode
 
-        ; Print mode switch confirmation
         mov dx, msg_ok_1
         call puts
         mov si, [dev_entry]
-        mov dx, [si + 8]        ; display label
+        mov dx, [si + DEV_LABEL]
         call puts
         mov dx, msg_ok_2
         call puts
@@ -120,27 +111,23 @@ main:
         ; Done if DAC mode (port_cnt == 0) or user passed NOTSR
         cmp byte [cfg_port_cnt], 0
         jne .chk_notsr
-        jmp .exit_ok
+        jmp exit_ok
 .chk_notsr:
         cmp byte [opt_notsr], 0
         je .need_tsr
-        jmp .exit_ok
+        jmp exit_ok
 .need_tsr:
 
         ; Install port-trapping TSR (requires 386+ CPU and EMM386 or QEMM)
         call is_386
         jnc .cpu_ok
         mov dx, msg_no386
-        call puts
-        mov ax, 0x4C01
-        int 0x21
+        jmp exit_err_msg
 .cpu_ok:
         cmp byte [found_free_id], 0
         jne .have_id
         mov dx, msg_no_amis
-        call puts
-        mov ax, 0x4C01
-        int 0x21
+        jmp exit_err_msg
 .have_id:
         ; Enable ENT port 0x200 only for Mode 8 (SID)
         cmp byte [cfg_dev_id], 8
@@ -183,9 +170,7 @@ main:
         jmp .hook_amis
 .no_emm:
         mov dx, msg_no_emm
-        call puts
-        mov ax, 0x4C01
-        int 0x21
+        jmp exit_err_msg
 
 .hook_amis:
         mov al, [free_amis_id]
@@ -226,54 +211,45 @@ main:
         mov ax, 0x3100
         int 0x21
 
-.exit_ok:
-        mov ax, 0x4C00
-        int 0x21
-
 do_status:
         cmp word [res_seg], 0
         jne .loaded
         mov dx, msg_not_loaded
-        call puts
-        mov ax, 0x4C00
-        int 0x21
+        jmp exit_ok_msg
 .loaded:
         mov es, [res_seg]
         mov bx, [res_cfg_off]
         call print_cfg_status
-        mov ax, 0x4C00
-        int 0x21
+        jmp exit_ok
 
 do_unload:
         cmp word [res_seg], 0
         jne .have_res
         mov dx, msg_not_loaded
-        call puts
-        mov ax, 0x4C01
-        int 0x21
+        jmp exit_err_msg
 .have_res:
         call unload_resident
         jc .fail
         mov dx, msg_unloaded
-        call puts
-        mov ax, 0x4C00
-        int 0x21
+        jmp exit_ok_msg
 .fail:
         mov dx, msg_unload_fail
-        call puts
-        mov ax, 0x4C01
-        int 0x21
+        jmp exit_err_msg
 
 do_list:
         mov dx, msg_list
-        call puts
-        mov ax, 0x4C00
-        int 0x21
+        jmp exit_ok_msg
 
 do_help:
         mov dx, msg_usage
+exit_ok_msg:
         call puts
+exit_ok:
         mov ax, 0x4C00
+        int 0x21
+exit_err_msg:
+        call puts
+        mov ax, 0x4C01
         int 0x21
 
 ; CF=0 if 386+, CF=1 if 8086/286

@@ -25,6 +25,7 @@ ay_dispatch:
         call lpt_write_pulse
         jmp .wr_done
 .wr_data:
+        push ax                 ; keep unmasked AL for LPT wire write
         mov bl, [ay_index]
         cmp bl, 15
         ja .wr_send_data
@@ -96,12 +97,7 @@ ay_dispatch:
 .r13_keep:
         mov [ay_regs + 13], al
 .wr_send_data:
-        pop dx
-        pop bx
         pop ax
-        push ax
-        push bx
-        push dx
         mov bx, 0x000C          ; PF0=1, SELIN fall
         call lpt_write_pulse
         jmp .wr_done

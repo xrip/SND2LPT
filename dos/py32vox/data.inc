@@ -15,9 +15,13 @@ tok_lpt2:       db 'LPT2', 0
 tok_lpt3:       db 'LPT3', 0
 tok_buf:        times 16 db 0
 
-; 10-byte entries:
-;   +0 dw name_ptr, +2 db dev_id, +3 db port_cnt,
-;   +4 dw default_port, +6 dw dispatch_ptr, +8 dw label_ptr
+DEV_ID          equ 2
+DEV_PORTS       equ 3
+DEV_BASE        equ 4
+DEV_DISP        equ 6
+DEV_LABEL       equ 8
+DEV_STRIDE      equ 10
+
 dev_table:
         dw dn_covox
         db 0, 0

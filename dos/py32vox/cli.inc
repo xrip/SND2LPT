@@ -104,13 +104,9 @@ parse_cmdline:
 
 .chk_addr:
         ; Check ADDRxxxx (LPT base override)
-        cmp byte [tok_buf], 'A'
+        cmp word [tok_buf], 'AD'
         jne .chk_port_pfx
-        cmp byte [tok_buf + 1], 'D'
-        jne .chk_port_pfx
-        cmp byte [tok_buf + 2], 'D'
-        jne .chk_port_pfx
-        cmp byte [tok_buf + 3], 'R'
+        cmp word [tok_buf + 2], 'DR'
         jne .chk_port_pfx
         push si
         mov si, tok_buf + 4
@@ -123,13 +119,9 @@ parse_cmdline:
 
 .chk_port_pfx:
         ; Check PORTxxxx (emulated sound-card base override)
-        cmp byte [tok_buf], 'P'
+        cmp word [tok_buf], 'PO'
         jne .match_dev
-        cmp byte [tok_buf + 1], 'O'
-        jne .match_dev
-        cmp byte [tok_buf + 2], 'R'
-        jne .match_dev
-        cmp byte [tok_buf + 3], 'T'
+        cmp word [tok_buf + 2], 'RT'
         jne .match_dev
         push si
         mov si, tok_buf + 4
@@ -137,7 +129,6 @@ parse_cmdline:
         pop si
         jc .set_help
         mov [user_base_port], ax
-        mov byte [opt_has_port], 1
         jmp .skip_ws
 
 .match_dev:
@@ -150,11 +141,10 @@ parse_cmdline:
         jz .dev_miss
         call streq
         je .dev_hit
-        add si, 10
+        add si, DEV_STRIDE
         jmp .dev_lp
 .dev_hit:
         mov [dev_entry], si
-        mov byte [dev_found], 1
         pop cx
         pop si
         jmp .skip_ws
@@ -168,7 +158,6 @@ parse_cmdline:
         pop si
         jc .set_help
         mov [user_base_port], ax
-        mov byte [opt_has_port], 1
         jmp .skip_ws
 
 ; Parse 1..4 hex digits at DS:SI (skips optional "0X") -> AX, CF=0 ok / CF=1 err
@@ -242,47 +231,47 @@ streq:
 print_cfg_status:
         mov dx, msg_tsr_1
         call puts
-        mov al, [es:bx + 2]     ; cfg_dev_id
+        mov al, [es:bx + CFG_DEV_ID]
         mov si, dev_table
 .find_lbl:
         mov dx, [si]
         test dx, dx
         jz .lbl_done
-        cmp [si + 2], al
+        cmp [si + DEV_ID], al
         je .lbl_hit
-        add si, 10
+        add si, DEV_STRIDE
         jmp .find_lbl
 .lbl_hit:
-        mov dx, [si + 8]
+        mov dx, [si + DEV_LABEL]
         call puts
 .lbl_done:
         mov dx, msg_tsr_2
         call puts
-        mov ax, [es:bx + 4]     ; cfg_base_port
+        mov ax, [es:bx + CFG_BASE_PORT]
         call put_hex16
-        mov cl, [es:bx + 3]     ; cfg_port_cnt
+        mov cl, [es:bx + CFG_PORT_CNT]
         cmp cl, 1
         jbe .no_range
         mov dl, '-'
         mov ah, 0x02
         int 0x21
-        mov ax, [es:bx + 4]
+        mov ax, [es:bx + CFG_BASE_PORT]
         xor ch, ch
         dec cx
         add ax, cx
         call put_hex16
 .no_range:
-        cmp byte [es:bx + 14], 0
+        cmp byte [es:bx + CFG_ENT_MODE], 0
         je .no_ent
         mov dx, msg_tsr_ent
         call puts
 .no_ent:
         mov dx, msg_tsr_3
         call puts
-        mov ax, [es:bx + 6]     ; cfg_lpt_port
+        mov ax, [es:bx + CFG_LPT_PORT]
         call put_hex16
         mov dx, msg_tsr_emm
-        cmp byte [es:bx + 1], 1
+        cmp byte [es:bx + CFG_EMM_TYPE], 1
         je .p_mgr
         mov dx, msg_tsr_qemm
 .p_mgr:

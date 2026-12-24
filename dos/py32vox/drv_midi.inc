@@ -7,21 +7,13 @@ midi_dispatch:
         test cl, 4
         jz .rd
         push ax
+        push bx
         push dx
         test dl, dl
         jnz .wr_cmd
-        ; Port +0: MIDI data byte (INIT rises with PF0=0)
-        mov dx, [cfg_lpt_port]
-        out dx, al
-        add dx, 2
-        mov al, 0x01            ; INIT=0, STROBE=0
-        out dx, al
-        in al, dx
-        mov al, 0x05            ; INIT=1, STROBE=0
-        out dx, al
-        jmp .wr_done
+        mov bl, 0x01            ; MIDI data: INIT rises with PF0=0 (0x01 -> 0x05)
+        jmp .send_pulse
 .wr_cmd:
-        ; Port +1: MPU-401 command
         cmp al, 0xFF
         jne .chk_uart
         mov byte [mpu_uart], 0
@@ -39,16 +31,20 @@ midi_dispatch:
         mov byte [mpu_ack], 1   ; ACK probe commands in command mode
         jmp .wr_done
 .send_cmd:
+        mov bl, 0x00            ; MPU command: INIT rises with PF0=1 (0x00 -> 0x04)
+.send_pulse:
         mov dx, [cfg_lpt_port]
         out dx, al
         add dx, 2
-        mov al, 0x00            ; INIT=0, STROBE=1
+        mov al, bl
         out dx, al
         in al, dx
-        mov al, 0x04            ; INIT=1, STROBE=1
+        mov al, bl
+        or al, 0x04             ; raise INIT
         out dx, al
 .wr_done:
         pop dx
+        pop bx
         pop ax
         ret
 .rd:

@@ -9,30 +9,28 @@ amis_header:
         db 0                    ; no description
         dw cfg_block            ; config block offset right after AMIS header
 
-; Fixed-offset resident config block read by STATUS and UNLOAD:
-;   +0  cfg_lpt_idx     (0..2=LPT1..3, 0xFF=ADDRxxx)
-;   +1  cfg_emm_type    (1=EMM386, 2=QEMM)
-;   +2  cfg_dev_id      (4..9)
-;   +3  cfg_port_cnt    (1, 2, 16, 32)
-;   +4  cfg_base_port   (trapped I/O base)
-;   +6  cfg_lpt_port    (LPT data port)
-;   +8  cfg_emm_handle  (EMM386 handle)
-;   +10 cfg_qpi_entry   (QEMM QPI far pointer)
-;   +14 cfg_ent_mode    (1=also trap 0x200 -> 0xA5 for SID ENT)
-;   +15 cfg_ent_handle  (second EMM386 handle for 0x200)
-;   +17 cfg_dispatch    (near pointer to active device dispatcher)
 cfg_block:
-cfg_lpt_idx:    db 0
-cfg_emm_type:   db 0
-cfg_dev_id:     db 0
-cfg_port_cnt:   db 0
+cfg_lpt_idx:    db 0            ; 0..2 = LPT1..3, 0xFF = ADDRxxx
+cfg_emm_type:   db 0            ; 1 = EMM386, 2 = QEMM
+cfg_dev_id:     db 0            ; 4..9
+cfg_port_cnt:   db 0            ; 1, 2, 16, or 32
 cfg_base_port:  dw 0
 cfg_lpt_port:   dw 0x0378
 cfg_emm_handle: dw 0
 cfg_qpi_entry:  dd 0
-cfg_ent_mode:   db 0
+cfg_ent_mode:   db 0            ; 1 = also trap 0x200 -> 0xA5 (SID ENT)
 cfg_ent_handle: dw 0
 cfg_dispatch:   dw 0
+
+CFG_EMM_TYPE    equ cfg_emm_type   - cfg_block
+CFG_DEV_ID      equ cfg_dev_id     - cfg_block
+CFG_PORT_CNT    equ cfg_port_cnt   - cfg_block
+CFG_BASE_PORT   equ cfg_base_port  - cfg_block
+CFG_LPT_PORT    equ cfg_lpt_port   - cfg_block
+CFG_EMM_HANDLE  equ cfg_emm_handle - cfg_block
+CFG_QPI_ENTRY   equ cfg_qpi_entry  - cfg_block
+CFG_ENT_MODE    equ cfg_ent_mode   - cfg_block
+CFG_ENT_HANDLE  equ cfg_ent_handle - cfg_block
 
 ; IBM Interrupt Sharing Protocol (IISP) header for AMIS INT 2Dh
 amis_handler:
