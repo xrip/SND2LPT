@@ -21,7 +21,7 @@ The chip runs from a `5 V` supply with native `5 V` LPT logic levels and no exte
 
 ## PCB (KiCad 10)
 
-![py32vox 2-Layer PCB 3D Render](docs/py32vox_3d_top.png?v=4fb06f5)
+![py32vox 2-Layer PCB 3D Render](docs/py32vox_3d_top.png?v=7884c70)
 
 The [pcb/](pcb/) folder holds a compact 2-layer KiCad 10 PCB (`41.5 x 39.0 mm`, `1.6 mm` thickness):
 
@@ -31,6 +31,7 @@ The [pcb/](pcb/) folder holds a compact 2-layer KiCad 10 PCB (`41.5 x 39.0 mm`, 
 - **Hybrid THT + SMD passives**: All resistors and capacitors (`R1–R4`, `C1–C6`) accept through-hole leads, SMD `1206`, or tight SMD `0805`, with single-line `Ref Value` silkscreen labels.
 - **Right-edge interface row**: One edge aligns a hybrid USB-C footprint (`J2`, 4-pin module or bare 6-pin SMD socket), `MODE/BOOT0` switch (`SW1`), and `3.5 mm` stereo jack (`J3`, CUI `SJ1-3523N`). The board also provides a 4-pin `2.54 mm` UART ISP header (`J4`) and dual `330 Ohm` `PA14` resistors (`R3`, `R4`).
 
+J2 is for 5 V power only. Use a USB-A to USB-C cable from the PC with the bare socket. Its CC pins are open, so a USB-C to USB-C source may leave power off. For USB-C to USB-C operation, use a breakout module with a separate 5.1 kΩ pull-down on each CC pin.
 ## Wiring Guide (PY32F003F18P6TU on SSOP20-to-DIP20 Adapter)
 
 ![PY32F003F18P6TU LPT Wiring Diagram](PY32F003F18P6TU.png)
@@ -244,6 +245,8 @@ nasm -f bin -I dos/ -Wall -Wno-reloc-abs-word -Werror -o dos/PY32VOX.COM dos/py3
 ```
 
 ### Flashing over UART ISP
+
+Disconnect the DB25 before flashing. J4 shares TX and RX with LPT data lines D2 and D3. Use one 5 V supply only. If J2 powers the board, leave the adapter's power lead disconnected and connect GND, TX, and RX. Use an adapter with a 5 V tolerant RX input.
 
 1. Hold `PF4` (`BOOT0`) HIGH.
 2. Reset the chip.
