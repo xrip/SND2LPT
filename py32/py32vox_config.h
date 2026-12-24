@@ -6,7 +6,7 @@
 /*
  * PY32F003F18P6TU (TSSOP20 Pinout1) LPT + Stereo PWM Pinout.
  * - PA0..PA7 (Pins 19,20,1..6): LPT D0..D7 (single-cycle GPIOA->IDR & 0xFF).
- * - PA2/PA3 also act as UART1 TX/RX in BENCH=1 and ROM ISP.
+ * - PA2/PA3 also act as UART1 TX/RX during ROM ISP.
  * - PF0  (Pin 16): LPT STROBE (EXTI0, DB25 pin 1).
  * - PF1  (Pin 17): LPT AUTOFEED (EXTI1, DB25 pin 14).
  * - PA12 (Pin 8) : LPT INIT (EXTI12, DB25 pin 16).
@@ -18,10 +18,6 @@
  * - PF4  (Pin 15): Mode button to VCC (tap = next mode, hold at boot = ISP).
  * - PF2  (Pin 18): NRST.
  */
-
-#ifndef PY32VOX_BENCH
-#define PY32VOX_BENCH 0
-#endif
 
 /* 96 kHz PWM carrier at 48 MHz (ARR = 499).
  * - Covox, Stereo-On-1, FTL: 96 kHz (RCR = 0).

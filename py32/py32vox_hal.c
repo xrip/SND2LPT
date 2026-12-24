@@ -15,10 +15,6 @@ void *memset(void *dst, int c, size_t n) {
     return dst;
 }
 
-uint32_t vox_sysclk_hz(void) {
-    return g_sysclk_hz;
-}
-
 static void clock_init_48m(void) {
     /* Select 24 MHz HSI (HSI_FS = 4) and apply 13-bit factory trim from 0x1FFF0F10. */
     uint32_t hsi24_trim = *(volatile const uint32_t *)0x1FFF0F10u;
@@ -206,67 +202,3 @@ void vox_hal_init(void) {
     PY32_NVIC_ISER = (1u << PY32_IRQ_EXTI0_1) | (1u << PY32_IRQ_EXTI4_15) | (1u << PY32_IRQ_TIM1_UP);
     PY32_TIM1->DIER = 1u;
 }
-
-#if PY32VOX_BENCH
-void vox_reboot_to_boot(void) {
-    PY32_SCB_AIRCR = 0x05FA0004u;
-    for (;;) {
-    }
-}
-
-void uart_init(void) {
-    PY32_RCC->APBENR2 |= PY32_RCC_USART1EN;
-    /* PA2 = USART1_TX (AF1), PA3 = USART1_RX (AF1, pull-up). */
-    gpio_set_af(PY32_GPIOA, 2u, 1u);
-    gpio_set_af(PY32_GPIOA, 3u, 1u);
-    PY32_GPIOA->PUPDR = (PY32_GPIOA->PUPDR & ~(3u << 6)) | (1u << 6);
-
-    PY32_USART1->CR1 = 0u;
-    PY32_USART1->BRR = (g_sysclk_hz + 57600u) / 115200u;
-    PY32_USART1->CR1 = PY32_USART_CR1_UE | PY32_USART_CR1_TE | PY32_USART_CR1_RE;
-}
-
-void uart_putc(uint8_t ch) {
-    while ((PY32_USART1->SR & PY32_USART_SR_TXE) == 0u) {
-    }
-    PY32_USART1->DR = ch;
-}
-
-void uart_puts(const char *s) {
-    while (*s != '\0') {
-        uart_putc((uint8_t)*s++);
-    }
-}
-
-void uart_put_u32(uint32_t v) {
-    char buf[12];
-    uint32_t n = 0u;
-    if (v == 0u) {
-        uart_putc('0');
-        return;
-    }
-    while (v > 0u) {
-        buf[n++] = (char)('0' + (v % 10u));
-        v /= 10u;
-    }
-    while (n > 0u) {
-        uart_putc((uint8_t)buf[--n]);
-    }
-}
-
-int32_t uart_getc_nonblock(void) {
-    uint32_t sr = PY32_USART1->SR;
-    if (sr & (PY32_USART_SR_RXNE | PY32_USART_SR_ORE)) {
-        uint8_t ch = (uint8_t)(PY32_USART1->DR & 0xFFu);
-        if (sr & PY32_USART_SR_RXNE) {
-            return (int32_t)ch;
-        }
-    }
-    return -1;
-}
-
-void uart_flush_tx(void) {
-    for (uint32_t t = 0u; t < 200000u && (PY32_USART1->SR & PY32_USART_SR_TC) == 0u; ++t) {
-    }
-}
-#endif

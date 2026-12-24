@@ -75,17 +75,9 @@ typedef struct {
     volatile uint32_t BDTR;
 } py32_tim_t;
 
-typedef struct {
-    volatile uint32_t SR;
-    volatile uint32_t DR;
-    volatile uint32_t BRR;
-    volatile uint32_t CR1;
-} py32_usart_t;
-
 #define PY32_TIM3           ((py32_tim_t *)0x40000400u)
 #define PY32_TIM14          ((py32_tim_t *)0x40002000u)
 #define PY32_TIM1           ((py32_tim_t *)0x40012C00u)
-#define PY32_USART1         ((py32_usart_t *)0x40013800u)
 #define PY32_RCC            ((py32_rcc_t *)0x40021000u)
 #define PY32_EXTI           ((py32_exti_t *)0x40021800u)
 #define PY32_FLASH          ((py32_flash_t *)0x40022000u)
@@ -97,7 +89,6 @@ typedef struct {
 #define PY32_NVIC_ICPR      (*(volatile uint32_t *)0xE000E280u)
 #define PY32_NVIC_IPR(n)    (*(volatile uint32_t *)(0xE000E400u + ((uint32_t)(n) * 4u)))
 #define PY32_SCB_VTOR       (*(volatile uint32_t *)0xE000ED08u)
-#define PY32_SCB_AIRCR      (*(volatile uint32_t *)0xE000ED0Cu)
 
 /* NVIC IRQ numbers used on PY32F003x8. */
 #define PY32_IRQ_EXTI0_1    5u
@@ -111,15 +102,5 @@ typedef struct {
 #define PY32_RCC_TIM3EN     (1u << 1)
 #define PY32_RCC_TIM14EN    (1u << 15)
 #define PY32_RCC_TIM1EN     (1u << 11)
-#define PY32_RCC_USART1EN   (1u << 14)
-
-/* USART1 flags and control bits. */
-#define PY32_USART_SR_ORE   (1u << 3)
-#define PY32_USART_SR_RXNE  (1u << 5)
-#define PY32_USART_SR_TC    (1u << 6)
-#define PY32_USART_SR_TXE   (1u << 7)
-#define PY32_USART_CR1_RE   (1u << 2)
-#define PY32_USART_CR1_TE   (1u << 3)
-#define PY32_USART_CR1_UE   (1u << 13)
 
 #endif /* PY32F003_REGS_H */

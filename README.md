@@ -24,8 +24,8 @@ The firmware uses all 17 usable GPIOs with zero EXTI conflicts. A contiguous 8-b
 | :---: | :--- | :--- | :--- |
 | 19 | `PA0` | LPT `D0` | DB25 pin 2 |
 | 20 | `PA1` | LPT `D1` | DB25 pin 3 |
-| 1 | `PA2` | LPT `D2` (`UART1_TX` in `BENCH=1` / ISP) | DB25 pin 4 |
-| 2 | `PA3` | LPT `D3` (`UART1_RX` in `BENCH=1` / ISP) | DB25 pin 5 |
+| 1 | `PA2` | LPT `D2` (`UART1_TX` during ROM ISP) | DB25 pin 4 |
+| 2 | `PA3` | LPT `D3` (`UART1_RX` during ROM ISP) | DB25 pin 5 |
 | 3 | `PA4` | LPT `D4` | DB25 pin 6 |
 | 4 | `PA5` | LPT `D5` | DB25 pin 7 |
 | 5 | `PA6` | LPT `D6` | DB25 pin 8 |
@@ -73,7 +73,7 @@ Real `PY32F003F18P6TU` silicon (`PID=0x0440`) produced these measurements using 
 | **OPL2** (4 active FM channels) | `408` | `117.6 kHz` | `40%` | `27%` |
 | **OPL2** (all 9 active FM channels) | `851` | `56.4 kHz` | `85%` | **`56%`** |
 
-### Production Footprint (`BENCH=0`)
+### Firmware Footprint
 
 - **Flash**: `21,532 B` (`33%` of 64 KB)
 - **SRAM**: `4,752 B` (`.data` + `.ramfunc` = `2,904 B`, `.bss` = `1,848 B`, leaving `3,440 B` free for stack)
@@ -84,30 +84,16 @@ Real `PY32F003F18P6TU` silicon (`PID=0x0440`) produced these measurements using 
 
 - `arm-none-eabi-gcc`, `cmake` (>= 3.21), and `ninja`
 - Python 3 + `pyserial` (for `tools/py32_flash.py`)
-- Any USB-UART adapter on `PA2` (TX) / `PA3` (RX)
+- Any USB-UART adapter on `PA2` (TX) / `PA3` (RX) for ISP flashing
 
-### Production Build (for real PC LPT port)
+### Build
 
 ```bash
 cmake --preset release
 cmake --build --preset release
 ```
 
-Keep `PY32VOX_BENCH=OFF` for LPT use so `PA2` and `PA3` remain pure `D2`/`D3` inputs. Output binary: `build/release/py32vox.bin`.
-
-### Diagnostic / Benchmark Build (UART console on `PA2`/`PA3`, `115200 8N1`)
-
-```bash
-cmake --preset bench
-cmake --build --preset bench
-```
-
-Output binary: `build/bench/py32vox.bin`. UART commands in `PY32VOX_BENCH=ON`:
-- `0`–`6`: Switch active device mode
-- `B`: Run real-silicon synth benchmark
-- `H`: Run live hardware self-test (all GPIO inputs, `PA13`/`PA14` outputs, `PB6`/`PB5` PWM outputs, `TIM1` IRQ rates, and all EXTI lines)
-- `P`: Toggle demo tone
-- `R` or `~B`: Reboot into ROM ISP bootloader
+Output binary: `build/release/py32vox.bin`.
 
 ### Flashing over UART ISP
 
@@ -117,11 +103,7 @@ Hold `PF4` (`BOOT0`) HIGH and reset the chip, then flash and byte-verify:
 python tools/py32_flash.py COM4 build/release/py32vox.bin
 ```
 
-If the chip already runs a `bench` build with `PF4` HIGH, add `--reboot` to enter ISP automatically without touching the board:
-
-```bash
-python tools/py32_flash.py COM4 build/bench/py32vox.bin --reboot
-```
+Note: The earlier UART benchmark, demo tone, and live hardware self-test harness remain preserved in git history (`0978af0`).
 
 ## License and Credits
 

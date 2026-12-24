@@ -3,33 +3,16 @@
   "configurePresets": [
     {
       "name": "release",
-      "displayName": "Release (LPT, BENCH=OFF)",
+      "displayName": "Release (PY32F003F18P6TU)",
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/build/release",
-      "toolchainFile": "${sourceDir}/cmake/arm-none-eabi.cmake",
-      "cacheVariables": {
-        "PY32VOX_BENCH": "OFF"
-      }
-    },
-    {
-      "name": "bench",
-      "displayName": "Bench / Diagnostics (UART1, BENCH=ON)",
-      "generator": "Ninja",
-      "binaryDir": "${sourceDir}/build/bench",
-      "toolchainFile": "${sourceDir}/cmake/arm-none-eabi.cmake",
-      "cacheVariables": {
-        "PY32VOX_BENCH": "ON"
-      }
+      "toolchainFile": "${sourceDir}/cmake/arm-none-eabi.cmake"
     }
   ],
   "buildPresets": [
     {
       "name": "release",
       "configurePreset": "release"
-    },
-    {
-      "name": "bench",
-      "configurePreset": "bench"
     }
   ]
 }

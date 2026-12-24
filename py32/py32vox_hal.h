@@ -36,7 +36,6 @@ static inline uint32_t vox_button_pressed(void) {
 }
 
 void vox_hal_init(void);
-uint32_t vox_sysclk_hz(void);
 
 /* Configure TIM1/TIM3 stereo PWM carrier (96 kHz) and TIM1 update IRQ rate (96/48/32 kHz). */
 extern uint16_t g_vox_pwm_arr;
@@ -46,21 +45,10 @@ void vox_pwm_set_irq_div(uint8_t rcr);
 void vox_exti_disable_all(void);
 void vox_exti_enable_line(uint8_t line, uint8_t port_code, uint8_t rising, uint8_t falling);
 
-/* Free-running 48 MHz 16-bit cycle timer (TIM14) for benchmarks and short delays. */
+/* Free-running 48 MHz 16-bit cycle timer (TIM14) for short microsecond delays. */
 static inline uint16_t vox_cycles_now(void) {
     return (uint16_t)PY32_TIM14->CNT;
 }
 void vox_delay_us(uint32_t us);
-
-/* Optional UART console and ISP reboot (enabled only when PY32VOX_BENCH == 1). */
-#if PY32VOX_BENCH
-void vox_reboot_to_boot(void);
-void uart_init(void);
-void uart_putc(uint8_t ch);
-void uart_puts(const char *s);
-void uart_put_u32(uint32_t v);
-int32_t uart_getc_nonblock(void);
-void uart_flush_tx(void);
-#endif
 
 #endif /* PY32VOX_HAL_H */

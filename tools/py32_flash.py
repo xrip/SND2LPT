@@ -2,12 +2,11 @@
 import sys, struct, time, serial
 
 if len(sys.argv) < 3:
-    print("Usage: python tools/py32_flash.py <PORT> <firmware.bin> [--reboot]")
+    print("Usage: python tools/py32_flash.py <PORT> <firmware.bin>")
     sys.exit(1)
 
 PORT = sys.argv[1]
 BIN_PATH = sys.argv[2]
-DO_REBOOT = "--reboot" in sys.argv[3:]
 BASE_ADDR = 0x08000000
 BLOCK = 128
 ACK = 0x79
@@ -18,22 +17,6 @@ data = open(BIN_PATH, "rb").read()
 if len(data) % 4:
     data += b"\xFF" * (4 - (len(data) % 4))
 print(f"Flashing {BIN_PATH} ({len(data)} bytes) to {PORT}...")
-
-if DO_REBOOT:
-    print("Sending ~B at 115200 8N1 to reboot firmware into ROM bootloader...")
-    with serial.Serial(PORT, 115200, bytesize=8, parity=serial.PARITY_NONE, stopbits=1, timeout=0.2) as s0:
-        time.sleep(0.05)
-        s0.reset_input_buffer()
-        s0.write(b"~")
-        s0.flush()
-        time.sleep(0.25)
-        s0.read(s0.in_waiting or 256)
-        s0.write(b"B")
-        s0.flush()
-        time.sleep(0.15)
-        resp = s0.read(s0.in_waiting or 256)
-        print("Reboot ack:", repr(resp.decode("utf-8", errors="replace")[-60:]))
-    time.sleep(0.25)
 
 def wait_ack(ser, ctx, timeout=1.5):
     deadline = time.time() + timeout
@@ -142,18 +125,4 @@ with serial.Serial(PORT, 115200, bytesize=8, parity=serial.PARITY_EVEN, stopbits
     # Jump straight to 0x08000000 via GO
     send_cmd(ser, 0x21, "GO cmd")
     send_addr(ser, BASE_ADDR, "GO addr")
-    print(f"GO 0x08000000 ACK -> switching {PORT} to 115200 8N1 to read live chip output...")
-
-time.sleep(0.02)
-with serial.Serial(PORT, 115200, bytesize=8, parity=serial.PARITY_NONE, stopbits=1, timeout=0.2) as ser:
-    t_end = time.time() + 1.2
-    buf = bytearray()
-    while time.time() < t_end:
-        chunk = ser.read(512)
-        if chunk:
-            buf.extend(chunk)
-    print(f"Live chip UART output ({len(buf)} bytes):")
-    txt = buf.decode("utf-8", errors="replace")
-    for idx, line in enumerate(txt.splitlines()[:12]):
-        if line.strip():
-            print(f"  L{idx:02d}: {repr(line.rstrip())}")
+    print("GO 0x08000000 ACK -> firmware running.")
