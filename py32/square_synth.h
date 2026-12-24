@@ -27,7 +27,6 @@ typedef struct {
     uint8_t frequency;
     uint8_t mix;
     uint8_t out_lut;
-    uint8_t vol_reg;
 } saa_voice_t;
 
 typedef struct {
@@ -41,6 +40,7 @@ typedef struct {
     uint32_t frac;
     uint8_t type;
     uint8_t step;
+    uint8_t vol_reg;
 } saa_env_t;
 
 typedef struct {

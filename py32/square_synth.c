@@ -178,15 +178,12 @@ static inline uint32_t saa_pack_lr_half(uint8_t vol) {
 
 static inline void saa_update_env_vol(saa1099_t *s, uint32_t grp) {
     saa_env_t *e = &s->env[grp];
-    uint32_t ch = grp * 3u + 2u;
-    saa_voice_t *v = &s->voice[ch];
-    uint8_t vol = v->vol_reg;
+    saa_voice_t *v = &s->voice[grp * 3u + 2u];
+    uint8_t vol = e->vol_reg;
     if ((e->type & 0x80u) == 0u) {
-        v->out_lut = k_saa_mix_lut[v->mix];
         v->lr_half = saa_pack_lr_half(vol);
         return;
     }
-    v->out_lut = k_saa_mix_lut[v->mix + 4u];
     uint32_t mask = (e->type & 0x10u) ? 14u : 15u;
     uint32_t lf = (e->step < 32u) ? (k_saa_env[(e->type >> 1) & 7u][e->step] & mask) : 0u;
     uint32_t rf = (e->type & 1u) ? (lf ^ mask) : lf;
@@ -194,6 +191,15 @@ static inline void saa_update_env_vol(saa1099_t *s, uint32_t grp) {
     uint32_t lv_half = ((((uint32_t)vol & 0x0Eu) << 7) * lf) >> 4;
     uint32_t rv_half = ((((uint32_t)(vol >> 4) & 0x0Eu) << 7) * rf) >> 4;
     v->lr_half = (rv_half << 16) | lv_half;
+}
+
+static void saa_update_voice_step(saa1099_t *s, uint32_t ch) {
+    s->voice[ch].step = saa_voice_step(&s->voice[ch]);
+    if (ch == 0u && s->noise[0].frequency == 3u) {
+        s->noise[0].step = saa_noise_step(s, 0u);
+    } else if (ch == 3u && s->noise[1].frequency == 3u) {
+        s->noise[1].step = saa_noise_step(s, 1u);
+    }
 }
 
 static void saa_reset(saa1099_t *s) {
@@ -228,10 +234,11 @@ static void saa_write_reg(saa1099_t *s, uint8_t reg, uint8_t data) {
     switch (reg) {
     case 0x00u: case 0x01u: case 0x02u: case 0x03u: case 0x04u: case 0x05u: {
         uint8_t ch = reg & 7u;
-        s->voice[ch].vol_reg = data;
         if (ch == 2u) {
+            s->env[0].vol_reg = data;
             saa_update_env_vol(s, 0u);
         } else if (ch == 5u) {
+            s->env[1].vol_reg = data;
             saa_update_env_vol(s, 1u);
         } else {
             s->voice[ch].lr_half = saa_pack_lr_half(data);
@@ -241,42 +248,31 @@ static void saa_write_reg(saa1099_t *s, uint8_t reg, uint8_t data) {
     case 0x08u: case 0x09u: case 0x0Au: case 0x0Bu: case 0x0Cu: case 0x0Du: {
         uint8_t ch = reg & 7u;
         s->voice[ch].frequency = data;
-        s->voice[ch].step = saa_voice_step(&s->voice[ch]);
-        if (ch == 0u && s->noise[0].frequency == 3u) {
-            s->noise[0].step = saa_noise_step(s, 0u);
-        }
-        if (ch == 3u && s->noise[1].frequency == 3u) {
-            s->noise[1].step = saa_noise_step(s, 1u);
-        }
+        saa_update_voice_step(s, ch);
         break;
     }
     case 0x10u: case 0x11u: case 0x12u: {
         uint8_t ch = (uint8_t)(2u * (reg & 3u));
         s->voice[ch].octave = data & 0x0Fu;
-        s->voice[ch].step = saa_voice_step(&s->voice[ch]);
-        if (ch == 0u && s->noise[0].frequency == 3u) {
-            s->noise[0].step = saa_noise_step(s, 0u);
-        }
+        saa_update_voice_step(s, ch);
         ch++;
         s->voice[ch].octave = (data >> 4) & 0x0Fu;
-        s->voice[ch].step = saa_voice_step(&s->voice[ch]);
-        if (ch == 3u && s->noise[1].frequency == 3u) {
-            s->noise[1].step = saa_noise_step(s, 1u);
-        }
+        saa_update_voice_step(s, ch);
         break;
     }
     case 0x14u:
+    case 0x15u: {
+        uint8_t bit = (uint8_t)(1u << (reg - 0x14u));
         for (uint32_t i = 0u; i < 6u; ++i) {
-            s->voice[i].mix = (uint8_t)((s->voice[i].mix & 2u) | ((data >> i) & 1u));
+            if ((data >> i) & 1u) {
+                s->voice[i].mix |= bit;
+            } else {
+                s->voice[i].mix &= (uint8_t)~bit;
+            }
             saa_update_voice_lut(s, i);
         }
         break;
-    case 0x15u:
-        for (uint32_t i = 0u; i < 6u; ++i) {
-            s->voice[i].mix = (uint8_t)((s->voice[i].mix & 1u) | (((data >> i) & 1u) << 1));
-            saa_update_voice_lut(s, i);
-        }
-        break;
+    }
     case 0x16u:
         s->noise[0].frequency = data & 3u;
         s->noise[0].step = saa_noise_step(s, 0u);
@@ -285,11 +281,12 @@ static void saa_write_reg(saa1099_t *s, uint8_t reg, uint8_t data) {
         break;
     case 0x18u:
     case 0x19u: {
-        uint8_t ch = reg & 1u;
-        s->env[ch].type = data;
-        s->env[ch].step = 0u;
-        s->env[ch].frac = 0u;
-        saa_update_env_vol(s, ch);
+        uint8_t grp = reg & 1u;
+        s->env[grp].type = data;
+        s->env[grp].step = 0u;
+        s->env[grp].frac = 0u;
+        saa_update_voice_lut(s, grp * 3u + 2u);
+        saa_update_env_vol(s, grp);
         break;
     }
     case 0x1Cu:
