@@ -108,6 +108,26 @@ static const gm_env_t k_gm_env[128] = {
     {0, 2, 200,  91}, {3, 7, 200, 173}, {3, 2, 200, 205}, {0, 7,   0, 205}
 };
 
+/* Roland MT-32 ROM preset (0..127) -> closest General MIDI program (0..127). */
+static const uint8_t k_mt32_to_gm[128] = {
+      0,   1,   2,   4,   5,   5,   4,   3,  /*   0..7   Piano              */
+     16,  17,  18,  16,  19,  19,  20,  21,  /*   8..15  Organ / Accordion  */
+      6,   6,   6,   7,   7,   7,   8,   8,  /*  16..23  Harpsi / Clav / Cel*/
+     62,  63,  62,  63,  38,  39,  38,  39,  /*  24..31  Syn Brass / Bass   */
+     88,  89,  52,  92,  97,  99,  98,  54,  /*  32..39  Synth Pads / FX    */
+     98,  96,  68, 102,  81, 101,  88,  80,  /*  40..47  Synth / Lead       */
+     48,  48,  49,  45,  40,  40,  42,  42,  /*  48..55  Strings            */
+     43,  46,  46,  24,  25,  26,  27, 104,  /*  56..63  Bass / Harp / Gtr  */
+     32,  32,  33,  34,  36,  37,  35,  35,  /*  64..71  Bass               */
+     73,  73,  72,  72,  74,  75,  64,  65,  /*  72..79  Pipe / Sax         */
+     66,  67,  71,  71,  68,  69,  70,  22,  /*  80..87  Reed / Harmonica   */
+     56,  56,  57,  57,  60,  60,  58,  61,  /*  88..95  Brass              */
+     61,  11,  11,  12, 112,   9,  14,  13,  /*  96..103 Brass / Mallet     */
+     12, 107, 109,  77,  78,  78,  76,  75,  /* 104..111 Ethnic / Pipe      */
+     47, 117, 118, 115, 118, 116, 116, 119,  /* 112..119 Tuned Percussion   */
+    115, 112,  55, 124, 123,  55,  98, 115   /* 120..127 Sound Effects      */
+};
+
 /* Pitch bend +/-12 semitones in Q14 (16384 = unity). */
 static const uint16_t k_pitch_bend_q14[25] = {
      8192u,  8679u,  9195u,  9742u, 10321u, 10935u, 11585u, 12274u, 13004u, 13777u,
@@ -221,12 +241,75 @@ static uint8_t melodic_velocity(const midi_synth_t *m, uint8_t ch, uint8_t note,
     return (v > 255u) ? 255u : (uint8_t)v;
 }
 
+enum {
+    SYSEX_IDLE = 0,
+    SYSEX_MFR,
+    SYSEX_ROLAND_DEV,
+    SYSEX_UNIV_DEV,
+    SYSEX_ROLAND_MODEL,
+    SYSEX_UNIV_SUB1,
+    SYSEX_MT32_CMD,
+    SYSEX_GS_CMD,
+    SYSEX_GM_SUB2
+};
+
+static inline uint8_t default_bend_range(uint8_t mt32_mode) {
+    return mt32_mode ? 12u : 2u;
+}
+
 static void reset_channel_controllers(midi_synth_t *m, uint8_t ch) {
     m->chan[ch].pitch_q14 = 16384u;
     m->chan[ch].expression = 127u;
-    m->chan[ch].bend_range = 2u;
+    m->chan[ch].bend_range = default_bend_range(m->mt32_mode);
     m->chan[ch].rpn_flags = 0u;
     m->sustain_mask &= (uint16_t)~(1u << ch);
+}
+
+/* Match Roland MT-32 (41 xx 16 12), GS (41 xx 42 12), and GM On (7E xx 09 01/03). */
+__attribute__((noinline))
+static void midi_sysex_byte(midi_synth_t *m, uint8_t byte) {
+    uint8_t next = SYSEX_IDLE;
+    int8_t target = -1;
+
+    switch (m->sysex_state) {
+    case SYSEX_MFR:
+        if (byte == 0x41u) { next = SYSEX_ROLAND_DEV; }
+        else if (byte == 0x7Eu) { next = SYSEX_UNIV_DEV; }
+        break;
+    case SYSEX_ROLAND_DEV:
+        next = SYSEX_ROLAND_MODEL;
+        break;
+    case SYSEX_UNIV_DEV:
+        next = SYSEX_UNIV_SUB1;
+        break;
+    case SYSEX_ROLAND_MODEL:
+        if (byte == 0x16u) { next = SYSEX_MT32_CMD; }
+        else if (byte == 0x42u) { next = SYSEX_GS_CMD; }
+        break;
+    case SYSEX_UNIV_SUB1:
+        if (byte == 0x09u) { next = SYSEX_GM_SUB2; }
+        break;
+    case SYSEX_MT32_CMD:
+        if (byte == 0x12u) { target = 1; }
+        break;
+    case SYSEX_GS_CMD:
+        if (byte == 0x12u) { target = 0; }
+        break;
+    case SYSEX_GM_SUB2:
+        if (byte == 0x01u || byte == 0x03u) { target = 0; }
+        break;
+    default:
+        break;
+    }
+
+    m->sysex_state = next;
+    if (target >= 0 && m->mt32_mode != (uint8_t)target) {
+        m->mt32_mode = (uint8_t)target;
+        uint8_t range = default_bend_range(m->mt32_mode);
+        for (uint8_t i = 0u; i < MIDI_CHANNELS; ++i) {
+            m->chan[i].bend_range = range;
+        }
+    }
 }
 
 void midi_synth_reset(midi_synth_t *m) {
@@ -546,7 +629,8 @@ static void midi_dispatch(midi_synth_t *m, uint8_t status, uint8_t d1, uint8_t d
     }
 
     if (cmd == 0xCu) {
-        m->chan[ch].program = d1 & 0x7Fu;
+        uint8_t prog = d1 & 0x7Fu;
+        m->chan[ch].program = m->mt32_mode ? k_mt32_to_gm[prog] : prog;
         return;
     }
 
@@ -571,7 +655,12 @@ void midi_synth_write_byte(midi_synth_t *m, uint8_t byte) {
         /* SysEx and system-common status clear running status. */
         uint8_t len = m->msg_len;
         if (!len) {
-            if (!m->run_status) return;
+            if (!m->run_status) {
+                if (m->sysex_state != SYSEX_IDLE) {
+                    midi_sysex_byte(m, byte);
+                }
+                return;
+            }
             len = chan_msg_len(m->run_status);
             m->msg_len = len;
             m->msg_pos = 1;
@@ -593,8 +682,10 @@ void midi_synth_write_byte(midi_synth_t *m, uint8_t byte) {
     if (byte == 0xF0u) {
         m->run_status = 0u;
         m->msg_len = 0u;
+        m->sysex_state = SYSEX_MFR;
         return;
     }
+    m->sysex_state = SYSEX_IDLE;
     if (byte == 0xF7u) {
         return;
     }

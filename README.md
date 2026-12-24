@@ -23,7 +23,7 @@ Drag to rotate the model. Select **Explode** to separate the parts, or use the s
 | `4` | **OPL2LPT (YM3812)** | 32 kHz | Custom 16-sample block synth with Thumb-1 `.ramfunc` kernels (default) |
 | `5` | **TNDLPT (NCR 8496 / SN76489)** | 48 kHz | 4-voice Tandy PSG with `ACK` handshake and DAC speech support |
 | `6` | **CMSLPT (2x SAA1099)** | 48 kHz | 12-voice stereo integer synth with noise and envelopes |
-| `7` | **DreamBlaster S2P (GM MIDI)** | 24 kHz | 24-voice stereo 6-wave wavetable + drum GM synth (`PY32VOX MIDI`, `SoftMPU`, `S2PPATCH`) |
+| `7` | **DreamBlaster S2P (GM MIDI)** | 24 kHz | 24-voice stereo 6-wave wavetable + drum GM synth with auto MT-32 remap (`PY32VOX MIDI`, `SoftMPU`, `S2PPATCH`) |
 | `8` | **Innovation SSI-2001 (MOS 6581 SID)** | 32 kHz | 3-voice MOS 6581 + Thumb-1 2x-oversampled SVF filter + `$D418` digi (`PY32VOX SID`) |
 | `9` | **Covox Sound Master / Dual AY8930** | 32 kHz | 2x AY8930 (compatible + expanded modes), `R14`/`R15` stereo, 8-bit DAC (`PY32VOX AY`, `LPT-AY`) |
 
@@ -230,7 +230,7 @@ See the [on-chip LPT load test](docs/LPT_STRESS.md) for input rates, short burst
 
 ### Release firmware footprint
 
-- **Flash**: `42,392 B` (`65%` of 64 KB)
+- **Flash**: `42,868 B` (`65%` of 64 KB)
 - **SRAM**: `6,708 B` (`.data` + `.ramfunc` = `4,848 B`, `.bss` = `1,860 B`, leaving `1,484 B` free for stack)
 
 ## Building and Flashing

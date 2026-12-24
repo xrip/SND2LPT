@@ -60,6 +60,8 @@ typedef struct {
     uint8_t  msg[3];
     uint8_t  msg_pos;
     uint8_t  msg_len;
+    uint8_t  sysex_state;
+    uint8_t  mt32_mode;
     uint32_t rank_key[MIDI_MAX_VOICES];
 } midi_synth_t;
 
