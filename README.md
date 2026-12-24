@@ -18,7 +18,7 @@ Runs directly from 5 V with native 5 V LPT logic levels, zero external level shi
 
 ## Pinout (PY32F003F18P6TU TSSOP20 Pinout1)
 
-The firmware uses all 17 usable GPIOs with zero EXTI conflicts and a contiguous 8-bit data port on `PA0..PA7` for single-cycle `GPIOA->IDR` reads (`0.38 us` edge-to-latch latency at 48 MHz).
+The firmware uses all 17 usable GPIOs with zero EXTI conflicts. A contiguous 8-bit port on `PA0..PA7` reads `GPIOA->IDR` in one cycle (`0.38 us` edge-to-latch latency at 48 MHz).
 
 | TSSOP20 Pin | MCU Pin | Function | DB25 LPT Pin / Connection |
 | :---: | :--- | :--- | :--- |
