@@ -45,7 +45,7 @@ main:
         jmp do_help
 .have_dev:
 
-        ; Resolve LPT base address unless ADDRxxx was given
+        ; Resolve LPT base address unless the user passed ADDRxxx.
         cmp byte [cfg_lpt_idx], 0xFF
         je .port_ready
         xor ax, ax
@@ -254,7 +254,7 @@ exit_err_msg:
         int 0x21
 
 ; Detect 386+ CPU (CF=0 if 386+, CF=1 if 8086/8088/186/286)
-; 8086/186 hardwire FLAGS[15:12]=1111b; 286 hardwires [15:12]=0000b; 386+ writes NT/IOPL.
+; 8086/186 hardwire FLAGS[15:12]=1111b. 286 hardwires 0000b. 386+ writes NT/IOPL.
 is_386:
         pushf
         pop bx
@@ -294,7 +294,7 @@ scan_amis:
         mov ax, es
         or ax, bx
         jnz .scan_go
-        ; INT 2Dh is unhooked (0000:0000): ID 0 is free and no TSR is loaded
+        ; Null INT 2Dh vector (0000:0000): ID 0 is free, no AMIS TSR active.
         mov byte [found_free_id], 1
         mov byte [free_amis_id], 0
 .ret_none:

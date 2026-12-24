@@ -76,7 +76,7 @@ amis_iret:
 amis_retf:
         retf
 
-; EMM386 I/O dispatch table (max 32 ports; patched for cfg_base_port + 0..cnt-1)
+; EMM386 I/O dispatch table (max 32 ports, patched for cfg_base_port + 0..cnt-1)
         align 2
 emm386_table:
 %assign p 0

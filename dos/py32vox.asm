@@ -28,7 +28,7 @@
         align 16
 resident_end:
 
-; ---- Transient section (discarded on TSR stay; 8086-safe until 386 check) ----
+; ---- Transient section (discarded on TSR stay, 8086-safe until 386 check) ----
         cpu 8086
 %include "py32vox/main.inc"
 
