@@ -15,7 +15,7 @@ The chip runs from a `5 V` supply with native `5 V` LPT logic levels and no exte
 | `4` | **OPL2LPT (YM3812)** | 32 kHz | Custom 16-sample block synth with Thumb-1 `.ramfunc` kernels (default) |
 | `5` | **TNDLPT (NCR 8496 / SN76489)** | 48 kHz | 4-voice Tandy PSG with `ACK` handshake and DAC speech support |
 | `6` | **CMSLPT (2x SAA1099)** | 48 kHz | 12-voice stereo integer synth with noise and envelopes |
-| `7` | **DreamBlaster S2P (GM MIDI)** | 24 kHz | 24-voice stereo sine + drum GM synth (`SoftMPU /OUTPUT:LPT`, `S2PPATCH`) |
+| `7` | **DreamBlaster S2P (GM MIDI)** | 24 kHz | 24-voice stereo 6-wave wavetable + drum GM synth (`SoftMPU /OUTPUT:LPT`, `S2PPATCH`) |
 
 ## Wiring Guide (PY32F003F18P6TU on SSOP20-to-DIP20 Adapter)
 
@@ -128,14 +128,14 @@ Real `PY32F003F18P6TU` silicon (`PID=0x0440`) produced these measurements using 
 | **CMSLPT max** (12 tone+noise + max 3-bit env) | `751` | `63.9 kHz` | `75%` @ 48 kHz |
 | **OPL2** (0 / 1 / 4 active FM channels) | `33` / `142` / `408` | `1454` / `338` / `117 kHz` | `2%` / `9%` / `27%` @ 32 kHz |
 | **OPL2** (all 9 active FM channels) | `852` | `56.3 kHz` | **`56%`** @ 32 kHz |
-| **S2P MIDI** (8 / 16 melodic voices) | `429` / `781` | `111.8` / `61.4 kHz` | `21%` / `39%` @ 24 kHz |
-| **S2P MIDI** (16 melodic + 4 drums) | `1,303` | `36.8 kHz` | **`65%`** @ 24 kHz |
-| **S2P MIDI** (all 24 melodic / 24 panned) | `1,135` / `1,420` | `42.2` / `33.8 kHz` | `56%` / `71%` @ 24 kHz |
+| **S2P MIDI** (8 / 16 melodic voices) | `330` / `583` | `145.4` / `82.3 kHz` | `16%` / `29%` @ 24 kHz |
+| **S2P MIDI** (16 melodic + 4 drums) | `1,054` | `45.5 kHz` | **`52%`** @ 24 kHz |
+| **S2P MIDI** (all 24 melodic / 24 panned) | `836` / `1,243` | `57.4` / `38.6 kHz` | `41%` / `62%` @ 24 kHz |
 
 ### Firmware Footprint
 
-- **Flash**: `29,900 B` (`45%` of 64 KB)
-- **SRAM**: `4,716 B` (`.data` + `.ramfunc` = `2,868 B`, `.bss` = `1,848 B`, leaving `3,476 B` free for stack)
+- **Flash**: `34,916 B` (`53%` of 64 KB)
+- **SRAM**: `4,596 B` (`.data` + `.ramfunc` = `2,748 B`, `.bss` = `1,848 B`, leaving `3,596 B` free for stack)
 
 ## Building and Flashing
 
@@ -172,4 +172,4 @@ The separate `bench` branch (`cmake --preset bench`) provides the UART benchmark
 - Inspired by [picovox](https://github.com/picovox/picovox) (LPT protocol and `PCVX.COM` mode-switch specification).
 - `py32/wf_rom.h` is the log-sine lookup table from **Nuked-OPL3-fast** (Nuke.YKT / Tony Gies, LGPL-2.1+).
 - `py32/square_synth.c` is a pure-C integer port derived from Aaron Giles' BSD-3-clause `square.cpp` (DREAMM / PicoGUS).
-- `py32/midi_synth.c` adapts the bank-free General MIDI sine and drum synthesizer for DreamBlaster S2P (`SoftMPU` / `S2PPATCH`).
+- `py32/midi_synth.c` implements the 6-waveform General MIDI wavetable and drum synthesizer for DreamBlaster S2P (`SoftMPU` / `S2PPATCH`).

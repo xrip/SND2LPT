@@ -3,7 +3,7 @@
 
 #include <stdint.h>
 
-/* 24-voice General MIDI sine + drum synthesizer at 24 kHz for DreamBlaster S2P. */
+/* 24-voice General MIDI wavetable and drum synthesizer at 24 kHz for DreamBlaster S2P. */
 
 #define MIDI_MAX_VOICES    24u
 #define MIDI_CHANNELS      16u
@@ -17,11 +17,12 @@ typedef struct {
     uint8_t  decay_shift;
     uint8_t  sustain_level;
     uint8_t  attack_target;
-    uint8_t  drum_type;
+    uint8_t  timbre;     /* wave_id (0..5) for melodic, drum_type for channel 9 */
     uint16_t pan_l_q8;
     uint16_t pan_r_q8;
     uint16_t sample_pos;
-    uint16_t _pad;
+    uint8_t  held;       /* 1 while key is down (for CC 64 sustain pedal) */
+    uint8_t  _pad;
     uint32_t phase;
     uint32_t phase_inc;
     union {
@@ -40,8 +41,10 @@ typedef struct {
     uint16_t pitch_q14;
     uint8_t  program;
     uint8_t  volume;
+    uint8_t  expression;
     uint8_t  pan;
-    uint8_t  _pad;
+    uint8_t  bend_range; /* semitones (GM default 2, set via RPN 0,0) */
+    uint8_t  rpn_flags;  /* bit 0: RPN MSB==0, bit 1: RPN LSB==0 */
 } midi_channel_t;
 
 typedef struct {

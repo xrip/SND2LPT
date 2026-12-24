@@ -5,6 +5,8 @@
 #include "midi_synth.h"
 #include "opl2_fast.h"
 
+_Static_assert(OPL2F_BLOCK_SAMPLES == MIDI_BLOCK_SAMPLES, "Synth block size mismatch");
+
 /* Single shared SRAM union: only one synth engine is active at a time (~1.0 KB total). */
 typedef union {
     tandy_synth_t tandy;
