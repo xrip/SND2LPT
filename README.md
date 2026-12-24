@@ -51,7 +51,7 @@ DB25 #10 (ACK out)      <-- | 10  PA13 PA14 11| --> DB25 #11 (BUSY) or #12 (PE)
    - Connect pin `17` (`PF1`) to DB25 `#14` (`AUTOFEED`).
    - Connect pin `8` (`PA12`) to DB25 `#16` (`INIT`).
    - Connect pin `14` (`PB7`) to DB25 `#17` (`SELIN`).
-5. **LPT Status Outputs**: Connect pin `10` (`PA13`) to DB25 `#10` (`ACK`). Connect pin `11` (`PA14`) to DB25 `#11` (`BUSY`) for Stereo-On-1 detection, or to DB25 `#12` (`PE`) for FTL detection. Use a 2-position jumper if you need both modes.
+5. **LPT Status Outputs**: Connect pin `10` (`PA13`) to DB25 `#10` (`ACK`). Connect pin `11` (`PA14`) to DB25 `#11` (`BUSY`) for almost all setups (see the `PA14` table below).
 6. **Mode / ISP Button**: Connect a momentary button between adapter pin `15` (`PF4`) and `+5 V`. Do not add an external pull-down resistor, because the firmware enables the internal pull-down on `PF4`.
 7. **Stereo Audio Output**: Build one RC low-pass filter on pin `13` (`PB6`, Left) and one on pin `12` (`PB5`, Right):
 
@@ -70,6 +70,17 @@ Pin 12 PB5 (Right) ---[ 1 kOhm ]---+---||--- 3.5 mm Jack Ring (R)
 
 3.5 mm Jack Sleeve --------------- GND (Pin 7 VSS)
 ```
+
+### Choosing the `PA14` Connection (Adapter Pin 11)
+
+`PA14` provides automatic hardware detection only in Stereo-On-1 and FTL modes. Audio playback works without it. Connect `PA14` to **DB25 `#11` (`BUSY`)** in 99% of builds:
+
+| Connection for `PA14` | What It Enables |
+| :--- | :--- |
+| **DB25 `#11` (`BUSY`)** *(recommended default)* | Adds **Stereo-On-1** autodetection for DOS trackers (`ModPlay`, `Inertia Player`, etc.). |
+| **Leave unconnected** | **Covox, DSS, OPL2LPT, TNDLPT, and CMSLPT** work with no loss. Stereo-On-1 also works in players that support manual selection. |
+| **DB25 `#12` (`PE`)** | Adds **FTL Sound Adapter** autodetection (used mainly by PC *Dungeon Master*). |
+| **3-pin header + jumper** (`#11` / `PA14` / `#12`) | Lets you switch between Stereo-On-1 and FTL autodetection without resoldering. |
 
 ### Pinout Reference Table
 
