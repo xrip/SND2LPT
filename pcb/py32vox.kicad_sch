@@ -3509,7 +3509,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Connector_Audio:Jack_3.5mm_CUI_SJ1-3533NG_Horizontal_CircularHoles"
+		(property "Footprint" "py32vox:Jack_3.5mm_SJ1-3523N_Horizontal"
 			(at 255.27 105.41 0)
 			(hide yes)
 			(show_name no)
@@ -3720,86 +3720,6 @@
 			(project "py32vox"
 				(path "/096d394c-009e-4896-961b-4552a3ab1a9f"
 					(reference "SW1")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
-		(lib_id "Switch:SW_Push")
-		(at 195.58 175.26 0)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(uuid "49c4cdf0-d7ab-4ba4-82f7-502027ecd074")
-		(property "Reference" "SW2"
-			(at 195.58 171.45 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left)
-			)
-		)
-		(property "Value" "RESET"
-			(at 195.58 169.926 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" "Button_Switch_THT:SW_PUSH_6mm"
-			(at 195.58 180.34 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 195.58 180.34 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" "Push button switch, generic, two pins"
-			(at 195.58 175.26 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "0fd1be60-3b59-4ffd-8999-dbe12b44c4e9")
-		)
-		(pin "2"
-			(uuid "a0632982-fe59-4b69-ad31-42c179dd66a3")
-		)
-		(instances
-			(project "py32vox"
-				(path "/096d394c-009e-4896-961b-4552a3ab1a9f"
-					(reference "SW2")
 					(unit 1)
 				)
 			)
@@ -5386,46 +5306,6 @@
 			(justify left bottom)
 		)
 		(uuid "f0876263-389c-4cfb-af59-26876649d298")
-	)
-	(wire
-		(pts
-			(xy 190.5 175.26) (xy 187.96 175.26)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "96a47481-7c66-4802-a1cc-f0dd3b15368d")
-	)
-	(label "NRST"
-		(at 187.96 175.26 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left bottom)
-		)
-		(uuid "e12f3a47-5dc2-43c0-aa0e-0b094f1d199c")
-	)
-	(wire
-		(pts
-			(xy 200.66000000000003 175.26) (xy 203.2 175.26)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "4b9d8135-18db-469e-b574-e5439f2196a7")
-	)
-	(label "GND"
-		(at 203.2 175.26 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left bottom)
-		)
-		(uuid "40c296d7-ad0c-412a-8f70-e150c1d8eebc")
 	)
 	(wire
 		(pts
