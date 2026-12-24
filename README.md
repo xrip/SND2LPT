@@ -160,8 +160,8 @@ For synth modes (`4` through `9`), [dos/PY32VOX.COM](dos/PY32VOX.COM) switches t
 | `5` **TNDLPT (Tandy 3-Voice)** | `PY32VOX TND` (`0x0C0`) | [pdewacht/tndlpt](https://github.com/pdewacht/tndlpt/releases/latest) |
 | `6` **CMSLPT (Game Blaster)** | `PY32VOX CMS` (`0x220`–`0x22F`) | [pdewacht/cmslpt](https://github.com/pdewacht/cmslpt/releases/latest) |
 | `7` **DreamBlaster S2P (GM MIDI)** | `PY32VOX MIDI` (UART `0x330`–`0x331`) | [pdewacht/softmpu](https://github.com/pdewacht/softmpu) (Intelligent mode), [pdewacht/s2ptools](https://github.com/pdewacht/s2ptools/releases/latest) (`S2PPATCH`) |
-| `8` **Innovation SSI-2001 (SID)** | `PY32VOX SID` (`0x280`–`0x29F`, add `ENT` for `0x200`) | [dos/SIDTEST.COM](dos/SIDTEST.COM) hardware test |
-| `9` **Covox Sound Master / Dual AY8930** | `PY32VOX AY` (`0x220`–`0x22F`) | [dos/SMTEST.COM](dos/SMTEST.COM) hardware test, classic `LPT-AY` players |
+| `8` **Innovation SSI-2001 (SID)** | `PY32VOX SID` (`0x280`–`0x29F`, add `ENT` for `0x200`) | None (built into SSI-2001 games) |
+| `9` **Covox Sound Master / Dual AY8930** | `PY32VOX AY` (`0x220`–`0x22F`) | Classic `LPT-AY` players |
 
 ### MT-32 program mapping
 
@@ -177,11 +177,9 @@ PY32VOX OPL2
 
 REM Innovation SSI-2001 SID (add ENT for MicroProse The Entertainer)
 PY32VOX SID 280 ENT
-SIDTEST
 
 REM Covox Sound Master (AY8930 + 8-bit DAC)
 PY32VOX AY 220
-SMTEST
 
 REM General MIDI in UART mode (covers most GM games)
 PY32VOX MIDI

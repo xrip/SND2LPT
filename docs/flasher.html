@@ -164,7 +164,7 @@
     button.primary:hover:not(:disabled) {
       filter: brightness(1.06);
     }
-    button:disabled {
+    button:disabled, label.file-btn.disabled {
       opacity: 0.45;
       cursor: not-allowed;
     }
@@ -260,7 +260,7 @@
           <div id="fw-hash" class="hash"></div>
         </div>
         <div class="btn-row">
-          <label class="file-btn">
+          <label id="file-btn" class="file-btn">
             Load custom .bin
             <input id="file-input" type="file" accept=".bin">
           </label>
@@ -303,6 +303,7 @@
     const elUnsupported = document.getElementById("unsupported");
     const elFwName = document.getElementById("fw-name");
     const elFwHash = document.getElementById("fw-hash");
+    const elFileBtn = document.getElementById("file-btn");
     const elFileInput = document.getElementById("file-input");
     const elReloadBtn = document.getElementById("reload-btn");
     const elFlashBtn = document.getElementById("flash-btn");
@@ -315,6 +316,13 @@
     let busy = false;
 
     const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+    function updateControls() {
+      elFlashBtn.disabled = busy || !firmware || !("serial" in navigator);
+      elReloadBtn.disabled = busy;
+      elFileInput.disabled = busy;
+      elFileBtn.classList.toggle("disabled", busy);
+    }
 
     function log(msg) {
       elLog.textContent += msg + "\n";
@@ -330,6 +338,10 @@
 
     function hex(val, width = 2) {
       return "0x" + (val >>> 0).toString(16).toUpperCase().padStart(width, "0");
+    }
+
+    function hexBytes(bytes) {
+      return Array.from(bytes, (b) => hex(b)).join(" ");
     }
 
     function validateAndPad(raw) {
@@ -369,11 +381,12 @@
       elFwName.textContent = `${name} (${data.length.toLocaleString()} bytes)`;
       const hash = await sha256Hex(data);
       elFwHash.textContent = hash ? `SHA-256: ${hash}` : "";
-      elFlashBtn.disabled = busy || !("serial" in navigator);
+      updateControls();
     }
 
     async function loadBundledFirmware() {
-      elFlashBtn.disabled = true;
+      firmware = null;
+      updateControls();
       elFwName.textContent = "Loading bundled py32vox.bin...";
       elFwHash.textContent = "";
       try {
@@ -385,6 +398,7 @@
         await setFirmware("py32vox.bin (latest)", buf);
       } catch (err) {
         firmware = null;
+        updateControls();
         elFwName.textContent = `Could not load py32vox.bin (${err.message}). Load a local .bin file instead.`;
       }
     }
@@ -413,6 +427,14 @@
         this.pumpPromise = this._pump();
       }
 
+      _wake() {
+        if (this.waiter) {
+          const wake = this.waiter;
+          this.waiter = null;
+          wake();
+        }
+      }
+
       async _pump() {
         try {
           while (!this.closed) {
@@ -424,21 +446,13 @@
               for (let i = 0; i < value.length; i++) {
                 this.queue.push(value[i]);
               }
-              if (this.waiter) {
-                const wake = this.waiter;
-                this.waiter = null;
-                wake();
-              }
+              this._wake();
             }
           }
         } catch (_) {
           /* Reader aborted on close. */
         } finally {
-          if (this.waiter) {
-            const wake = this.waiter;
-            this.waiter = null;
-            wake();
-          }
+          this._wake();
         }
       }
 
@@ -504,10 +518,7 @@
       const deadline = performance.now() + timeoutMs;
       while (performance.now() < deadline) {
         const b = await io.readByte(Math.max(1, deadline - performance.now()));
-        if (b === null) {
-          continue;
-        }
-        if (b === BUSY) {
+        if (b === null || b === BUSY) {
           continue;
         }
         if (b === ACK) {
@@ -532,13 +543,29 @@
       await waitAck(io, ctx);
     }
 
+    async function probe(io, bytes) {
+      await io.write(bytes);
+      await sleep(50);
+      return io.drain();
+    }
+
+    async function readMemory(io, addr, sz, ctx) {
+      await sendCmd(io, 0x11, `${ctx} cmd @${hex(addr, 8)}`);
+      await sendAddr(io, addr, `${ctx} addr @${hex(addr, 8)}`);
+      await sendCmd(io, sz - 1, `${ctx} len @${hex(addr, 8)}`);
+      const rb = await io.readExact(sz, 1500);
+      if (rb.length !== sz) {
+        throw new Error(`${ctx} short @${hex(addr, 8)}: ${rb.length}/${sz}`);
+      }
+      return rb;
+    }
+
     async function flashDevice() {
       if (!firmware || busy) {
         return;
       }
       busy = true;
-      elFlashBtn.disabled = true;
-      elReloadBtn.disabled = true;
+      updateControls();
       elLog.textContent = "";
       setProgress(0, "Select serial port...");
 
@@ -555,30 +582,20 @@
         setProgress(2, "Syncing ROM bootloader...");
 
         /* Auto-baud sync with 0x7F, or recover if already synced. */
-        await io.write([0x7F]);
-        await sleep(50);
-        let r = io.drain();
+        let r = await probe(io, [0x7F]);
         if (r.length === 0) {
-          await io.write([0xFF]);
-          await sleep(50);
-          io.drain();
+          await probe(io, [0xFF]);
         } else if (r[0] !== ACK && r[0] !== NACK) {
-          throw new Error(`SYNC 0x7F failed: got ${Array.from(r, (b) => hex(b)).join(" ")}`);
+          throw new Error(`SYNC 0x7F failed: got ${hexBytes(r)}`);
         }
 
-        await io.write([0x02, 0xFD]);
-        await sleep(50);
-        r = io.drain();
+        r = await probe(io, [0x02, 0xFD]);
         if (r.length === 1 && r[0] === NACK) {
-          await io.write([0xFF]);
-          await sleep(50);
-          io.drain();
-          await io.write([0x02, 0xFD]);
-          await sleep(50);
-          r = io.drain();
+          await probe(io, [0xFF]);
+          r = await probe(io, [0x02, 0xFD]);
         }
         if (!(r.length === 5 && r[0] === ACK && r[1] === 1 && r[4] === ACK)) {
-          throw new Error(`GET ID failed: got ${Array.from(r, (b) => hex(b)).join(" ") || "no reply"}`);
+          throw new Error(`GET ID failed: got ${hexBytes(r) || "no reply"}`);
         }
         const pid = (r[2] << 8) | r[3];
         log(`Connected: chip PID=${hex(pid, 4)}`);
@@ -589,13 +606,7 @@
         /* Probe last word of 64 KiB flash before erasing. */
         setProgress(5, "Checking 64 KiB flash range...");
         try {
-          await sendCmd(io, 0x11, "Read memory");
-          await sendAddr(io, BASE_ADDR + FLASH_BYTES - 4, "Last word address");
-          await sendCmd(io, 3, "Last word length");
-          const tail = await io.readExact(4, 1500);
-          if (tail.length !== 4) {
-            throw new Error("Incomplete reply");
-          }
+          await readMemory(io, BASE_ADDR + FLASH_BYTES - 4, 4, "Flash range");
         } catch (err) {
           throw new Error(
             `Cannot read 0x0800FFFC (${err.message}). Check readout protection, flash capacity, and UART wiring. Erase cancelled.`
@@ -635,13 +646,7 @@
         for (let off = 0; off < data.length; off += BLOCK) {
           const sz = Math.min(BLOCK, data.length - off);
           const addr = BASE_ADDR + off;
-          await sendCmd(io, 0x11, `READ cmd @${hex(addr, 8)}`);
-          await sendAddr(io, addr, `READ addr @${hex(addr, 8)}`);
-          await sendCmd(io, sz - 1, `READ len @${hex(addr, 8)}`);
-          const rb = await io.readExact(sz, 1500);
-          if (rb.length !== sz) {
-            throw new Error(`READ short @${hex(addr, 8)}: ${rb.length}/${sz}`);
-          }
+          const rb = await readMemory(io, addr, sz, "READ");
           for (let i = 0; i < sz; i++) {
             if (rb[i] !== data[off + i]) {
               throw new Error(
@@ -671,8 +676,7 @@
           await io.close();
         }
         busy = false;
-        elFlashBtn.disabled = !firmware || !("serial" in navigator);
-        elReloadBtn.disabled = false;
+        updateControls();
       }
     }
 
@@ -687,7 +691,7 @@
         setProgress(0, "Ready");
       } catch (err) {
         firmware = null;
-        elFlashBtn.disabled = true;
+        updateControls();
         elFwName.textContent = err.message;
         elFwHash.textContent = "";
       }
