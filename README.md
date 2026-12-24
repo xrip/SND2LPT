@@ -71,15 +71,17 @@ Pin 12 PB5 (Right) ---[ 1 kOhm ]---+---||--- 3.5 mm Jack Ring (R)
 3.5 mm Jack Sleeve --------------- GND (Pin 7 VSS)
 ```
 
-### Choosing the `PA14` Connection (Adapter Pin 11)
+### Choosing the `PA14` Connection (Adapter Pin 11 — Optional)
 
-`PA14` provides automatic hardware detection only in Stereo-On-1 and FTL modes. Audio playback works without it. Connect `PA14` to **DB25 `#11` (`BUSY`)** in 99% of builds:
+Connecting `PA14` is completely optional. Audio playback works without it. `PA14` provides automatic hardware detection only in Stereo-On-1 and FTL modes.
+
+You can leave `PA14` unconnected, or hardwire it to `#11` (`BUSY`) or `#12` (`PE`) for a single game (*Dungeon Master*). To support both modes, use a jumper or two `330 Ohm` resistors:
 
 | Connection for `PA14` | What It Enables |
 | :--- | :--- |
 | **DB25 `#11` (`BUSY`)** *(recommended default)* | Adds **Stereo-On-1** autodetection for DOS trackers (`ModPlay`, `Inertia Player`, etc.). |
-| **Leave unconnected** | **Covox, DSS, OPL2LPT, TNDLPT, and CMSLPT** work with no loss. Stereo-On-1 also works in players that support manual selection. |
-| **DB25 `#12` (`PE`)** | Adds **FTL Sound Adapter** autodetection (used mainly by PC *Dungeon Master*). |
+| **Leave unconnected** *(optional)* | **Covox, DSS, OPL2LPT, TNDLPT, and CMSLPT** work with no loss. Stereo-On-1 also works in players that support manual selection. |
+| **DB25 `#12` (`PE`)** *(hardwired for one game)* | Adds **FTL Sound Adapter** autodetection (used mainly by PC *Dungeon Master*). |
 | **3-pin header + jumper** (`#11` / `PA14` / `#12`) | Lets you switch between Stereo-On-1 and FTL autodetection without resoldering. |
 | **Two `330 Ohm` resistors to `#11` and `#12`** | Enables both Stereo-On-1 and FTL autodetection with no jumper. Safe on all LPT ports (`#11` and `#12` are hardware inputs only, and `330 Ohm` limits fault current to `<= 15 mA`). |
 
