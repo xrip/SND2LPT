@@ -698,7 +698,6 @@ void midi_synth_write_byte(midi_synth_t *m, uint8_t byte) {
         m->run_status = 0u;
         m->msg_len = (byte == 0xF2u) ? 3u : ((byte == 0xF1u || byte == 0xF3u) ? 2u : 0u);
     }
-    return;
 }
 
 void midi_synth_write_cmd(midi_synth_t *m, uint8_t cmd) {

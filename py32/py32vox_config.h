@@ -6,12 +6,12 @@
 
 /*
  * PY32F003F18P6TU (TSSOP20 Pinout1) LPT + Stereo PWM Pinout.
- * - PA0..PA7 (Pins 19,20,1..6): LPT D0..D7 (single-cycle GPIOA->IDR & 0xFF).
+ * - PA0..PA7 (Pins 19,20,1..6): LPT D0..D7 (low byte of GPIOA->IDR).
  * - PA2/PA3 also act as UART1 TX/RX during ROM ISP.
  * - PF0  (Pin 16): LPT STROBE (EXTI0, DB25 pin 1).
  * - PF1  (Pin 17): LPT AUTOFEED (EXTI1, DB25 pin 14).
  * - PA12 (Pin 8) : LPT INIT (EXTI12, DB25 pin 16).
- * - PB7  (Pin 14): LPT SELIN (EXTI7 in DSS/FTL, DB25 pin 17).
+ * - PB7  (Pin 14): LPT SELIN (EXTI7 in DSS/FTL/SID/AY, DB25 pin 17).
  * - PA13 (Pin 10): LPT ACK output (DSS full / TND ready, DB25 pin 10).
  * - PA14 (Pin 11): LPT BUSY/PE output (Stereo D7 / FTL SELIN, DB25 pin 11 or 12).
  * - PB6  (Pin 13): Audio PWM Left (TIM1_CH3 AF1, 96 kHz PWM to RC filter).

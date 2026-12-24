@@ -2,7 +2,7 @@
 
 ## Result
 
-The test device ran at approximately 48 MHz. All ten modes passed the no-input run with audio enabled. The first limit was usually the audio producer or command queue. The test counted every scheduled EXTI request, even during overload. An interrupt count alone cannot establish reliable playback.
+These measurements predate the MT-32 mapping and the removal of the release interrupt counters. The test device ran at approximately 48 MHz. All ten modes passed the no-input run with audio enabled. The first limit was usually the audio producer or command queue. The test counted every scheduled EXTI request, even during overload. An interrupt count alone cannot establish reliable playback.
 
 Two sweeps produced the same pass and fail results. Each sweep ran 187 cases, including 14 no-input baselines and 14 short bursts. The [recorded data](lpt-load.csv) contains one sweep. Rates below are input events per second over a 200 ms window. Each address and data pair costs two events. These results apply only to the tested patterns and build.
 
@@ -55,7 +55,7 @@ Run `python3 tests/arm_kernels.py` from the repository root on Linux or WSL with
 
 ## How to repeat
 
-Use the diagnostic build from the bench worktree. Disconnect the LPT host and leave the UART adapter connected. The test drives pins. Do not connect a second output driver. Open the UART at 115200 8N1. Send H to check pins and interrupt rates, B for isolated workloads and L for the load sweep. Do not send other commands during the sweep. A terminal can see a break during OPL2 tests because PA2 doubles as D2. Wait for L complete.
+Follow the [diagnostic build instructions](https://github.com/xrip/py32vox/tree/bench#uart-diagnostics) on the `bench` branch. The current build differs from the image that produced the CSV. Disconnect the LPT host and leave the UART adapter connected. The test drives pins. Do not connect a second output driver. Open the UART at 115200 8N1. Send H to check pins and interrupt rates, B for isolated workloads and L for the load sweep. Do not send other commands during the sweep. A terminal can see a break during OPL2 tests because PA2 doubles as D2. Wait for L complete.
 
 TIM16 drives D6 on PA6. TIM14 alternates the address flag on PF0 where needed. TIM17 triggers DMA writes to EXTI SWIER while the CPU runs the IRQ handlers, command decoder, synthesizers and audio producer. Tandy uses TIM14 compare for ACK. Diagnostic counters add work. The input sequence repeats a two- or four-event pattern. Writes to different registers and different sound programs can have different costs.
 
@@ -66,7 +66,7 @@ Covox reads the data bus directly. Stereo and FTL exercise the interrupt path wi
 ## Build and verification
 
 - GCC 15.2.1, Cortex-M0+, Thumb, -O2. The release and instrumented bench builds differ. The benchmark UART shares pins with the data bus.
-- Bench image SHA-256 after padding with erased bytes to 64 KiB was 412679a8b6ee7f6dde5f13bfdb05a83012bba17aa5e9821d38682c09a984ef0f.
+- The original 55,416-byte test image SHA-256 after padding with erased bytes to 64 KiB was 412679a8b6ee7f6dde5f13bfdb05a83012bba17aa5e9821d38682c09a984ef0f.
 - We read the original 64 KiB image twice before the test. After the test, we restored it and checked every byte.
 - The following hardware check passed on the diagnostic build. PF0 and PF1 rising edges, PA7 and PB7 routing, DSS full, PA12 and TIM1 repetition counters 0 through 3. PA2 and PA3 were in UART use.
 - The host AY regression test runs with `cc -O2 -std=c11 tests/ay_synth_test.c -o aytest && ./aytest`. A separate comparison against the previous implementation matched both channels and internal state for one million frames.

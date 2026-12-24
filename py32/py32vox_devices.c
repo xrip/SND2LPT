@@ -57,9 +57,6 @@ static uint8_t           g_opl2_addr;
 static uint8_t           g_btn_state;
 static uint8_t           g_btn_candidate;
 static uint32_t          g_btn_since;
-/* Cumulative counts remain available to the debugger across mode changes. */
-static volatile uint32_t g_cmd_dropped;
-static volatile uint32_t g_audio_underruns;
 static uint8_t           g_pcvx_armed;
 
 static inline uint32_t stereo_frame(int16_t left, int16_t right) {
@@ -80,8 +77,6 @@ static inline void cmd_fifo_push_isr(uint16_t word) {
     if (next != g_cmd_tail) {
         g_cmd_fifo[g_cmd_head] = word;
         g_cmd_head = next;
-    } else {
-        g_cmd_dropped++;
     }
 }
 
@@ -104,7 +99,7 @@ static inline void pwm_write_inline(uint16_t left_u16, uint16_t right_u16) {
 
 __attribute__((section(".ramfunc")))
 void EXTI0_1_IRQHandler(void) {
-    /* Snapshot all LPT input ports on the single-cycle IOPORT bus before clearing PR. */
+    /* Snapshot all LPT input ports before clearing PR. */
     uint32_t pa = PY32_GPIOA->IDR;
     uint32_t pf = PY32_GPIOF->IDR;
     uint32_t pb = PY32_GPIOB->IDR;
@@ -130,7 +125,7 @@ void EXTI0_1_IRQHandler(void) {
 
 __attribute__((section(".ramfunc")))
 void EXTI4_15_IRQHandler(void) {
-    /* Snapshot all LPT input ports on the single-cycle IOPORT bus before clearing PR. */
+    /* Snapshot all LPT input ports before clearing PR. */
     uint32_t pa = PY32_GPIOA->IDR;
     uint32_t pf = PY32_GPIOF->IDR;
     uint32_t pb = PY32_GPIOB->IDR;
@@ -218,10 +213,8 @@ void TIM1_BRK_UP_TRG_COM_IRQHandler(void) {
     uint16_t out_r;
 
     if (dev >= VOX_DEV_OPL2) {
-        /* Synth devices consume the audio ring buffer (OPL2 32 kHz, TND/CMS 48 kHz, MIDI 24 kHz). */
         uint8_t tail = g_audio_tail;
         if (tail == g_audio_head) {
-            g_audio_underruns++;
             PY32_TIM1->CCR3 = (g_vox_pwm_arr + 1u) >> 1;
             PY32_TIM3->CCR2 = (g_vox_pwm_arr + 1u) >> 1;
             return;

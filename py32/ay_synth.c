@@ -326,14 +326,7 @@ static uint32_t ay_chip_step_mix(ay8930_chip_t *c, uint32_t ticks) {
 #else
     for (unsigned ch = 0; ch < (expanded ? 3u : 1u); ++ch) {
         ay_env_t *e = &c->env[ch];
-        if (e->holding) {
-            continue;
-        }
-        if (e->period <= 1u && !e->hold && !e->alt) {
-            e->step = (int8_t)((e->step - e->count - ticks) & 31u);
-            e->count = 0u;
-            e->vol = e->step ^ e->attack;
-        } else {
+        if (!e->holding) {
             ay_step_env(e, ticks);
         }
     }
