@@ -20,14 +20,14 @@ typedef struct {
 } tandy_synth_t;
 
 typedef struct {
-    int16_t lvolume;
-    int16_t rvolume;
-    uint8_t octave;
-    uint8_t frequency;
-    uint8_t enable;
-    uint8_t noise;
+    uint32_t lr_half;
     uint32_t step;
     uint32_t pos;
+    uint8_t octave;
+    uint8_t frequency;
+    uint8_t mix;
+    uint8_t out_lut;
+    uint8_t vol_reg;
 } saa_voice_t;
 
 typedef struct {
@@ -38,9 +38,9 @@ typedef struct {
 } saa_noise_t;
 
 typedef struct {
+    uint32_t frac;
     uint8_t type;
     uint8_t step;
-    uint32_t frac;
 } saa_env_t;
 
 typedef struct {

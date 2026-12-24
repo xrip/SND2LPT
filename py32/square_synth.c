@@ -124,12 +124,11 @@ int16_t tandy_synth_sample(tandy_synth_t *s) {
 
 /* ---------------- CMS / GameBlaster (2x SAA1099) ---------------- */
 
-#define SAA_FRAC_BITS   24u
-#define SAA_FRAC_ONE    (1u << SAA_FRAC_BITS)
+/* 32-bit phase accumulator: bit 31 is tone output, unsigned add wrap is one full cycle. */
 #define SAA_PRNG_INIT   0xFFFFFu
 
-/* ((14318181 / 4) << 24) / 48000 = 1251349317 (exact 32-bit numerator). */
-#define SAA_STEP_NUM    ((uint32_t)((((uint64_t)(14318181u / 4u)) << SAA_FRAC_BITS) / PY32VOX_SYNTH_RATE_HZ))
+/* ((14318181 / 4) << 24) / 48000 = 1251349317 (exact 32-bit numerator, shifted by octave). */
+#define SAA_STEP_NUM    ((uint32_t)((((uint64_t)(14318181u / 4u)) << 24u) / PY32VOX_SYNTH_RATE_HZ))
 
 static const uint8_t k_saa_env[8][32] = {
     {  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
@@ -142,17 +141,59 @@ static const uint8_t k_saa_env[8][32] = {
     {  0, 1, 2, 3, 4, 5, 6, 7, 8, 9,10,11,12,13,14,15,  0, 1, 2, 3, 4, 5, 6, 7, 8, 9,10,11,12,13,14,15 },
 };
 
+/*
+ * 2-bit mixer outputs indexed by ((tone << 1) | noise) * 2: 0=off, 1=50%, 2=100%.
+ * Entries 0..3: normal voice (mix 0..3). Entries 4..7: active envelope (2 - normal).
+ */
+static const uint8_t k_saa_mix_lut[8] = {
+    0x00u, 0xA0u, 0x88u, 0x60u,
+    0xAAu, 0x0Au, 0x22u, 0x4Au
+};
+
 static uint32_t saa_voice_step(const saa_voice_t *v) {
     uint32_t base = SAA_STEP_NUM / (511u - (uint32_t)v->frequency);
-    return base >> (8u - (uint32_t)(v->octave & 7u));
+    return base << (uint32_t)(v->octave & 7u);
 }
 
 static uint32_t saa_noise_step(const saa1099_t *s, uint32_t gen) {
     uint8_t f = s->noise[gen].frequency;
     if (f != 3u) {
-        return SAA_STEP_NUM / (128u << f);
+        return (SAA_STEP_NUM << 1) >> f;
     }
     return s->voice[gen * 3u].step << 1;
+}
+
+static inline void saa_update_voice_lut(saa1099_t *s, uint32_t ch) {
+    uint32_t idx = s->voice[ch].mix;
+    if ((ch == 2u && (s->env[0].type & 0x80u) != 0u) ||
+        (ch == 5u && (s->env[1].type & 0x80u) != 0u)) {
+        idx += 4u;
+    }
+    s->voice[ch].out_lut = k_saa_mix_lut[idx];
+}
+
+static inline uint32_t saa_pack_lr_half(uint8_t vol) {
+    return (((uint32_t)(vol >> 4) << 7) << 16) | ((uint32_t)(vol & 0x0Fu) << 7);
+}
+
+static inline void saa_update_env_vol(saa1099_t *s, uint32_t grp) {
+    saa_env_t *e = &s->env[grp];
+    uint32_t ch = grp * 3u + 2u;
+    saa_voice_t *v = &s->voice[ch];
+    uint8_t vol = v->vol_reg;
+    if ((e->type & 0x80u) == 0u) {
+        v->out_lut = k_saa_mix_lut[v->mix];
+        v->lr_half = saa_pack_lr_half(vol);
+        return;
+    }
+    v->out_lut = k_saa_mix_lut[v->mix + 4u];
+    uint32_t mask = (e->type & 0x10u) ? 14u : 15u;
+    uint32_t lf = (e->step < 32u) ? (k_saa_env[(e->type >> 1) & 7u][e->step] & mask) : 0u;
+    uint32_t rf = (e->type & 1u) ? (lf ^ mask) : lf;
+    /* Hardware drops channel amplitude to 3-bit resolution when envelope is active. */
+    uint32_t lv_half = ((((uint32_t)vol & 0x0Eu) << 7) * lf) >> 4;
+    uint32_t rv_half = ((((uint32_t)(vol >> 4) & 0x0Eu) << 7) * rf) >> 4;
+    v->lr_half = (rv_half << 16) | lv_half;
 }
 
 static void saa_reset(saa1099_t *s) {
@@ -167,7 +208,8 @@ static void saa_reset(saa1099_t *s) {
     s->noise[1].step = saa_noise_step(s, 1u);
 }
 
-static inline void saa_env_tick(saa_env_t *e) {
+static inline void saa_env_tick(saa1099_t *s, uint32_t grp) {
+    saa_env_t *e = &s->env[grp];
     if (e->step >= 32u) {
         return;
     }
@@ -179,24 +221,21 @@ static inline void saa_env_tick(saa_env_t *e) {
     } else {
         e->step = (uint8_t)(next & 31u);
     }
-}
-
-static inline void saa_env_step_internal(saa_env_t *e, uint32_t voice_step) {
-    if ((e->type & 0xA0u) == 0x80u) {
-        e->frac += voice_step << 1;
-        if (e->frac >= SAA_FRAC_ONE) {
-            e->frac -= SAA_FRAC_ONE;
-            saa_env_tick(e);
-        }
-    }
+    saa_update_env_vol(s, grp);
 }
 
 static void saa_write_reg(saa1099_t *s, uint8_t reg, uint8_t data) {
     switch (reg) {
     case 0x00u: case 0x01u: case 0x02u: case 0x03u: case 0x04u: case 0x05u: {
         uint8_t ch = reg & 7u;
-        s->voice[ch].lvolume = (int16_t)((uint32_t)(data & 0x0Fu) << 8);
-        s->voice[ch].rvolume = (int16_t)((uint32_t)((data >> 4) & 0x0Fu) << 8);
+        s->voice[ch].vol_reg = data;
+        if (ch == 2u) {
+            saa_update_env_vol(s, 0u);
+        } else if (ch == 5u) {
+            saa_update_env_vol(s, 1u);
+        } else {
+            s->voice[ch].lr_half = saa_pack_lr_half(data);
+        }
         break;
     }
     case 0x08u: case 0x09u: case 0x0Au: case 0x0Bu: case 0x0Cu: case 0x0Du: {
@@ -228,12 +267,14 @@ static void saa_write_reg(saa1099_t *s, uint8_t reg, uint8_t data) {
     }
     case 0x14u:
         for (uint32_t i = 0u; i < 6u; ++i) {
-            s->voice[i].enable = (data >> i) & 1u;
+            s->voice[i].mix = (uint8_t)((s->voice[i].mix & 2u) | ((data >> i) & 1u));
+            saa_update_voice_lut(s, i);
         }
         break;
     case 0x15u:
         for (uint32_t i = 0u; i < 6u; ++i) {
-            s->voice[i].noise = (data >> i) & 1u;
+            s->voice[i].mix = (uint8_t)((s->voice[i].mix & 1u) | (((data >> i) & 1u) << 1));
+            saa_update_voice_lut(s, i);
         }
         break;
     case 0x16u:
@@ -248,6 +289,7 @@ static void saa_write_reg(saa1099_t *s, uint8_t reg, uint8_t data) {
         s->env[ch].type = data;
         s->env[ch].step = 0u;
         s->env[ch].frac = 0u;
+        saa_update_env_vol(s, ch);
         break;
     }
     case 0x1Cu:
@@ -268,90 +310,12 @@ static void saa_write_reg(saa1099_t *s, uint8_t reg, uint8_t data) {
     }
 }
 
-static inline void saa_add_voice(saa1099_t *s, uint32_t idx, int32_t *lacc, int32_t *racc) {
-    saa_voice_t *v = &s->voice[idx];
-    uint32_t grp = (idx >= 3u) ? 1u : 0u;
-    uint32_t out; /* 0 = off, 1 = 50%, 2 = 100% */
-
-    if (!v->noise) {
-        out = (v->enable & ((v->pos >> (SAA_FRAC_BITS - 1u)) & 1u)) << 1;
-    } else if (!v->enable) {
-        out = (s->noise[grp].prng & 1u) << 1;
-    } else {
-        uint32_t tone = (v->pos >> (SAA_FRAC_BITS - 1u)) & 1u;
-        out = tone ? (2u - (s->noise[grp].prng & 1u)) : 0u;
-    }
-
-    if ((idx != 2u && idx != 5u) || (s->env[grp].type & 0x80u) == 0u) {
-        if (out == 0u) {
-            return;
-        }
-        uint32_t shift = 2u - out;
-        *lacc += (int32_t)v->lvolume >> shift;
-        *racc += (int32_t)v->rvolume >> shift;
-        return;
-    }
-
-    /* Active envelope inverts mixer gate: tone=0, noise=0 outputs envelope directly. */
-    uint32_t env_out = 2u - out;
-    if (env_out == 0u) {
-        return;
-    }
-
-    saa_env_t *e = &s->env[grp];
-    uint32_t mask = (e->type & 0x10u) ? 14u : 15u;
-    uint32_t factor = (e->step < 32u) ? (k_saa_env[(e->type >> 1) & 7u][e->step] & mask) : 0u;
-
-    /* Hardware drops channel amplitude to 3-bit resolution when envelope is active. */
-    uint32_t shift = 2u - env_out;
-    int32_t lv = ((int32_t)v->lvolume & ~0x100) >> shift;
-    int32_t rv = ((int32_t)v->rvolume & ~0x100) >> shift;
-    *lacc += (lv * (int32_t)factor) >> 4;
-    if (e->type & 1u) {
-        factor ^= mask;
-    }
-    *racc += (rv * (int32_t)factor) >> 4;
-}
-
-__attribute__((section(".ramfunc")))
-static void saa_accum_sample(saa1099_t *s, int32_t *lacc, int32_t *racc) {
-    if (!s->enable || s->sync) {
-        return;
-    }
-    int32_t l = *lacc;
-    int32_t r = *racc;
-
-    s->voice[0].pos += s->voice[0].step;
-    saa_add_voice(s, 0u, &l, &r);
-
-    s->voice[1].pos += s->voice[1].step;
-    saa_add_voice(s, 1u, &l, &r);
-    saa_env_step_internal(&s->env[0], s->voice[1].step);
-
-    s->voice[2].pos += s->voice[2].step;
-    saa_add_voice(s, 2u, &l, &r);
-
-    s->voice[3].pos += s->voice[3].step;
-    saa_add_voice(s, 3u, &l, &r);
-
-    s->voice[4].pos += s->voice[4].step;
-    saa_add_voice(s, 4u, &l, &r);
-    saa_env_step_internal(&s->env[1], s->voice[4].step);
-
-    s->voice[5].pos += s->voice[5].step;
-    saa_add_voice(s, 5u, &l, &r);
-
-    *lacc = l;
-    *racc = r;
-
-    for (uint32_t g = 0u; g < 2u; ++g) {
-        s->noise[g].pos += s->noise[g].step;
-        while (s->noise[g].pos >= SAA_FRAC_ONE) {
-            s->noise[g].pos -= SAA_FRAC_ONE;
-            uint32_t p = s->noise[g].prng;
-            s->noise[g].prng = (p << 1) | (((p >> 17) ^ (p >> 10)) & 1u);
-        }
-    }
+static inline uint32_t saa_step_voice(saa_voice_t *v, uint32_t nbit_sh) {
+    uint32_t pos = v->pos + v->step;
+    v->pos = pos;
+    uint32_t sh = ((pos >> 31) << 2) | nbit_sh;
+    uint32_t out = ((uint32_t)v->out_lut >> sh) & 3u;
+    return (out != 0u) ? (v->lr_half << (out - 1u)) : 0u;
 }
 
 void cms_synth_reset(cms_synth_t *c) {
@@ -367,9 +331,9 @@ void cms_synth_write(cms_synth_t *c, uint8_t chip_idx, uint8_t is_addr, uint8_t 
         uint8_t reg = data & 0x1Fu;
         c->addr[idx] = reg;
         if (reg == 0x18u || reg == 0x19u) {
-            saa_env_t *e = &c->chip[idx].env[reg & 1u];
-            if ((e->type & 0xA0u) == 0xA0u) {
-                saa_env_tick(e);
+            uint32_t grp = reg & 1u;
+            if ((c->chip[idx].env[grp].type & 0xA0u) == 0xA0u) {
+                saa_env_tick(&c->chip[idx], grp);
             }
         }
     } else {
@@ -377,13 +341,47 @@ void cms_synth_write(cms_synth_t *c, uint8_t chip_idx, uint8_t is_addr, uint8_t 
     }
 }
 
+__attribute__((section(".ramfunc")))
 void cms_synth_sample(cms_synth_t *c, int16_t *out_l, int16_t *out_r) {
-    int32_t l = 0;
-    int32_t r = 0;
-    saa_accum_sample(&c->chip[0], &l, &r);
-    saa_accum_sample(&c->chip[1], &l, &r);
+    /* Packed [R:16 | L:16] accumulator: 12 voices max 46080 <= 65535, zero cross-lane carry. */
+    uint32_t lr = 0u;
+
+    for (uint32_t ci = 0u; ci < 2u; ++ci) {
+        saa1099_t *s = &c->chip[ci];
+        if (!s->enable || s->sync) {
+            continue;
+        }
+        for (uint32_t g = 0u; g < 2u; ++g) {
+            saa_voice_t *v = &s->voice[g * 3u];
+            uint32_t nbit_sh = (s->noise[g].prng & 1u) << 1;
+
+            lr += saa_step_voice(&v[0], nbit_sh);
+            lr += saa_step_voice(&v[1], nbit_sh);
+
+            saa_env_t *e = &s->env[g];
+            if ((e->type & 0xA0u) == 0x80u) {
+                uint32_t prev = e->frac;
+                uint32_t next = prev + (v[1].step << 1);
+                e->frac = next;
+                if (next < prev) {
+                    saa_env_tick(s, g);
+                }
+            }
+
+            lr += saa_step_voice(&v[2], nbit_sh);
+
+            /* Max SAA1099 noise rate is 27.965 kHz < 48 kHz, so at most one tick per sample. */
+            uint32_t nprev = s->noise[g].pos;
+            uint32_t nnext = nprev + s->noise[g].step;
+            s->noise[g].pos = nnext;
+            if (nnext < nprev) {
+                uint32_t p = s->noise[g].prng;
+                s->noise[g].prng = (p << 1) | (((p >> 17) ^ (p >> 10)) & 1u);
+            }
+        }
+    }
 
     /* Center unipolar [0..46080] sum around zero for signed 16-bit PCM. */
-    *out_l = (int16_t)(l - 23040);
-    *out_r = (int16_t)(r - 23040);
+    *out_l = (int16_t)((int32_t)(lr & 0xFFFFu) - 23040);
+    *out_r = (int16_t)((int32_t)(lr >> 16) - 23040);
 }
