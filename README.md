@@ -114,7 +114,56 @@ You can leave `PA14` unconnected, or hardwire it to `#11` (`BUSY`) or `#12` (`PE
 ## Mode Switching
 
 1. **Hardware button (`PF4`)**: Tap the button to `VCC` to cycle modes `0` through `7`. Hold `PF4` to `VCC` at power-on to enter the ROM UART bootloader.
-2. **DOS software (`PCVX.COM`)**: Supports the `picovox` write-only LPT switching sequence (`STROBE=1`, `AUTOFEED=0`, `INIT=1`, `SELIN=0`, even-parity command byte on `D0..D7`).
+2. **DOS software (`PCVX.COM`)**: Download `PCVX.COM` from [picovox/DOS](https://github.com/picovox/DOS/releases). Use it to switch modes from DOS without pressing the button:
+
+```bat
+PCVX LPT1 SET COVOX
+PCVX LPT1 SET STEREO
+PCVX LPT1 SET FTL
+PCVX LPT1 SET DSS
+PCVX LPT1 SET OPL2
+PCVX LPT1 SET TND
+PCVX LPT1 SET CMS
+PCVX LPT1 SET OPL3
+```
+
+`PCVX LPT1 SET OPL3` sends device code `0x09`, which selects mode `7` (**DreamBlaster S2P General MIDI**) on `py32vox`.
+
+## DOS Software and Setup
+
+The DAC modes (`0` through `3`) need no driver. Select Covox, Stereo-On-1, FTL, or Disney Sound Source directly in your DOS game or tracker.
+
+The synthesizer modes (`4` through `7`) use Peter De Wachter's parallel-port DOS drivers. All TSR drivers below require a 386 or later CPU with `EMM386 4.46+` (`DEVICE=C:\DOS\EMM386.EXE NOEMS` in `CONFIG.SYS`) or `QEMM 7.03+`. For XT/286 PCs or protected-mode games, use the game patchers instead of TSR drivers.
+
+| Mode | Required DOS Software | Quick Setup (`LPT1`) |
+| :--- | :--- | :--- |
+| `0`–`3` **Covox / Stereo / FTL / DSS** | None (built into games and trackers) | Select the device in game or tracker setup. |
+| `4` **OPL2LPT (AdLib)** | [pdewacht/adlipt](https://github.com/pdewacht/adlipt/releases/latest) (`ADLiPT`, `ADPATCH`, `OPL2TEST`) | Run `ADLiPT` (or `JLOAD JADLiPT.DLL` on JEMM). Select **AdLib** in game setup. |
+| `5` **TNDLPT (Tandy 3-Voice)** | [pdewacht/tndlpt](https://github.com/pdewacht/tndlpt/releases/latest) (`TNDLPT`) | Run `TNDLPT LPT1`. Select **Tandy** audio in game setup. |
+| `6` **CMSLPT (Game Blaster)** | [pdewacht/cmslpt](https://github.com/pdewacht/cmslpt/releases/latest) (`CMSLPT`) | Run `CMSLPT LPT1`. Select **Game Blaster / CMS** (port `220`) in game setup. |
+| `7` **DreamBlaster S2P (GM MIDI)** | [pdewacht/softmpu](https://github.com/pdewacht/softmpu) (`SOFTMPU.EXE`) and [pdewacht/s2ptools](https://github.com/pdewacht/s2ptools/releases/latest) (`S2PPATCH`) | Run `SOFTMPU.EXE /MPU:330 /OUTPUT:LPT1`. Select **General MIDI** (port `330`) in game setup. |
+
+### Example DOS Session (General MIDI on `LPT1`)
+
+```bat
+REM 1. Switch py32vox to Mode 7 (DreamBlaster S2P MIDI)
+PCVX LPT1 SET OPL3
+
+REM 2. Start the SoftMPU TSR (requires EMM386 or QEMM)
+SOFTMPU.EXE /MPU:330 /OUTPUT:LPT1
+
+REM 3. Configure the game for General MIDI on port 330 and run it
+```
+
+### Example DOS Session (AdLib / OPL2LPT on `LPT1`)
+
+```bat
+PCVX LPT1 SET OPL2
+ADLiPT
+OPL2TEST
+```
+
+Unload TSR drivers before switching modes with `ADLiPT UNLOAD`, `TNDLPT UNLOAD`, or `CMSLPT UNLOAD`. For protected-mode games (such as *DOOM*) or 8086/286 PCs that cannot use `EMM386` I/O trapping, patch the game executable with `ADPATCH` (for OPL2) or `S2PPATCH` (for General MIDI).
 
 ## Measured Silicon Performance (48 MHz PY32F003F18P6TU)
 
