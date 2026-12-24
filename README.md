@@ -1,8 +1,8 @@
 # py32vox
 
-Bare-metal DOS LPT audio card emulator for the **PY32F003F18P6TU** (TSSOP20 Pinout1, 48 MHz Cortex-M0+, 64 KB Flash, 8 KB SRAM).
+`py32vox` is a bare-metal DOS LPT audio card emulator for the **PY32F003F18P6TU** (TSSOP20 Pinout1, 48 MHz Cortex-M0+, 64 KB Flash, 8 KB SRAM).
 
-Runs directly from 5 V with native 5 V LPT logic levels, zero external level shifters, and dual-timer 96 kHz 1st-order noise-shaped stereo PWM output.
+The chip runs from a `5 V` supply with native `5 V` LPT logic levels and no external level shifters. Two hardware timers generate `96 kHz` stereo PWM audio with 1st-order noise shaping.
 
 ## Emulated Devices
 
@@ -16,44 +16,85 @@ Runs directly from 5 V with native 5 V LPT logic levels, zero external level shi
 | `5` | **TNDLPT (SN76489)** | 48 kHz | 4-voice integer square/noise synth with `ACK` handshake |
 | `6` | **CMSLPT (2x SAA1099)** | 48 kHz | 12-voice stereo integer synth with noise and envelopes |
 
-## Pinout (PY32F003F18P6TU TSSOP20 Pinout1)
+## Wiring Guide (PY32F003F18P6TU on SSOP20-to-DIP20 Adapter)
+
+![PY32F003F18P6TU LPT Wiring Diagram](PY32F003F18P6TU.png)
 
 The firmware uses all 17 usable GPIOs with zero EXTI conflicts. A contiguous 8-bit port on `PA0..PA7` reads `GPIOA->IDR` in one cycle (`0.38 us` edge-to-latch latency at 48 MHz).
 
-| TSSOP20 Pin | MCU Pin | Function | DB25 LPT Pin / Connection |
+### Adapter Pin-to-Pin Map (Top View, IC Side Up)
+
+```text
+                           SSOP20 -> DIP20 ADAPTER
+                             (Top view, IC up)
+                            +-----------------+
+DB25 #4  (D2 / ISP TX)  <-- | [1] PA2  PA1 20 | --> DB25 #3  (D1)
+DB25 #5  (D3 / ISP RX)  <-- |  2  PA3  PA0 19 | --> DB25 #2  (D0)
+DB25 #6  (D4)           <-- |  3  PA4  PF2 18 | --> NRST (100 nF to GND)
+DB25 #7  (D5)           <-- |  4  PA5  PF1 17 | --> DB25 #14 (AUTOFEED)
+DB25 #8  (D6)           <-- |  5  PA6  PF0 16 | --> DB25 #1  (STROBE)
+DB25 #9  (D7)           <-- |  6  PA7  PF4 15 | --> Mode/BOOT0 btn -> +5 V
+DB25 #18-25 (GND)       <-- |  7  VSS  PB7 14 | --> DB25 #17 (SELIN)
+DB25 #16 (INIT)         <-- |  8  PA12 PB6 13 | --> Audio L (1k + 10nF + 10uF)
++5 V + 100 nF to GND    <-- |  9  VCC  PB5 12 | --> Audio R (1k + 10nF + 10uF)
+DB25 #10 (ACK out)      <-- | 10  PA13 PA14 11| --> DB25 #11 (BUSY) or #12 (PE)
+                            +-----------------+
+```
+
+### Step-by-Step Assembly
+
+1. **Power (`+5 V` and `GND`)**: Connect `+5 V` from USB or the PC to adapter pin `9` (`VCC`). Connect `GND` to adapter pin `7` (`VSS`). Place a `100 nF` ceramic capacitor close to pins `9` and `7`. Connect pin `7` (`VSS`) to DB25 pins `18–25` (`GND`) and to the 3.5 mm audio jack sleeve.
+2. **Reset (`NRST`)**: Connect a `100 nF` capacitor between adapter pin `18` (`PF2`) and `GND`. Add an optional momentary reset button across this capacitor.
+3. **LPT Data Bus (`D0..D7`)**: Connect adapter pins `19, 20, 1, 2, 3, 4, 5, 6` (`PA0..PA7`) directly to DB25 pins `2..9`. At `5 V` supply, the chip needs no level shifters or series resistors.
+4. **LPT Control Inputs**:
+   - Connect pin `16` (`PF0`) to DB25 `#1` (`STROBE`).
+   - Connect pin `17` (`PF1`) to DB25 `#14` (`AUTOFEED`).
+   - Connect pin `8` (`PA12`) to DB25 `#16` (`INIT`).
+   - Connect pin `14` (`PB7`) to DB25 `#17` (`SELIN`).
+5. **LPT Status Outputs**: Connect pin `10` (`PA13`) to DB25 `#10` (`ACK`). Connect pin `11` (`PA14`) to DB25 `#11` (`BUSY`) for Stereo-On-1 detection, or to DB25 `#12` (`PE`) for FTL detection. Use a 2-position jumper if you need both modes.
+6. **Mode / ISP Button**: Connect a momentary button between adapter pin `15` (`PF4`) and `+5 V`. Do not add an external pull-down resistor, because the firmware enables the internal pull-down on `PF4`.
+7. **Stereo Audio Output**: Build one RC low-pass filter on pin `13` (`PB6`, Left) and one on pin `12` (`PB5`, Right):
+
+```text
+Pin 13 PB6 (Left)  ---[ 1 kOhm ]---+---||--- 3.5 mm Jack Tip (L)
+                                   |  10 uF
+                                  === 10 nF (fc ~ 16 kHz)
+                                   |
+                                  GND
+
+Pin 12 PB5 (Right) ---[ 1 kOhm ]---+---||--- 3.5 mm Jack Ring (R)
+                                   |  10 uF
+                                  === 10 nF (fc ~ 16 kHz)
+                                   |
+                                  GND
+
+3.5 mm Jack Sleeve --------------- GND (Pin 7 VSS)
+```
+
+### Pinout Reference Table
+
+| Adapter Pin | MCU Pin | Function | DB25 LPT Pin / Connection |
 | :---: | :--- | :--- | :--- |
-| 19 | `PA0` | LPT `D0` | DB25 pin 2 |
-| 20 | `PA1` | LPT `D1` | DB25 pin 3 |
 | 1 | `PA2` | LPT `D2` (`UART1_TX` during ROM ISP) | DB25 pin 4 |
 | 2 | `PA3` | LPT `D3` (`UART1_RX` during ROM ISP) | DB25 pin 5 |
 | 3 | `PA4` | LPT `D4` | DB25 pin 6 |
 | 4 | `PA5` | LPT `D5` | DB25 pin 7 |
 | 5 | `PA6` | LPT `D6` | DB25 pin 8 |
 | 6 | `PA7` | LPT `D7` (`EXTI7` in Stereo-On-1) | DB25 pin 9 |
-| 16 | `PF0` | LPT `STROBE` (`EXTI0`) | DB25 pin 1 |
-| 17 | `PF1` | LPT `AUTOFEED` (`EXTI1`) | DB25 pin 14 |
+| 7 | `VSS` | Ground | DB25 pins 18–25 (`GND`), audio jack sleeve |
 | 8 | `PA12` | LPT `INIT` (`EXTI12`) | DB25 pin 16 |
-| 14 | `PB7` | LPT `SELIN` (`EXTI7` in FTL/DSS) | DB25 pin 17 |
+| 9 | `VCC` | Power (`+5 V`) | `+5 V` supply + `100 nF` decoupling to `GND` |
 | 10 | `PA13` | LPT `ACK` output (SWD released at boot) | DB25 pin 10 |
 | 11 | `PA14` | LPT `BUSY` / `PAPEREND` output (SWD released at boot) | DB25 pin 11 (Stereo) or 12 (FTL) |
-| 13 | `PB6` | Audio PWM Left (`TIM1_CH3` AF1, 96 kHz) | RC low-pass filter + DC-blocking cap -> Line Out L |
-| 12 | `PB5` | Audio PWM Right (`TIM3_CH2` AF1, 96 kHz) | RC low-pass filter + DC-blocking cap -> Line Out R |
-| 15 | `PF4` | Mode button / `BOOT0` (internal pull-down) | Momentary button to `VCC` (tap = next mode, hold at power-on = UART ISP) |
-| 18 | `PF2` | `NRST` | 100 nF to `GND` (optional reset button) |
-| 9 | `VCC` | Power (5 V or 3.3 V) | 5 V recommended for direct 5 V LPT TTL input + 100 nF decoupling |
-| 7 | `VSS` | Ground | DB25 pins 18–25 (`GND`) |
-
-### Recommended Audio RC Filter (per channel)
-
-```text
-PB6 (Left)  ---[ 1 kOhm ]---+---||--- Line Out L
-                            |  10 uF
-                           === 10 nF (fc ~ 16 kHz)
-                            |
-                           GND
-```
-
-Use the same filter on `PB5` for Line Out Right.
+| 12 | `PB5` | Audio PWM Right (`TIM3_CH2` AF1, 96 kHz) | RC filter + `10 uF` cap -> Jack Ring (R) |
+| 13 | `PB6` | Audio PWM Left (`TIM1_CH3` AF1, 96 kHz) | RC filter + `10 uF` cap -> Jack Tip (L) |
+| 14 | `PB7` | LPT `SELIN` (`EXTI7` in FTL/DSS) | DB25 pin 17 |
+| 15 | `PF4` | Mode button / `BOOT0` (internal pull-down) | Momentary button to `+5 V` |
+| 16 | `PF0` | LPT `STROBE` (`EXTI0`) | DB25 pin 1 |
+| 17 | `PF1` | LPT `AUTOFEED` (`EXTI1`) | DB25 pin 14 |
+| 18 | `PF2` | `NRST` | `100 nF` to `GND` (optional reset button) |
+| 19 | `PA0` | LPT `D0` | DB25 pin 2 |
+| 20 | `PA1` | LPT `D1` | DB25 pin 3 |
 
 ## Mode Switching
 
@@ -97,13 +138,15 @@ Output binary: `build/release/py32vox.bin`.
 
 ### Flashing over UART ISP
 
-Hold `PF4` (`BOOT0`) HIGH and reset the chip, then flash and byte-verify:
+1. Hold `PF4` (`BOOT0`) HIGH.
+2. Reset the chip.
+3. Run the flash script to write and verify the firmware:
 
 ```bash
 python tools/py32_flash.py COM4 build/release/py32vox.bin
 ```
 
-Note: The earlier UART benchmark, demo tone, and live hardware self-test harness remain preserved in git history (`0978af0`).
+Commit `0978af0` keeps the earlier UART benchmark, demo tone, and hardware self-test code.
 
 ## License and Credits
 
