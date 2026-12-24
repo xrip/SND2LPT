@@ -4,6 +4,14 @@
 
 The chip runs from a `5 V` supply with native `5 V` LPT logic levels and no external level shifters. Two hardware timers generate `96 kHz` stereo PWM audio with 1st-order noise shaping.
 
+| Assembled | Exploded view |
+| :---: | :---: |
+| [![py32vox in its snap-fit case with the orange MODE button](case/hero.jpg)](https://xrip.github.io/py32vox/docs/viewer.html) | [![Lid, MODE button, populated PCB and tray](case/exploded.jpg)](https://xrip.github.io/py32vox/docs/viewer.html) |
+
+**[Open the 3D viewer](https://xrip.github.io/py32vox/docs/viewer.html)** · [Print the case](case/print.3mf) · [Assembly guide](case/README.md)
+
+Drag to rotate the model. Select **Explode** to separate the parts, or use the slider to stop at any point. Select **PCB only** to inspect the components or **Copper** to follow the traces on each side.
+
 ## Emulated Devices
 
 | Mode | Device | Output Rate | Notes |
@@ -21,17 +29,18 @@ The chip runs from a `5 V` supply with native `5 V` LPT logic levels and no exte
 
 ## PCB (KiCad 10)
 
-![py32vox 2-Layer PCB 3D Render](docs/py32vox_3d_top.png?v=7884c70)
+| Component side | Solder side |
+| :---: | :---: |
+| ![Top of the PCB with the DB25, USB-C socket, MODE switch and stereo jack](docs/py32vox_3d_top.png?v=7884c70) | ![Bottom of the PCB with the ground pour, routing and DB25 pads](docs/py32vox_3d_bottom.png?v=7884c70) |
 
-The [pcb/](pcb/) folder holds a compact 2-layer KiCad 10 PCB (`41.5 x 39.0 mm`, `1.6 mm` thickness):
+The [two-layer board](pcb/) measures **41.5 × 39.0 mm** and is **1.6 mm** thick. The [interactive BOM](https://xrip.github.io/py32vox/docs/ibom.html) highlights each part and its connections as you assemble the board.
 
-- **[Interactive 3D PCB Viewer](https://xrip.github.io/py32vox/docs/viewer.html)** — rotate the 3D board, inspect the schematic, and view top/bottom renders.
-- **[Interactive HTML BOM](https://xrip.github.io/py32vox/docs/ibom.html)** — searchable assembly checklist with live pad, track, and net highlighting.
 - **DB25 edge-straddle mount**: Slide a solder-cup male DB25 connector onto the left board edge. Solder pins `1–13` on top (`F.Cu`) and pins `14–25` on bottom (`B.Cu`). The `39.0 mm` width clears the `47.04 mm` DB25 mounting screws.
 - **Hybrid THT + SMD passives**: All resistors and capacitors (`R1–R4`, `C1–C6`) accept through-hole leads, SMD `1206`, or tight SMD `0805`, with single-line `Ref Value` silkscreen labels.
 - **Right-edge interface row**: One edge aligns a hybrid USB-C footprint (`J2`, 4-pin module or bare 6-pin SMD socket), `MODE/BOOT0` switch (`SW1`), and `3.5 mm` stereo jack (`J3`, CUI `SJ1-3523N`). The board also provides a 4-pin `2.54 mm` UART ISP header (`J4`) and dual `330 Ohm` `PA14` resistors (`R3`, `R4`).
 
 J2 is for 5 V power only. Use a USB-A to USB-C cable from the PC with the bare socket. Its CC pins are open, so a USB-C to USB-C source may leave power off. For USB-C to USB-C operation, use a breakout module with a separate 5.1 kΩ pull-down on each CC pin.
+
 ## Wiring Guide (PY32F003F18P6TU on SSOP20-to-DIP20 Adapter)
 
 ![PY32F003F18P6TU LPT Wiring Diagram](PY32F003F18P6TU.png)
