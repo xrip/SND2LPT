@@ -129,11 +129,12 @@ void EXTI4_15_IRQHandler(void) {
                 lpt_set_ack(1u);
             }
         } else if (dev == VOX_DEV_CMS) {
+            /* CMSLPT: PF0=A0 (1=addr, 0=data), PB7=/CS1 (active LOW), PF1=/CS2 (active LOW). */
             uint16_t is_addr = (uint16_t)(pf & 1u);
-            if (pf & (1u << 1)) {
+            if ((pb & (1u << 7)) == 0u) {
                 cmd_fifo_push_isr((uint16_t)((0u << 9) | (is_addr << 8) | d));
             }
-            if (pb & (1u << 7)) {
+            if ((pf & (1u << 1)) == 0u) {
                 cmd_fifo_push_isr((uint16_t)((1u << 9) | (is_addr << 8) | d));
             }
         }

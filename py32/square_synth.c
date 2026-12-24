@@ -32,15 +32,20 @@ static uint32_t tandy_step_from_div(uint16_t divisor) {
 void tandy_synth_reset(tandy_synth_t *s) {
     memset(s, 0, sizeof(*s));
     s->prng = TANDY_PRNG_INIT;
+    uint32_t def_tone = tandy_step_from_div(0u);
+    s->voice[0].step = def_tone;
+    s->voice[1].step = def_tone;
+    s->voice[2].step = def_tone;
+    s->voice[3].step = tandy_step_from_div(16u);
 }
 
 void tandy_synth_write(tandy_synth_t *s, uint8_t data) {
-    uint8_t reg = (data >> 4) & 7u;
-    if ((data & 0x80u) == 0u) {
-        if (s->last_freq_chan > 2u) {
-            return;
-        }
-        reg = (uint8_t)(s->last_freq_chan * 2u);
+    uint8_t reg;
+    if (data & 0x80u) {
+        reg = (data >> 4) & 7u;
+        s->last_reg = reg;
+    } else {
+        reg = s->last_reg;
     }
 
     uint8_t chan = (reg >> 1) & 3u;
@@ -50,7 +55,6 @@ void tandy_synth_write(tandy_synth_t *s, uint8_t data) {
     case 0u:
     case 2u:
     case 4u:
-        s->last_freq_chan = chan;
         if (data & 0x80u) {
             v->rawfreq = (uint16_t)((v->rawfreq & 0x3F0u) | (data & 0x0Fu));
         } else {
@@ -70,7 +74,7 @@ void tandy_synth_write(tandy_synth_t *s, uint8_t data) {
         break;
 
     case 6u:
-        s->last_freq_chan = 3u;
+        /* NCR 8496 resets LFSR only when white/periodic mode bit 2 changes. */
         if ((data ^ s->noise_control) & 0x04u) {
             s->prng = TANDY_PRNG_INIT;
         }
@@ -87,14 +91,18 @@ void tandy_synth_write(tandy_synth_t *s, uint8_t data) {
 int16_t tandy_synth_sample(tandy_synth_t *s) {
     int32_t acc = 0;
 
-    s->voice[0].pos += s->voice[0].step;
-    if (s->voice[0].pos & TANDY_FRAC_HALF) { acc += s->voice[0].volume; }
-
-    s->voice[1].pos += s->voice[1].step;
-    if (s->voice[1].pos & TANDY_FRAC_HALF) { acc += s->voice[1].volume; }
-
-    s->voice[2].pos += s->voice[2].step;
-    if (s->voice[2].pos & TANDY_FRAC_HALF) { acc += s->voice[2].volume; }
+    /* Hold ultrasonic divisors (1..4, >= 24 kHz) high for 4-bit volume-DAC speech. */
+    for (uint32_t i = 0u; i < 3u; ++i) {
+        uint32_t step = s->voice[i].step;
+        if (step >= TANDY_FRAC_HALF) {
+            acc += s->voice[i].volume;
+        } else {
+            s->voice[i].pos += step;
+            if (s->voice[i].pos & TANDY_FRAC_HALF) {
+                acc += s->voice[i].volume;
+            }
+        }
+    }
 
     s->voice[3].pos += s->voice[3].step;
     while (s->voice[3].pos >= TANDY_FRAC_ONE) {
@@ -151,8 +159,36 @@ static void saa_reset(saa1099_t *s) {
     memset(s, 0, sizeof(*s));
     s->noise[0].prng = SAA_PRNG_INIT;
     s->noise[1].prng = SAA_PRNG_INIT;
-    s->env[0].hold = -1;
-    s->env[1].hold = -1;
+    uint32_t def_voice = saa_voice_step(&s->voice[0]);
+    for (uint32_t i = 0u; i < 6u; ++i) {
+        s->voice[i].step = def_voice;
+    }
+    s->noise[0].step = saa_noise_step(s, 0u);
+    s->noise[1].step = saa_noise_step(s, 1u);
+}
+
+static inline void saa_env_tick(saa_env_t *e) {
+    if (e->step >= 32u) {
+        return;
+    }
+    uint32_t inc = (e->type & 0x10u) ? 2u : 1u;
+    uint32_t next = (uint32_t)e->step + inc;
+    uint8_t mode = (e->type >> 1) & 7u;
+    if ((mode & 1u) == 0u) {
+        e->step = (next >= 32u) ? 32u : (uint8_t)next;
+    } else {
+        e->step = (uint8_t)(next & 31u);
+    }
+}
+
+static inline void saa_env_step_internal(saa_env_t *e, uint32_t voice_step) {
+    if ((e->type & 0xA0u) == 0x80u) {
+        e->frac += voice_step << 1;
+        if (e->frac >= SAA_FRAC_ONE) {
+            e->frac -= SAA_FRAC_ONE;
+            saa_env_tick(e);
+        }
+    }
 }
 
 static void saa_write_reg(saa1099_t *s, uint8_t reg, uint8_t data) {
@@ -209,20 +245,22 @@ static void saa_write_reg(saa1099_t *s, uint8_t reg, uint8_t data) {
     case 0x18u:
     case 0x19u: {
         uint8_t ch = reg & 1u;
-        uint8_t type = (data >> 1) & 7u;
         s->env[ch].type = data;
-        s->env[ch].hold = (type == 0u) ? 0 : ((type == 1u) ? 15 : -1);
-        s->env[ch].pos = 0u;
+        s->env[ch].step = 0u;
+        s->env[ch].frac = 0u;
         break;
     }
     case 0x1Cu:
         s->enable = data & 1u;
-        if (data & 2u) {
+        s->sync = (data >> 1) & 1u;
+        if (s->sync) {
             for (uint32_t i = 0u; i < 6u; ++i) {
                 s->voice[i].pos = 0u;
             }
             s->noise[0].pos = 0u;
             s->noise[1].pos = 0u;
+            s->env[0].frac = 0u;
+            s->env[1].frac = 0u;
         }
         break;
     default:
@@ -233,63 +271,62 @@ static void saa_write_reg(saa1099_t *s, uint8_t reg, uint8_t data) {
 static inline void saa_add_voice(saa1099_t *s, uint32_t idx, int32_t *lacc, int32_t *racc) {
     saa_voice_t *v = &s->voice[idx];
     uint32_t grp = (idx >= 3u) ? 1u : 0u;
-    uint32_t outlevel;
+    uint32_t out; /* 0 = off, 1 = 50%, 2 = 100% */
 
     if (!v->noise) {
-        outlevel = v->enable & ((v->pos >> (SAA_FRAC_BITS - 1u)) & 1u);
+        out = (v->enable & ((v->pos >> (SAA_FRAC_BITS - 1u)) & 1u)) << 1;
     } else if (!v->enable) {
-        outlevel = s->noise[grp].prng & 1u;
+        out = (s->noise[grp].prng & 1u) << 1;
     } else {
-        outlevel = ((v->pos >> (SAA_FRAC_BITS - 1u)) & 1u) << (s->noise[grp].prng & 1u);
+        uint32_t tone = (v->pos >> (SAA_FRAC_BITS - 1u)) & 1u;
+        out = tone ? (2u - (s->noise[grp].prng & 1u)) : 0u;
     }
-
-    if (outlevel == 0u) {
-        return;
-    }
-    int32_t lv = (int32_t)v->lvolume << (outlevel - 1u);
-    int32_t rv = (int32_t)v->rvolume << (outlevel - 1u);
 
     if ((idx != 2u && idx != 5u) || (s->env[grp].type & 0x80u) == 0u) {
-        *lacc += lv;
-        *racc += rv;
+        if (out == 0u) {
+            return;
+        }
+        uint32_t shift = 2u - out;
+        *lacc += (int32_t)v->lvolume >> shift;
+        *racc += (int32_t)v->rvolume >> shift;
+        return;
+    }
+
+    /* Active envelope inverts mixer gate: tone=0, noise=0 outputs envelope directly. */
+    uint32_t env_out = 2u - out;
+    if (env_out == 0u) {
         return;
     }
 
     saa_env_t *e = &s->env[grp];
-    int8_t factor = e->hold;
-    if (factor < 0) {
-        uint32_t pos = (e->pos >> SAA_FRAC_BITS) - ((e->type >> 4) & 1u);
-        uint8_t type = (e->type >> 1) & 7u;
-        if (pos >= 32u && (type & 1u) == 0u) {
-            e->hold = 0;
-            factor = 0;
-        } else {
-            factor = (int8_t)k_saa_env[type][pos & 31u];
-        }
-    }
-    *lacc += (lv * factor) >> 4;
+    uint32_t mask = (e->type & 0x10u) ? 14u : 15u;
+    uint32_t factor = (e->step < 32u) ? (k_saa_env[(e->type >> 1) & 7u][e->step] & mask) : 0u;
+
+    /* Hardware drops channel amplitude to 3-bit resolution when envelope is active. */
+    uint32_t shift = 2u - env_out;
+    int32_t lv = ((int32_t)v->lvolume & ~0x100) >> shift;
+    int32_t rv = ((int32_t)v->rvolume & ~0x100) >> shift;
+    *lacc += (lv * (int32_t)factor) >> 4;
     if (e->type & 1u) {
-        factor ^= 15;
+        factor ^= mask;
     }
-    *racc += (rv * factor) >> 4;
+    *racc += (rv * (int32_t)factor) >> 4;
 }
 
 __attribute__((section(".ramfunc")))
 static void saa_accum_sample(saa1099_t *s, int32_t *lacc, int32_t *racc) {
-    if (!s->enable) {
+    if (!s->enable || s->sync) {
         return;
     }
     int32_t l = *lacc;
     int32_t r = *racc;
-    uint32_t env0_clk = ((s->env[0].type & 0xA0u) == 0x80u);
-    uint32_t env1_clk = ((s->env[1].type & 0xA0u) == 0x80u);
 
     s->voice[0].pos += s->voice[0].step;
     saa_add_voice(s, 0u, &l, &r);
 
     s->voice[1].pos += s->voice[1].step;
     saa_add_voice(s, 1u, &l, &r);
-    if (env0_clk) { s->env[0].pos += s->voice[1].step; }
+    saa_env_step_internal(&s->env[0], s->voice[1].step);
 
     s->voice[2].pos += s->voice[2].step;
     saa_add_voice(s, 2u, &l, &r);
@@ -299,7 +336,7 @@ static void saa_accum_sample(saa1099_t *s, int32_t *lacc, int32_t *racc) {
 
     s->voice[4].pos += s->voice[4].step;
     saa_add_voice(s, 4u, &l, &r);
-    if (env1_clk) { s->env[1].pos += s->voice[4].step; }
+    saa_env_step_internal(&s->env[1], s->voice[4].step);
 
     s->voice[5].pos += s->voice[5].step;
     saa_add_voice(s, 5u, &l, &r);
@@ -327,7 +364,14 @@ void cms_synth_reset(cms_synth_t *c) {
 void cms_synth_write(cms_synth_t *c, uint8_t chip_idx, uint8_t is_addr, uint8_t data) {
     uint8_t idx = chip_idx & 1u;
     if (is_addr) {
-        c->addr[idx] = data;
+        uint8_t reg = data & 0x1Fu;
+        c->addr[idx] = reg;
+        if (reg == 0x18u || reg == 0x19u) {
+            saa_env_t *e = &c->chip[idx].env[reg & 1u];
+            if ((e->type & 0xA0u) == 0xA0u) {
+                saa_env_tick(e);
+            }
+        }
     } else {
         saa_write_reg(&c->chip[idx], c->addr[idx], data);
     }
@@ -339,11 +383,7 @@ void cms_synth_sample(cms_synth_t *c, int16_t *out_l, int16_t *out_r) {
     saa_accum_sample(&c->chip[0], &l, &r);
     saa_accum_sample(&c->chip[1], &l, &r);
 
-    /* Scale and center unipolar sum into signed 16-bit range. */
-    l >>= 1;
-    r >>= 1;
-    if (l > 32767) { l = 32767; }
-    if (r > 32767) { r = 32767; }
-    *out_l = (int16_t)(l - 16384);
-    *out_r = (int16_t)(r - 16384);
+    /* Center unipolar [0..46080] sum around zero for signed 16-bit PCM. */
+    *out_l = (int16_t)(l - 23040);
+    *out_r = (int16_t)(r - 23040);
 }

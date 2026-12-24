@@ -13,7 +13,7 @@ typedef struct {
 } tandy_voice_t;
 
 typedef struct {
-    uint8_t last_freq_chan;
+    uint8_t last_reg;
     uint8_t noise_control;
     uint16_t prng;
     tandy_voice_t voice[4];
@@ -39,12 +39,13 @@ typedef struct {
 
 typedef struct {
     uint8_t type;
-    int8_t hold;
-    uint32_t pos;
+    uint8_t step;
+    uint32_t frac;
 } saa_env_t;
 
 typedef struct {
     uint8_t enable;
+    uint8_t sync;
     saa_voice_t voice[6];
     saa_noise_t noise[2];
     saa_env_t env[2];
