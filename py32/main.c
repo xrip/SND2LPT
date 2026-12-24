@@ -42,12 +42,84 @@ void Default_Handler(void) {
     }
 }
 
+#if PY32VOX_BENCH
+static void bench_print_menu(void) {
+    uart_puts("\r\n--- py32vox (");
+    uart_put_u32(vox_sysclk_hz() / 1000000u);
+    uart_puts(" MHz) active=");
+    uart_puts(vox_device_name(vox_device_current()));
+    uart_puts(" ---\r\n");
+    uart_puts("0:Covox 1:Stereo 2:FTL 3:DSS 4:OPL2 5:Tandy 6:CMS\r\n");
+    uart_puts("B:Benchmark  H:HW self-test  P:Demo tone  R:Reboot->ISP\r\n> ");
+}
+
+static uint8_t g_tilde_esc;
+
+static void bench_poll_uart(void) {
+    int32_t ch = uart_getc_nonblock();
+    if (ch < 0) {
+        return;
+    }
+    if (g_tilde_esc) {
+        g_tilde_esc = 0u;
+        if (ch == 'B' || ch == 'b') {
+            uart_puts("\r\nREBOOT->BOOT\r\n");
+            uart_flush_tx();
+            vox_reboot_to_boot();
+        }
+        return;
+    }
+    if (ch == '~') {
+        g_tilde_esc = 1u;
+        return;
+    }
+    if (ch >= 'a' && ch <= 'z') {
+        ch -= 32;
+    }
+    if (ch >= '0' && ch <= '6') {
+        vox_dev_id_t dev = (vox_dev_id_t)(ch - '0');
+        vox_device_select(dev);
+        uart_puts("\r\nMODE -> ");
+        uart_puts(vox_device_name(dev));
+        uart_puts("\r\n> ");
+    } else if (ch == 'B') {
+        vox_bench_run_all();
+        uart_puts("> ");
+    } else if (ch == 'H') {
+        vox_bench_hw_test();
+        uart_puts("> ");
+    } else if (ch == 'P') {
+        vox_bench_toggle_demo();
+        uart_puts("> ");
+    } else if (ch == 'R') {
+        uart_puts("\r\nREBOOT->BOOT\r\n");
+        uart_flush_tx();
+        vox_reboot_to_boot();
+    } else if (ch == '\r' || ch == '\n' || ch == '?') {
+        bench_print_menu();
+    }
+}
+#endif
+
 int main(void) {
     vox_hal_init();
     vox_devices_init(PY32VOX_DEFAULT_DEV);
 
+#if PY32VOX_BENCH
+    uart_init();
+    for (uint32_t i = 0u; i < 100u; ++i) {
+        vox_delay_us(1000u); /* Wait 100 ms so host terminal switches to 8N1 after GO. */
+    }
+    bench_print_menu();
+    vox_bench_run_all();
+    uart_puts("> ");
+#endif
+
     for (;;) {
         vox_device_poll();
+#if PY32VOX_BENCH
+        bench_poll_uart();
+#endif
     }
 }
 

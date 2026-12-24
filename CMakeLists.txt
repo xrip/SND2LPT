@@ -8,6 +8,8 @@ endif()
 
 project(py32vox LANGUAGES C ASM)
 
+option(PY32VOX_BENCH "Enable UART1 (PA2/PA3) console, synth benchmark, and HW self-test" OFF)
+
 set(PY32_LD_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/py32/py32f003f18.ld")
 
 add_executable(py32vox.elf
@@ -24,6 +26,10 @@ add_executable(py32vox.elf
 )
 
 target_include_directories(py32vox.elf PRIVATE py32)
+
+target_compile_definitions(py32vox.elf PRIVATE
+    PY32VOX_BENCH=$<BOOL:${PY32VOX_BENCH}>
+)
 
 target_compile_options(py32vox.elf PRIVATE
     -mcpu=cortex-m0plus
