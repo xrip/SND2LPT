@@ -3,6 +3,7 @@
 #include "py32vox_hal.h"
 #include "square_synth.h"
 #include "ay_synth.h"
+#include "sid_synth.h"
 #include "midi_synth.h"
 #include "opl2_fast.h"
 
@@ -13,6 +14,7 @@ typedef union {
     tandy_synth_t tandy;
     cms_synth_t   cms;
     ay_synth_t    ay;
+    sid_synth_t   sid;
     midi_synth_t  midi;
     opl2_fast_t   opl2;
 } vox_synth_mem_t;
@@ -157,8 +159,8 @@ void EXTI4_15_IRQHandler(void) {
         } else if (dev == VOX_DEV_MIDI) {
             /* DreamBlaster S2P: INIT rises, PF0=0 MIDI data byte, PF0=1 MPU-401 command. */
             cmd_fifo_push_isr((uint16_t)(((pf & 1u) << 8) | d));
-        } else if (dev == VOX_DEV_AY) {
-            /* AYLPT INIT falls (SELIN=1, AUTOFEED=1): PF0=0 Sound Master DAC, PF0=1 reset. */
+        } else if (dev == VOX_DEV_AY || dev == VOX_DEV_SID) {
+            /* INIT falls (SELIN=1, AUTOFEED=1): PF0=0 DAC (AY only), PF0=1 reset. */
             if ((pb & (1u << 7)) != 0u && (pf & (1u << 1)) != 0u) {
                 cmd_fifo_push_isr((uint16_t)((2u << 9) | ((pf & 1u) << 8) | d));
             }
@@ -183,8 +185,8 @@ void EXTI4_15_IRQHandler(void) {
             if (used >= DSS_FIFO_SIZE) {
                 lpt_set_ack(1u);
             }
-        } else if (dev == VOX_DEV_AY) {
-            /* AYLPT Chip 0 (classic LPT-AY): SELIN falls with AUTOFEED=1 and INIT=1. */
+        } else if (dev == VOX_DEV_AY || dev == VOX_DEV_SID) {
+            /* Chip 0 / SID: SELIN falls with AUTOFEED=1 and INIT=1, PF0=0 addr or 1 data. */
             if ((pf & (1u << 1)) != 0u && (pa & (1u << 12)) != 0u) {
                 cmd_fifo_push_isr((uint16_t)(((pf & 1u) << 8) | d));
             }
@@ -315,6 +317,13 @@ static void vox_device_select(vox_dev_id_t dev) {
         vox_pwm_set_irq_div(3u); /* 24 kHz exact ISR (96 kHz PWM / 4) */
         break;
 
+    case VOX_DEV_SID:
+        sid_synth_reset(&g_synth.sid);
+        vox_exti_enable_line(7u, 1u, 0u, 1u);  /* PB7 SELIN falling (addr or data) */
+        vox_exti_enable_line(12u, 0u, 0u, 1u); /* PA12 INIT falling (reset) */
+        vox_pwm_set_irq_div(2u); /* 32 kHz exact ISR (96 kHz PWM / 3) */
+        break;
+
     case VOX_DEV_AY:
         ay_synth_reset(&g_synth.ay);
         vox_exti_enable_line(7u, 1u, 0u, 1u);  /* PB7 SELIN falling (Chip 0) */
@@ -358,6 +367,19 @@ static void drain_cmd_fifo(vox_dev_id_t dev) {
                 midi_synth_write_byte(&g_synth.midi, (uint8_t)(word & 0xFFu));
             } else {
                 midi_synth_write_cmd(&g_synth.midi, (uint8_t)(word & 0xFFu));
+            }
+        } else if (dev == VOX_DEV_SID) {
+            uint8_t tag = (uint8_t)((word >> 9) & 3u);
+            uint8_t flag = (uint8_t)((word >> 8) & 1u);
+            uint8_t val = (uint8_t)(word & 0xFFu);
+            if (tag == 0u) {
+                if (flag == 0u) {
+                    g_synth.sid.reg_addr = val & 0x1Fu;
+                } else {
+                    sid_synth_write(&g_synth.sid, g_synth.sid.reg_addr, val);
+                }
+            } else if (flag != 0u) {
+                sid_synth_reset(&g_synth.sid);
             }
         } else if (dev == VOX_DEV_AY) {
             uint8_t tag = (uint8_t)((word >> 9) & 3u);
@@ -460,8 +482,10 @@ void vox_device_poll(void) {
     uint32_t max_burst = 8u;
     while (next != g_audio_tail && max_burst-- > 0u) {
         drain_cmd_fifo(dev);
-        if (dev == VOX_DEV_TANDY) {
-            int16_t s = tandy_synth_sample(&g_synth.tandy);
+        if (dev == VOX_DEV_TANDY || dev == VOX_DEV_SID) {
+            int16_t s = (dev == VOX_DEV_TANDY)
+                ? tandy_synth_sample(&g_synth.tandy)
+                : sid_synth_sample(&g_synth.sid);
             uint16_t u = s16_to_u16(s);
             g_audio_l[g_audio_head] = u;
             g_audio_r[g_audio_head] = u;
