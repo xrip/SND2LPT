@@ -1,0 +1,220 @@
+; EMM386 4.46+ and QEMM 7.03+ I/O virtualization install and unload (386+ only)
+
+; Unload resident instance at [res_seg]:[res_cfg_off]. CF=0 ok, CF=1 fail.
+unload_resident:
+        mov es, [res_seg]
+        mov bx, [res_cfg_off]
+        cmp byte [es:bx + 1], 1
+        je .un_emm386
+        cmp byte [es:bx + 1], 2
+        je .un_qemm
+        stc
+        ret
+
+.un_emm386:
+        cmp byte [es:bx + 14], 0
+        je .un_emm_main
+        push bx
+        mov si, [es:bx + 15]    ; optional ENT handle
+        mov ax, 0x4A15
+        mov bx, 1
+        stc
+        int 0x2F
+        pop bx
+.un_emm_main:
+        mov si, [es:bx + 8]     ; main EMM386 handle
+        mov ax, 0x4A15
+        mov bx, 1
+        stc
+        int 0x2F
+        jc .fail
+        jmp .un_unhook
+
+.un_qemm:
+        cmp byte [es:bx + 14], 0
+        je .q_clr_main
+        mov dx, 0x0200
+        mov ax, 0x1A0A
+        call far [es:bx + 10]
+.q_clr_main:
+        mov dx, [es:bx + 4]     ; cfg_base_port
+        xor cx, cx
+        mov cl, [es:bx + 3]     ; cfg_port_cnt
+.q_clrlp:
+        push cx
+        mov ax, 0x1A0A
+        call far [es:bx + 10]
+        inc dx
+        pop cx
+        loop .q_clrlp
+        mov ax, 0x1A06
+        call far [es:bx + 10]
+        mov ax, es
+        cmp ax, [res_seg]
+        jne .fail
+        mov es, [res_seg]
+        mov di, [es:qemm_next]
+        mov ax, [es:qemm_next + 2]
+        push es
+        mov es, ax
+        mov bx, [res_cfg_off]
+        push ds
+        mov ds, [res_seg]
+        mov ax, 0x1A07
+        call far [ds:bx + 10]
+        pop ds
+        pop es
+
+.un_unhook:
+        mov ax, 0x352D
+        int 0x21
+        mov ax, es
+        cmp ax, [res_seg]
+        jne .fail
+        cmp bx, amis_handler
+        jne .fail
+        push ds
+        mov ds, [res_seg]
+        mov dx, [amis_next]
+        mov ax, [amis_next + 2]
+        ; Restore 0000:0000 if we installed over an unhooked IVT entry
+        cmp ax, [cs:res_seg]
+        jne .rest_2d
+        cmp dx, amis_iret
+        jne .rest_2d
+        xor ax, ax
+        xor dx, dx
+.rest_2d:
+        mov ds, ax
+        mov ax, 0x252D
+        int 0x21
+        pop ds
+
+        mov es, [res_seg]
+        mov ah, 0x49
+        int 0x21
+        push ds
+        pop es
+        clc
+        ret
+.fail:
+        push ds
+        pop es
+        stc
+        ret
+
+try_emm386:
+        mov ax, 0x3D00
+        mov dx, dev_emm386
+        int 0x21
+        jc .fail
+        mov bx, ax
+        mov ax, 0x4402
+        mov cx, 2
+        mov dx, emm_ver_buf
+        mov byte [emm_ver_buf], 2
+        int 0x21
+        pushf
+        mov ah, 0x3E
+        int 0x21
+        popf
+        jc .fail
+        cmp byte [emm_ver_buf], 4
+        jb .fail
+        ja .ver_ok
+        cmp byte [emm_ver_buf + 1], 46
+        jb .fail
+.ver_ok:
+        xor edx, edx
+        mov dx, [cfg_base_port]
+        xor ax, ax
+        mov al, [cfg_port_cnt]
+        dec ax
+        add dx, ax
+        shl edx, 16
+        mov dx, [cfg_base_port]
+        xor cx, cx
+        mov cl, [cfg_port_cnt]
+        push cs
+        pop es
+        mov si, emm386_table
+        mov di, resident_end
+        mov ax, 0x4A15
+        xor bx, bx
+        stc
+        int 0x2F
+        jc .fail
+        mov [cfg_emm_handle], ax
+
+        cmp byte [cfg_ent_mode], 0
+        je .ok
+        mov edx, 0x02000200
+        mov cx, 1
+        push cs
+        pop es
+        mov si, emm386_ent_table
+        mov di, resident_end
+        mov ax, 0x4A15
+        xor bx, bx
+        stc
+        int 0x2F
+        jc .ok
+        mov [cfg_ent_handle], ax
+.ok:
+        clc
+        ret
+.fail:
+        stc
+        ret
+
+try_qemm:
+        mov ax, 0x3D00
+        mov dx, dev_qemm
+        int 0x21
+        jc .fail
+        mov bx, ax
+        mov ax, 0x4402
+        mov cx, 4
+        mov dx, qpi_buf
+        int 0x21
+        pushf
+        mov ah, 0x3E
+        int 0x21
+        popf
+        jc .fail
+        mov eax, [qpi_buf]
+        mov [cfg_qpi_entry], eax
+        mov ah, 3
+        call far [cfg_qpi_entry]
+        cmp bx, 0x0703
+        jb .fail
+        mov ax, 0x1A06
+        call far [cfg_qpi_entry]
+        mov [qemm_next], di
+        mov [qemm_next + 2], es
+        push cs
+        pop es
+        mov di, qemm_handler
+        mov ax, 0x1A07
+        call far [cfg_qpi_entry]
+        mov dx, [cfg_base_port]
+        xor cx, cx
+        mov cl, [cfg_port_cnt]
+.trap_lp:
+        push cx
+        mov ax, 0x1A09
+        call far [cfg_qpi_entry]
+        inc dx
+        pop cx
+        loop .trap_lp
+        cmp byte [cfg_ent_mode], 0
+        je .q_ok
+        mov dx, 0x0200
+        mov ax, 0x1A09
+        call far [cfg_qpi_entry]
+.q_ok:
+        clc
+        ret
+.fail:
+        stc
+        ret
