@@ -39,7 +39,6 @@ static volatile uint8_t  g_stereo_r = 0x80u;
 static volatile uint8_t  g_dss_fifo[DSS_FIFO_SIZE];
 static volatile uint8_t  g_dss_head;
 static volatile uint8_t  g_dss_tail;
-static volatile uint8_t  g_dss_count;
 static uint32_t          g_dss_phase;
 static uint8_t           g_dss_sample = 0x80u;
 
@@ -144,15 +143,14 @@ void EXTI4_15_IRQHandler(void) {
             /* FTL detection mirrors SELIN (PB7) onto PA14 (PAPEREND). */
             lpt_set_busy((pb >> 7) & 1u);
         } else if (dev == VOX_DEV_DSS) {
-            /* DSS latches D0..D7 on SELIN falling edge and sets ACK when 16-byte FIFO fills. */
-            if (g_dss_count < DSS_FIFO_SIZE) {
-                g_dss_fifo[g_dss_head] = d;
-                g_dss_head = (uint8_t)((g_dss_head + 1u) & (DSS_FIFO_SIZE - 1u));
-                g_dss_count++;
-                if (g_dss_count >= DSS_FIFO_SIZE) {
-                    lpt_set_ack(1u);
-                }
-            } else {
+            /* DSS latches D0..D7 on SELIN rising edge and sets ACK when 16-byte FIFO fills. */
+            uint8_t used = (uint8_t)(g_dss_head - g_dss_tail);
+            if (used < DSS_FIFO_SIZE) {
+                g_dss_fifo[g_dss_head & (DSS_FIFO_SIZE - 1u)] = d;
+                g_dss_head++;
+                used++;
+            }
+            if (used >= DSS_FIFO_SIZE) {
                 lpt_set_ack(1u);
             }
         }
@@ -200,17 +198,15 @@ void TIM1_BRK_UP_TRG_COM_IRQHandler(void) {
         g_dss_phase += 7000u;
         if (g_dss_phase >= PY32VOX_SYNTH_RATE_HZ) {
             g_dss_phase -= PY32VOX_SYNTH_RATE_HZ;
-            if (g_dss_count > 0u) {
-                uint8_t was_full = (g_dss_count >= DSS_FIFO_SIZE);
-                g_dss_sample = g_dss_fifo[g_dss_tail];
-                g_dss_tail = (uint8_t)((g_dss_tail + 1u) & (DSS_FIFO_SIZE - 1u));
-                g_dss_count--;
-                if (was_full) {
+            __asm__ volatile ("cpsid i" ::: "memory");
+            if (g_dss_head != g_dss_tail) {
+                g_dss_sample = g_dss_fifo[g_dss_tail & (DSS_FIFO_SIZE - 1u)];
+                g_dss_tail++;
+                if ((uint8_t)(g_dss_head - g_dss_tail) < DSS_FIFO_SIZE) {
                     lpt_set_ack(0u);
                 }
-            } else {
-                g_dss_sample = 0x80u;
             }
+            __asm__ volatile ("cpsie i" ::: "memory");
         }
         out_l = (uint16_t)((uint32_t)g_dss_sample << 8);
         out_r = out_l;
@@ -236,7 +232,6 @@ static void vox_device_select(vox_dev_id_t dev) {
     g_audio_tail = 0u;
     g_dss_head = 0u;
     g_dss_tail = 0u;
-    g_dss_count = 0u;
     g_dss_phase = 0u;
     g_dss_sample = 0x80u;
     g_stereo_l = 0x80u;
@@ -267,7 +262,7 @@ static void vox_device_select(vox_dev_id_t dev) {
         break;
 
     case VOX_DEV_DSS:
-        vox_exti_enable_line(7u, 1u, 0u, 1u); /* PB7 SELIN falling */
+        vox_exti_enable_line(7u, 1u, 1u, 0u); /* PB7 SELIN rising */
         vox_pwm_set_irq_div(1u); /* 48 kHz ISR */
         break;
 
