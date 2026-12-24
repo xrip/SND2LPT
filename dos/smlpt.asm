@@ -151,17 +151,8 @@ sm_dispatch:
 
 .wr_addr:
         mov [ay_index], al
-        ; Skew-proof Chip 0 Address: data=AL, ctrl=0x05 (PF0=0), 0x0D (SELIN fall), 0x04
-        mov dx, [cfg_lpt_port]
-        out dx, al
-        add dx, 2
-        mov al, 0x05
-        out dx, al
-        mov al, 0x0D
-        out dx, al
-        in al, dx
-        mov al, 0x04
-        out dx, al
+        mov bx, 0x050D          ; BH=0x05 pre-assert PF0=0, BL=0x0D SELIN fall
+        call lpt_write_pulse
         jmp .wr_done
 
 .wr_data:
@@ -251,33 +242,35 @@ sm_dispatch:
         push ax
         push bx
         push dx
-        mov dx, [cfg_lpt_port]
-        out dx, al
-        add dx, 2
-        mov al, 0x0C            ; PF0=1 (data), PB7=0 (SELIN fall)
-        out dx, al
-        in al, dx
-        mov al, 0x04            ; idle
-        out dx, al
+        mov bx, 0x000C          ; no pre-ctrl, BL=0x0C PF0=1 + SELIN fall
+        call lpt_write_pulse
         jmp .wr_done
 
 .wr_dac:
-        ; Skew-proof Sound Master DAC: data=AL, ctrl=0x05 (PF0=0), 0x01 (INIT fall), 0x04
-        mov dx, [cfg_lpt_port]
-        out dx, al
-        add dx, 2
-        mov al, 0x05
-        out dx, al
-        mov al, 0x01
-        out dx, al
-        in al, dx
-        mov al, 0x04
-        out dx, al
+        mov bx, 0x0501          ; BH=0x05 pre-assert PF0=0, BL=0x01 INIT fall
+        call lpt_write_pulse
 
 .wr_done:
         pop dx
         pop bx
         pop ax
+        ret
+
+; Write AL to LPT data, optional pre-ctrl BH (if nonzero), strobe BL, hold, idle 0x04
+lpt_write_pulse:
+        mov dx, [cfg_lpt_port]
+        out dx, al
+        add dx, 2
+        test bh, bh
+        jz .no_pre
+        mov al, bh
+        out dx, al
+.no_pre:
+        mov al, bl
+        out dx, al
+        in al, dx
+        mov al, 0x04
+        out dx, al
         ret
 
 ; ---- IN read (exact 86Box snd_csm.c csm_read behavior) ----

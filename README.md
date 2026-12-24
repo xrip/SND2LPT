@@ -199,7 +199,7 @@ Real `PY32F003F18P6TU` silicon (`PID=0x0440`) produced these measurements using 
 
 ### Firmware Footprint
 
-- **Flash**: `37,276 B` (`57%` of 64 KB)
+- **Flash**: `37,300 B` (`57%` of 64 KB)
 - **SRAM**: `5,672 B` (`.data` + `.ramfunc` = `3,824 B`, `.bss` = `1,848 B`, leaving `2,520 B` free for stack)
 
 ## Building and Flashing

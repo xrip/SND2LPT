@@ -465,14 +465,13 @@ void vox_device_poll(void) {
             uint16_t u = s16_to_u16(s);
             g_audio_l[g_audio_head] = u;
             g_audio_r[g_audio_head] = u;
-        } else if (dev == VOX_DEV_CMS) {
+        } else {
             int16_t l = 0, r = 0;
-            cms_synth_sample(&g_synth.cms, &l, &r);
-            g_audio_l[g_audio_head] = s16_to_u16(l);
-            g_audio_r[g_audio_head] = s16_to_u16(r);
-        } else if (dev == VOX_DEV_AY) {
-            int16_t l = 0, r = 0;
-            ay_synth_sample(&g_synth.ay, &l, &r);
+            if (dev == VOX_DEV_CMS) {
+                cms_synth_sample(&g_synth.cms, &l, &r);
+            } else if (dev == VOX_DEV_AY) {
+                ay_synth_sample(&g_synth.ay, &l, &r);
+            }
             g_audio_l[g_audio_head] = s16_to_u16(l);
             g_audio_r[g_audio_head] = s16_to_u16(r);
         }

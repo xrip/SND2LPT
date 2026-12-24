@@ -5,8 +5,8 @@
 
 extern void *memset(void *dst, int c, size_t n);
 
-/* AY internal clock = 1,789,773 / 8 = 223,721.625 Hz -> 6.991301 ticks per 32 kHz sample. */
-#define AY_STEP_Q16 458182u
+/* AY internal clock = AY_CLOCK_HZ / 8 -> fractional ticks per AY_SAMPLE_RATE sample. */
+#define AY_STEP_Q16 ((uint32_t)((((uint64_t)AY_CLOCK_HZ << 16) + (4u * AY_SAMPLE_RATE)) / (8u * AY_SAMPLE_RATE)))
 
 /* MAME AY8930 expanded-mode duty cycles (3.125% to 96.875%). */
 static const uint32_t k_ay_duty[9] = {
@@ -67,8 +67,7 @@ static void ay_env_set_shape(ay_env_t *e, uint8_t shape) {
     e->vol = (uint8_t)(31u ^ e->attack);
 }
 
-static void ay_chip_reset(ay8930_chip_t *c, uint8_t is_csm) {
-    memset(c, 0, sizeof(*c));
+static void ay_chip_init(ay8930_chip_t *c, uint8_t is_csm) {
     c->rng = 1u;
     for (uint32_t i = 0u; i < 3u; ++i) {
         c->tone[i].duty = 4u;
@@ -85,8 +84,8 @@ static void ay_chip_reset(ay8930_chip_t *c, uint8_t is_csm) {
 
 void ay_synth_reset(ay_synth_t *s) {
     memset(s, 0, sizeof(*s));
-    ay_chip_reset(&s->chip[0], 1u);
-    ay_chip_reset(&s->chip[1], 0u);
+    ay_chip_init(&s->chip[0], 1u);
+    ay_chip_init(&s->chip[1], 0u);
     s->pcm_sample = 0x80u;
 }
 
@@ -135,17 +134,15 @@ static void ay_write_reg(ay8930_chip_t *c, uint8_t r, uint8_t v, uint8_t is_csm)
     }
     case 16u:
     case 17u:
-        c->env[1].period = (uint16_t)(c->regs[16] | ((uint16_t)c->regs[17] << 8));
-        break;
     case 18u:
-    case 19u:
-        c->env[2].period = (uint16_t)(c->regs[18] | ((uint16_t)c->regs[19] << 8));
+    case 19u: {
+        uint8_t base = (uint8_t)(r & 0xFEu);
+        c->env[1u + ((r - 16u) >> 1)].period = (uint16_t)(c->regs[base] | ((uint16_t)c->regs[base + 1u] << 8));
         break;
+    }
     case 20u:
-        ay_env_set_shape(&c->env[1], v & 0x0Fu);
-        break;
     case 21u:
-        ay_env_set_shape(&c->env[2], v & 0x0Fu);
+        ay_env_set_shape(&c->env[1u + (r - 20u)], v & 0x0Fu);
         break;
     case 22u:
     case 23u:
