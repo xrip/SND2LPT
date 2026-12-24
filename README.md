@@ -83,7 +83,7 @@ You can leave `PA14` unconnected, or hardwire it to `#11` (`BUSY`) or `#12` (`PE
 | Connection for `PA14` | What It Enables |
 | :--- | :--- |
 | **DB25 `#11` (`BUSY`)** *(recommended default)* | Adds **Stereo-On-1** autodetection for DOS trackers (`ModPlay`, `Inertia Player`, etc.). |
-| **Leave unconnected** *(optional)* | **Covox, DSS, OPL2LPT, TNDLPT, CMSLPT, and S2P MIDI** work with no loss. Stereo-On-1 also works in players that support manual selection. |
+| **Leave unconnected** *(optional)* | **Covox, DSS, OPL2LPT, TNDLPT, CMSLPT, S2P MIDI, SSI-2001 SID, and Sound Master AY** work with no loss. Stereo-On-1 also works in players that support manual selection. |
 | **DB25 `#12` (`PE`)** *(hardwired for one game)* | Adds **FTL Sound Adapter** autodetection (used mainly by PC *Dungeon Master*). |
 | **3-pin header + jumper** (`#11` / `PA14` / `#12`) | Lets you switch between Stereo-On-1 and FTL autodetection without resoldering. |
 | **Two `330 Ohm` resistors to `#11` and `#12`** | Enables both Stereo-On-1 and FTL autodetection with no jumper. Safe on all LPT ports (`#11` and `#12` are hardware inputs only, and `330 Ohm` limits fault current to `<= 15 mA`). |
@@ -105,7 +105,7 @@ You can leave `PA14` unconnected, or hardwire it to `#11` (`BUSY`) or `#12` (`PE
 | 11 | `PA14` | LPT `BUSY` / `PAPEREND` output (SWD released at boot) | DB25 pin 11 (Stereo) or 12 (FTL) |
 | 12 | `PB5` | Audio PWM Right (`TIM3_CH2` AF1, 96 kHz) | RC filter + `10 uF` cap -> Jack Ring (R) |
 | 13 | `PB6` | Audio PWM Left (`TIM1_CH3` AF1, 96 kHz) | RC filter + `10 uF` cap -> Jack Tip (L) |
-| 14 | `PB7` | LPT `SELIN` (`EXTI7` in FTL/DSS) | DB25 pin 17 |
+| 14 | `PB7` | LPT `SELIN` (`EXTI7` in FTL/DSS/SID/AY) | DB25 pin 17 |
 | 15 | `PF4` | Mode button / `BOOT0` (internal pull-down) | Momentary button to `+5 V` |
 | 16 | `PF0` | LPT `STROBE` (`EXTI0`) | DB25 pin 1 |
 | 17 | `PF1` | LPT `AUTOFEED` (`EXTI1`) | DB25 pin 14 |
@@ -136,7 +136,7 @@ PY32VOX SID            REM Mode 8: Innovation SSI-2001 (TSR 0x280-0x29F, add ENT
 PY32VOX AY             REM Mode 9: Covox Sound Master (TSR 0x220-0x22F)
 ```
 
-Aliases `TANDY`, `S2P`, `SSI`, `CSM`, and `SM` also work. Pass a custom card port as `PORTxxx` or bare hex (for example `PY32VOX SID 2A0 ENT` or `PY32VOX AY 240`). Add `NOTSR` to switch hardware mode only on 8086/286 PCs or when you use an external driver. Original `PCVX.COM` from [picovox/DOS](https://github.com/picovox/DOS/releases) still switches modes, but it reports a timeout because `py32vox` leaves `SLCT` and `ERR` unconnected.
+Aliases `TANDY`, `S2P`, `SSI`, `CSM`, and `SM` also work. Pass a custom card port as `PORTxxx` or bare hex (for example `PY32VOX SID 2A0 ENT` or `PY32VOX AY 240`). On 8086/286 PCs, `PY32VOX` switches hardware mode and skips TSR loading automatically for native `*2LPT` software. On 386+ PCs, add `NOTSR` to switch hardware mode without loading the TSR. Original `PCVX.COM` from [picovox/DOS](https://github.com/picovox/DOS/releases) still switches modes, but it reports a timeout because `py32vox` leaves `SLCT` and `ERR` unconnected.
 
 ## DOS Software and Setup
 
@@ -212,6 +212,7 @@ Real `PY32F003F18P6TU` silicon (`PID=0x0440`) produced these measurements using 
 ### Requirements
 
 - `arm-none-eabi-gcc`, `cmake` (>= 3.21), and `ninja`
+- `nasm` (optional, only to rebuild DOS `.COM` binaries under `dos/`)
 - Python 3 + `pyserial` (for `tools/py32_flash.py`)
 - Any USB-UART adapter on `PA2` (TX) / `PA3` (RX) for ISP flashing
 
@@ -223,6 +224,12 @@ cmake --build --preset release
 ```
 
 Output binary: `build/release/py32vox.bin`.
+
+To rebuild the DOS driver from `dos/py32vox.asm` and `dos/py32vox/*.inc`:
+
+```bash
+nasm -f bin -I dos/ -Wall -Wno-reloc-abs-word -Werror -o dos/PY32VOX.COM dos/py32vox.asm
+```
 
 ### Flashing over UART ISP
 
