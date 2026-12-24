@@ -23,52 +23,28 @@ DEV_DISP        equ 6
 DEV_LABEL       equ 8
 DEV_STRIDE      equ 10
 
+%macro DEV_ROW 6
+        dw %1
+        db %2, %3
+        dw %4, %5, %6
+%endmacro
+
 dev_table:
-        dw dn_covox
-        db 0, 0
-        dw 0, 0, lbl_covox
-        dw dn_stereo
-        db 1, 0
-        dw 0, 0, lbl_stereo
-        dw dn_ftl
-        db 2, 0
-        dw 0, 0, lbl_ftl
-        dw dn_dss
-        db 3, 0
-        dw 0, 0, lbl_dss
-        dw dn_opl2
-        db 4, 2
-        dw 0x0388, opl2_dispatch, lbl_opl2
-        dw dn_tnd
-        db 5, 1
-        dw 0x00C0, tnd_dispatch, lbl_tnd
-        dw dn_tandy
-        db 5, 1
-        dw 0x00C0, tnd_dispatch, lbl_tnd
-        dw dn_cms
-        db 6, 16
-        dw 0x0220, cms_dispatch, lbl_cms
-        dw dn_midi
-        db 7, 2
-        dw 0x0330, midi_dispatch, lbl_midi
-        dw dn_s2p
-        db 7, 2
-        dw 0x0330, midi_dispatch, lbl_midi
-        dw dn_sid
-        db 8, 32
-        dw 0x0280, sid_dispatch, lbl_sid
-        dw dn_ssi
-        db 8, 32
-        dw 0x0280, sid_dispatch, lbl_sid
-        dw dn_ay
-        db 9, 16
-        dw 0x0220, ay_dispatch, lbl_ay
-        dw dn_csm
-        db 9, 16
-        dw 0x0220, ay_dispatch, lbl_ay
-        dw dn_sm
-        db 9, 16
-        dw 0x0220, ay_dispatch, lbl_ay
+        DEV_ROW dn_covox,  0,  0, 0,      0,             lbl_covox
+        DEV_ROW dn_stereo, 1,  0, 0,      0,             lbl_stereo
+        DEV_ROW dn_ftl,    2,  0, 0,      0,             lbl_ftl
+        DEV_ROW dn_dss,    3,  0, 0,      0,             lbl_dss
+        DEV_ROW dn_opl2,   4,  2, 0x0388, opl2_dispatch, lbl_opl2
+        DEV_ROW dn_tnd,    5,  1, 0x00C0, tnd_dispatch,  lbl_tnd
+        DEV_ROW dn_tandy,  5,  1, 0x00C0, tnd_dispatch,  lbl_tnd
+        DEV_ROW dn_cms,    6, 16, 0x0220, cms_dispatch,  lbl_cms
+        DEV_ROW dn_midi,   7,  2, 0x0330, midi_dispatch, lbl_midi
+        DEV_ROW dn_s2p,    7,  2, 0x0330, midi_dispatch, lbl_midi
+        DEV_ROW dn_sid,    8, 32, 0x0280, sid_dispatch,  lbl_sid
+        DEV_ROW dn_ssi,    8, 32, 0x0280, sid_dispatch,  lbl_sid
+        DEV_ROW dn_ay,     9, 16, 0x0220, ay_dispatch,   lbl_ay
+        DEV_ROW dn_csm,    9, 16, 0x0220, ay_dispatch,   lbl_ay
+        DEV_ROW dn_sm,     9, 16, 0x0220, ay_dispatch,   lbl_ay
         dw 0
 
 dn_covox:       db 'COVOX', 0

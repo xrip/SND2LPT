@@ -112,12 +112,7 @@ qemm_entry:
         cmp byte [cs:cfg_ent_mode], 0
         je .check_main
         cmp dx, 0x0200
-        jne .check_main
-        test cl, 4
-        jnz .ent_ret
-        mov al, 0xA5
-.ent_ret:
-        retf
+        je emm386_ent_handler
 .check_main:
         cmp dx, [cs:cfg_base_port]
         jb qemm_chain
@@ -128,15 +123,7 @@ qemm_entry:
         cmp dx, ax
         pop ax
         jae qemm_chain
-        push ds
-        push cs
-        pop ds
-        push dx
-        sub dx, [cfg_base_port]
-        call word [cfg_dispatch]
-        pop dx
-        pop ds
-        retf
+        jmp short emm386_io_handler
 qemm_chain:
         jmp far [cs:qemm_next]
 
