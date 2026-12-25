@@ -138,7 +138,9 @@ export function pitch(frames, channel = 0) {
     };
     const fall = r.findIndex((v) => v < 0);
     if (fall < 0) { return 0; }
-    const rise = r.findIndex((v, lag) => lag > fall && v > 0.7 * r[top(fall, n)]);
+    const peak = r[top(fall, n)];
+    if (peak <= 0) { return 0; }
+    const rise = r.findIndex((v, lag) => lag > fall && v > 0.7 * peak);
     let period = top(rise, Math.floor(rise * 1.3));
     for (let k = 2; k * period + 4 < n; ++k) { period = top(Math.round(k * period) - 4, Math.round(k * period) + 5) / k; }
     return 96000 / period;
