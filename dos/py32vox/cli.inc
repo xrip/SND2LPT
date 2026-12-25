@@ -55,6 +55,12 @@ parse_cmdline:
         mov dx, tok_set
         call streq
         je .skip_ws
+        mov dx, tok_diag
+        call streq
+        je .set_diag
+        mov dx, tok_pins
+        call streq
+        je .set_pins
         mov dx, tok_list
         call streq
         je .set_list
@@ -84,6 +90,10 @@ parse_cmdline:
         je .set_lpt3
         jmp short .chk_addr
 
+.set_diag:   mov byte [req_mode], REQ_DIAG
+             jmp .skip_ws
+.set_pins:   mov byte [req_mode], REQ_PINS
+             jmp .skip_ws
 .set_lpt1:   mov byte [cfg_lpt_idx], 0
              jmp .skip_ws
 .set_lpt2:   mov byte [cfg_lpt_idx], 1
@@ -233,19 +243,7 @@ print_cfg_status:
         mov dx, msg_tsr_1
         call puts
         mov al, [es:bx + CFG_DEV_ID]
-        mov si, dev_table
-.find_lbl:
-        mov dx, [si]
-        test dx, dx
-        jz .lbl_done
-        cmp [si + DEV_ID], al
-        je .lbl_hit
-        add si, DEV_STRIDE
-        jmp .find_lbl
-.lbl_hit:
-        mov dx, [si + DEV_LABEL]
-        call puts
-.lbl_done:
+        call print_device
         mov dx, msg_tsr_2
         call puts
         mov ax, [es:bx + CFG_BASE_PORT]
@@ -277,6 +275,22 @@ print_cfg_status:
         mov dx, msg_tsr_qemm
 .p_mgr:
         call puts
+        ret
+
+print_device:
+        mov si, dev_table
+.find_lbl:
+        mov dx, [si]
+        test dx, dx
+        jz .lbl_done
+        cmp [si + DEV_ID], al
+        je .lbl_hit
+        add si, DEV_STRIDE
+        jmp .find_lbl
+.lbl_hit:
+        mov dx, [si + DEV_LABEL]
+        call puts
+.lbl_done:
         ret
 
 put_hex16:

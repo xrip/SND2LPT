@@ -6,6 +6,8 @@ REQ_STATUS equ 1
 REQ_UNLOAD equ 2
 REQ_LIST   equ 3
 REQ_HELP   equ 4
+REQ_DIAG   equ 5
+REQ_PINS   equ 6
 
 req_mode:       db REQ_SET
 opt_notsr:      db 0
@@ -40,6 +42,8 @@ main:
         jne .not_unload
         jmp do_unload
 .not_unload:
+        cmp byte [req_mode], REQ_DIAG
+        jae .have_dev
         cmp word [dev_entry], 0
         jne .have_dev
         jmp do_help
@@ -64,6 +68,10 @@ main:
         mov [cfg_lpt_port], ax
 
 .port_ready:
+        cmp byte [req_mode], REQ_DIAG
+        jb .switch
+        jmp diagnose
+.switch:
         ; Auto-unload any previously installed PY32VOX TSR before switching mode
         cmp word [res_seg], 0
         je .no_prev_tsr
@@ -95,18 +103,6 @@ main:
         mov [cfg_dispatch], ax
 
         call send_pcvx_mode
-
-        mov dx, msg_ok_1
-        call puts
-        mov si, [dev_entry]
-        mov dx, [si + DEV_LABEL]
-        call puts
-        mov dx, msg_ok_2
-        call puts
-        mov ax, [cfg_lpt_port]
-        call put_hex16
-        mov dx, msg_dot_crlf
-        call puts
 
         ; Done if DAC mode (port_cnt == 0) or user passed NOTSR
         cmp byte [cfg_port_cnt], 0
@@ -341,9 +337,22 @@ scan_amis:
         pop es
         ret
 
-; Send picovox mode byte for cfg_dev_id (0..9 -> code 0x02..0x0B)
 send_pcvx_mode:
         mov al, [cfg_dev_id]
+        call send_pcvx_id
+        mov dx, msg_request
+        call puts
+        mov al, [cfg_dev_id]
+        call print_device
+        mov dx, msg_lpt
+        call puts
+        mov ax, [cfg_lpt_port]
+        call put_hex16
+        mov dx, msg_dot_crlf
+        jmp puts
+
+; AL = device ID (0..9 -> code 0x02..0x0B)
+send_pcvx_id:
         add al, 2
         and al, 0x1F
         shl al, 1
@@ -353,6 +362,7 @@ send_pcvx_mode:
         jpe .par_ok
         or al, 0x01
 .par_ok:
+send_pcvx_byte:
         mov dx, [cfg_lpt_port]
         out dx, al
         add dx, 2

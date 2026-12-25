@@ -18,7 +18,7 @@ In either viewer, open **BOM** and select a row to highlight a part. Click a par
 
 [![PY32VOX on green perfboard with a TSSOP20 adapter](diy/assembly.png)](https://xrip.github.io/py32vox/diy/viewer.html)
 
-Build the same circuit on a 40 × 60 mm perfboard with a 0.65 mm TSSOP20 adapter. Check your board against the full-size template before soldering. This layout has passed a netlist check and still needs a physical build.
+Build the same circuit on a 40 × 60 mm perfboard with a 0.65 mm TSSOP20 adapter. Check your board against the full-size template before soldering. The layout passed a netlist check. It still needs a physical test.
 
 [DIY instructions](diy/README.md) · [Printable guide](diy/workshop.pdf) · [Wire cuts](diy/cuts.csv)
 
@@ -108,7 +108,7 @@ Pin 12 PB5 (Right) ---[ 1 kOhm ]---+---||--- 3.5 mm Jack Ring (R)
 
 ### Choosing the `PA14` Connection (Adapter Pin 11 — Optional)
 
-Connecting `PA14` is completely optional. Audio playback works without it. `PA14` provides automatic hardware detection only in Stereo-On-1 and FTL modes.
+Audio playback works without `PA14`. Stereo-On-1 and FTL use this output for automatic detection. A full `DIAG` pass requires both PA14 connections.
 
 You can leave `PA14` unconnected, or hardwire it to `#11` (`BUSY`) or `#12` (`PE`) for a single game (*Dungeon Master*). To support both modes, use a jumper or two `330 Ohm` resistors:
 
@@ -148,14 +148,72 @@ You can leave `PA14` unconnected, or hardwire it to `#11` (`BUSY`) or `#12` (`PE
 ## Mode Switching and Universal DOS Driver
 
 1. **Hardware button (`PF4`)**: Tap the button to `VCC` to cycle modes `0` through `9`. Hold `PF4` to `VCC` at power-on to enter the ROM UART bootloader.
-2. **All-in-one DOS utility ([dos/PY32VOX.COM](dos/PY32VOX.COM))**: Sends the mode command without waiting for confirmation from the board. The utility can also load a resident driver for modes 4 through 9 on a 386 or later PC with a supported memory manager.
+2. **All-in-one DOS utility ([dos/PY32VOX.COM](dos/PY32VOX.COM))**: Sends the mode command without waiting for confirmation from the board. For modes 4 through 9, the utility can also load a resident driver. This requires a 386 or later PC with a supported memory manager.
 
 ```bat
 PY32VOX [LPT1|LPT2|LPT3|ADDRxxx] [SET] <DEVICE> [PORTxxx] [ENT] [NOTSR]
+PY32VOX [LPT1|LPT2|LPT3|ADDRxxx] DIAG | PINS
 PY32VOX STATUS | UNLOAD | LIST | HELP
 ```
 
-Aliases `TANDY`, `S2P`, `SSI`, `CSM`, and `SM` also work. Pass a custom card port as `PORTxxx` or bare hex (for example `PY32VOX SID 2A0 ENT` or `PY32VOX AY 240`). On 8086/286 PCs, `PY32VOX` switches hardware mode and skips TSR loading automatically for native `*2LPT` software. On 386+ PCs, add `NOTSR` to switch hardware mode without loading the TSR. Original `PCVX.COM` from [picovox/DOS](https://github.com/picovox/DOS/releases) still switches modes, but it reports a timeout because `py32vox` leaves `SLCT` and `ERR` unconnected.
+The aliases `TANDY`, `S2P`, `SSI`, `CSM` and `SM` also work. For a custom card port, use `PORTxxx` or a hexadecimal number. Examples include `PY32VOX SID 2A0 ENT` and `PY32VOX AY 240`.
+
+On 8086 and 286 PCs, the utility sends the mode command and skips the resident driver (TSR). On a 386 or later PC, use `NOTSR` for native `*2LPT` software. The original [PicoVox utility](https://github.com/picovox/DOS/blob/master/modes/set.c) reads SELECT and ERROR to check the result. PY32VOX leaves DB25 pins 13 and 15 open, so that check is unreliable.
+
+### Check the cable and board
+
+Use [PY32VOX.COM](dos/PY32VOX.COM) and the [matching firmware](docs/py32vox.bin) from the same revision of `main`. The DOS test needs a real LPT port. It runs without a memory manager.
+
+**Disconnect the UART adapter before you connect the DB25.** PA2 and PA3 carry both UART signals and LPT data bits D2 and D3. Supply the MCU through VCC (U1 pin 9) and GND (pin 7). Never use BOOT0 or a signal pin to supply power.
+
+1. Stop playback. Reduce the volume.
+2. Switch off the board. Release MODE/BOOT0.
+3. Connect the DB25 to the PC. Switch on the board.
+4. Run `PY32VOX DIAG` for LPT1. For LPT2, use `PY32VOX LPT2 DIAG`. To specify a hexadecimal address, use a command such as `PY32VOX ADDR378 DIAG`.
+
+The test interrupts playback. It leaves the TSR in memory. At the end, the utility requests the mode of the TSR on that port. If no TSR uses that port, it requests OPL2. A mode change resets the sound engine. `STATUS` shows the TSR configuration only.
+
+#### Read the results
+
+| DOS output | Meaning and action |
+| --- | --- |
+| `PASS` | All eight data inputs, four control inputs and three status connections responded. Only a full pass returns DOS error level 0. |
+| `HIGH with all outputs LOW` or the reverse | Check the listed pins for a fixed level, an open wire or a short. |
+| `FAIL ->` | The numbers show which MCU inputs changed during the high and low tests. `none / none` means neither test produced a change. |
+| `wrong source` | The reply has the other output signature. Check the wires to PA13 and PA14. |
+| `missing or inconsistent` | Check the indicated return wire. An adapter with only one PA14 connection will report the other as missing. |
+| `Lost echo` | The board stopped responding during the all-high check. Check the connections before you repeat the test. |
+| `No echo` | The utility starts the basic checks for older firmware. Try manual entry if you use the current firmware. |
+
+For example, these two rows show a swap between D2 and D3.
+
+```text
+04 D2    PA2  U1.01 FAIL -> 05 / 05
+05 D3    PA3  U1.02 FAIL -> 04 / 04
+```
+
+The left column gives the DB25 pin that DOS drives. The numbers after the arrow identify the inputs by their expected DB25 pin numbers. In this example, pin 4 reaches PA3 and pin 5 reaches PA2.
+
+#### If the board does not respond
+
+A wiring fault can block the command that starts the echo test. Use manual entry with the current firmware.
+
+1. Wait for the board to start. Holding MODE during reset starts the ROM loader.
+2. Hold MODE for two seconds.
+3. Release MODE.
+4. Run `PY32VOX DIAG` within ten seconds.
+
+If the test still fails, check the port address, 5 V supply, common ground and signal levels. Disconnect power before you check continuity or look for shorts. After you restore power, run `PY32VOX PINS` for a manual check. DOS drives one output high at a time. Measure the indicated DB25 and U1 pins relative to board ground. Press a key for the next pin. Press Esc to stop.
+
+#### What the test covers
+
+DOS requests echo mode with byte `0xEB`. After 8 ms without a transition, the next input change starts a 16-bit reply. The PY32 returns the previous 12 input levels, low bit first. The upper four bits identify the source. ACK uses `A`. BUSY and PE use `3`. DOS toggles the data bus to read the reply. If the first read fails, DOS tries the control lines.
+
+The test needs at least one working return path. BUSY and PE share PA14, so a swap between pins 11 and 12 gives the same result. The test cannot check individual ground wires, analog audio or timing during playback.
+
+The basic checks use ACK across Stereo, Tandy and FTL mode changes. They also check whether BUSY and PE follow D7 in Stereo and SELIN in FTL. These checks cannot identify every wire. They return error level 1 even if all three signals respond.
+
+For an MCU test without the cable, use the [UART probe on bench](https://github.com/xrip/py32vox/tree/bench#uart-echo-test-in-sram).
 
 ## DOS Software and Setup
 
@@ -231,7 +289,7 @@ See the [on-chip LPT load test](docs/LPT_STRESS.md) for input rates, short burst
 
 ### Release firmware footprint (GCC 15.2.1)
 
-- **Flash**: `43,484 B` (`66%` of 64 KB)
+- **Flash**: `44,020 B` (`67%` of 64 KB)
 - **SRAM**: `7,228 B` (`.data` + `.ramfunc` = `5,120 B`, `.bss` = `2,108 B`, leaving `964 B` free for stack)
 
 ## Building and Flashing
@@ -263,7 +321,7 @@ nasm -f bin -I dos/ -Wall -Wno-reloc-abs-word -Werror -o dos/PY32VOX.COM dos/py3
 Disconnect the DB25 first. J4 shares PA2 and PA3 with D2 and D3. Use one 5 V supply. If J2 supplies power, leave the adapter power lead disconnected. Connect the grounds, PA2 to the adapter RX and PA3 to the adapter TX. The adapter RX must tolerate 5 V and its TX must supply at least 3.5 V for a logic high.
 
 1. Back up any firmware you need to keep. Both flashers erase the entire flash.
-2. Hold PF4 (BOOT0) high during reset, then release it.
+2. Hold PF4 (BOOT0) high during reset. Release it after reset.
 3. Open the [Web UART Flasher](https://xrip.github.io/py32vox/docs/flasher.html) in Chrome, Edge, or Opera to flash directly from the browser. Or run the Python CLI flasher below (replace `COM4` with your port).
 
 ```bash
@@ -271,6 +329,10 @@ python tools/py32_flash.py COM4 build/release/py32vox.bin
 ```
 
 ### Tests
+
+Build the release firmware and the DOS utility first. Use Linux or WSL with Unicorn 2.1.4 and Arm GNU tools. Run `python3 tests/lpt_diag.py` from the repository root.
+
+The test connects both binaries through a simulated cable. It checks all 66 pairs of crossed inputs and 24 fixed input levels. It also checks missing replies, crossed status outputs, manual entry and the older firmware protocol. It cannot measure electrical levels or real port timing.
 
 The [bench branch](https://github.com/xrip/py32vox/tree/bench#uart-diagnostics) contains the UART diagnostics, interrupt counters and load generator. Keep the DB25 disconnected when you use that firmware. The release preset on `main` has no diagnostic UART or load generator.
 

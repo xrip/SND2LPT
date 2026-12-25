@@ -4,6 +4,8 @@
 dev_emm386:     db 'EMMXXXX0', 0
 dev_qemm:       db 'EMMQXXX0', 0
 
+tok_diag:       db 'DIAG', 0
+tok_pins:       db 'PINS', 0
 tok_set:        db 'SET', 0
 tok_list:       db 'LIST', 0
 tok_help:       db 'HELP', 0
@@ -74,8 +76,8 @@ lbl_midi:       db '7: DreamBlaster S2P (GM MIDI UART)$'
 lbl_sid:        db '8: Innovation SSI-2001 (MOS 6581 SID)$'
 lbl_ay:         db '9: Covox Sound Master / Dual AY8930$'
 
-msg_ok_1:         db 'py32vox switched to mode $'
-msg_ok_2:         db ' on LPT 0x$'
+msg_request:         db 'Sent mode request: $'
+msg_lpt:         db ' on LPT 0x$'
 msg_dot_crlf:     db '.', 13, 10, '$'
 msg_tsr_1:        db 'TSR active: $'
 msg_tsr_2:        db ' at 0x$'
@@ -89,13 +91,14 @@ msg_not_loaded:   db 'PY32VOX TSR is not loaded.', 13, 10, '$'
 msg_free_fail:    db 'TSR detached. DOS could not free its memory. Restart DOS.', 13, 10, '$'
 msg_unload_fail:  db 'Error: Could not unload PY32VOX TSR.', 13, 10, '$'
 msg_no_lpt:       db 'Error: Selected LPT port not present.', 13, 10, '$'
-msg_no386:        db '8086/286 CPU: hardware mode switched without TSR (TSR requires 386+).', 13, 10, '$'
+msg_no386:        db '8086/286 CPU: mode request sent without TSR (TSR requires 386+).', 13, 10, '$'
 msg_no_emm:       db 'Error: TSR requires EMM386 4.46+ or QEMM 7.03+ (use NOTSR for mode only).', 13, 10, '$'
 msg_no_amis:      db 'Error: No free AMIS multiplex ID.', 13, 10, '$'
 
 msg_usage:      db 'PY32VOX 2.0 - Mode switcher and port-trapping TSR for py32vox (modes 0..9)', 13, 10
                 db 'Copyright 2026 (c) Ilya Maslennikov aka xrip (https://xrip.ru)', 13, 10
                 db 'Usage: PY32VOX [LPT1|LPT2|LPT3|ADDRxxx] [SET] <DEVICE> [PORTxxx] [ENT] [NOTSR]', 13, 10
+                db '       PY32VOX [LPT1|LPT2|LPT3|ADDRxxx] DIAG | PINS', 13, 10
                 db '       PY32VOX STATUS | UNLOAD | LIST | HELP', 13, 10
                 db 'Examples: PY32VOX OPL2             PY32VOX SID 280 ENT', 13, 10
                 db '          PY32VOX MIDI NOTSR       PY32VOX LPT1 AY 220', 13, 10, '$'

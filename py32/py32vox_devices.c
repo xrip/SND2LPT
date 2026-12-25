@@ -57,6 +57,7 @@ static uint8_t           g_opl2_addr;
 static uint8_t           g_btn_state;
 static uint8_t           g_btn_candidate;
 static uint32_t          g_btn_since;
+static uint8_t           g_hold_ticks; /* Remaining 20 ms intervals before manual echo. */
 static uint8_t           g_pcvx_armed;
 
 static inline uint32_t stereo_frame(int16_t left, int16_t right) {
@@ -256,17 +257,21 @@ void TIM1_BRK_UP_TRG_COM_IRQHandler(void) {
 
 /* ---------------- Device Lifecycle & Main-Loop Synthesis ---------------- */
 
-static void vox_device_select(vox_dev_id_t dev) {
-    if (dev >= VOX_DEV_COUNT) {
-        dev = VOX_DEV_COVOX;
-    }
-
+static void stop_device_irqs(void) {
     vox_exti_disable_all();
     PY32_TIM1->DIER &= ~1u;
 
     PY32_TIM14->DIER = 0u;
     PY32_TIM14->SR = 0u;
     PY32_NVIC_ICPR = 1u << PY32_IRQ_TIM14;
+}
+
+static void vox_device_select(vox_dev_id_t dev) {
+    if (dev >= VOX_DEV_COUNT) {
+        dev = VOX_DEV_COVOX;
+    }
+
+    stop_device_irqs();
     g_active_dev = dev;
     g_cmd_head = 0u;
     g_cmd_tail = 0u;
@@ -428,18 +433,69 @@ static uint32_t pcvx_seq_active(void) {
            lpt_read_selin() == 0u;
 }
 
+static uint32_t lpt_levels(void) {
+    return lpt_read_data() | (lpt_read_strobe() << 8) | (lpt_read_autofeed() << 9) |
+           (lpt_read_init() << 10) | (lpt_read_selin() << 11);
+}
+
+enum { ECHO_TIMEOUT_MS = 600u };
+
+/* After 8 ms of quiet, any input change clocks out the previous levels.
+ * Toggling the whole bus avoids dependence on one correctly wired clock pin. */
+static void lpt_echo(uint32_t timeout_ms) {
+    stop_device_irqs();
+    PY32_TIM1->CCR3 = (g_vox_pwm_arr + 1u) >> 1;
+    PY32_TIM3->CCR2 = (g_vox_pwm_arr + 1u) >> 1;
+    const uint32_t ticks_ms = (g_vox_pwm_arr + 1u) * (PY32VOX_PWM_CARRIER_HZ / 1000u);
+    uint32_t previous = lpt_levels(), sample = 0u, bit = 16u;
+    uint32_t quiet = 0u, last = PY32_SYST_CVR;
+    while (timeout_ms) {
+        uint32_t now = PY32_SYST_CVR;
+        if (((last - now) & 0xFFFFFFu) >= ticks_ms) {
+            last = now;
+            --timeout_ms;
+            ++quiet;
+        }
+        uint32_t levels = lpt_levels();
+        if (levels == previous) { continue; }
+        /* Allow skew between GPIO ports and wires on a parallel transition. */
+        vox_delay_us(2u);
+        levels = lpt_levels();
+        if (levels == previous) { continue; }
+        if (quiet >= 8u) {
+            sample = previous;
+            bit = 0u;
+        }
+        quiet = 0u;
+        previous = levels;
+        if (bit < 16u) {
+            lpt_set_ack(((sample | 0xA000u) >> bit) & 1u);
+            lpt_set_busy(((sample | 0x3000u) >> bit) & 1u);
+            if (++bit == 16u) { timeout_ms = ECHO_TIMEOUT_MS; }
+        }
+    }
+    vox_device_select(g_active_dev);
+}
+
 static void poll_mode_inputs(void) {
     /* Accept both press and release after 20 ms, independent of rendering load. */
     uint8_t pressed = (uint8_t)vox_button_pressed();
     if (pressed != g_btn_candidate) {
         g_btn_candidate = pressed;
         g_btn_since = PY32_SYST_CVR;
-    } else if (pressed != g_btn_state) {
+    } else if (pressed != g_btn_state || (pressed && g_hold_ticks)) {
         uint32_t elapsed = (g_btn_since - PY32_SYST_CVR) & 0xFFFFFFu;
         if (elapsed >= (g_vox_pwm_arr + 1u) * (PY32VOX_PWM_CARRIER_HZ / 50u)) {
-            g_btn_state = pressed;
-            if (pressed) {
+            g_btn_since = PY32_SYST_CVR;
+            if (pressed == g_btn_state) {
+                if (--g_hold_ticks == 0u) { lpt_echo(12000u); }
+            } else if (pressed) {
+                g_btn_state = 1u;
+                g_hold_ticks = 50u;
                 vox_device_select((vox_dev_id_t)((g_active_dev + 1u) % VOX_DEV_COUNT));
+            } else {
+                g_btn_state = 0u;
+                g_hold_ticks = 0u;
             }
         }
     }
@@ -451,7 +507,10 @@ static void poll_mode_inputs(void) {
             if (pcvx_seq_active()) {
                 g_pcvx_armed = 1u;
                 uint8_t cmd = lpt_read_data();
-                if (pcvx_check_parity(cmd) && (cmd >> 6) == 3u) {
+                if (cmd == 0xEBu) {
+                    g_hold_ticks = 0u;
+                    lpt_echo(ECHO_TIMEOUT_MS);
+                } else if (pcvx_check_parity(cmd) && (cmd >> 6) == 3u) {
                     int32_t wanted = (int32_t)((cmd >> 1) & 31u) - 2;
                     if (wanted >= 0 && wanted < VOX_DEV_COUNT) {
                         vox_device_select((vox_dev_id_t)wanted);
