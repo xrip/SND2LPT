@@ -2,7 +2,7 @@ build/
 *.o
 *.elf
 *.bin
-!docs/py32vox.bin
+!docs/firmware/*.BIN
 *.hex
 *.map
 pcb/*.lck
@@ -11,3 +11,4 @@ pcb/.mcp-backups/
 pcb/*-backups/
 pcb/fp-info-cache
 pcb/*.kicad_prl
+__pycache__/

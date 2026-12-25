@@ -1,0 +1,189 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 808" width="1200" height="808" font-family="Segoe UI,Arial,sans-serif">
+<title>Universal board pin assignments</title>
+<rect x="0" y="0" width="1200" height="808" rx="20" fill="#f2f6fa"/>
+<text x="34" y="48" text-anchor="start" font-weight="700" font-size="32" fill="#19314b">SND2LPT   /   Universal</text>
+<text x="1160" y="46" text-anchor="end" font-weight="700" font-size="23" fill="#9b4320">FIT ONLY ONE MCU</text>
+<rect x="34" y="72" width="550" height="486" rx="8" fill="#ffffff"/>
+<rect x="34" y="72" width="550" height="51" rx="8" fill="#115d56"/>
+<text x="49" y="106" text-anchor="start" font-weight="700" font-size="23" fill="white">U1    PY32F003F18P6TU</text>
+<text x="566" y="105" text-anchor="end" font-weight="700" font-size="20" fill="#affece">FRONT</text>
+<rect x="254" y="134" width="48" height="32" rx="8" fill="#2454a0"/>
+<text x="278" y="158" text-anchor="middle" font-weight="700" font-size="20" fill="white">1</text>
+<text x="208" y="157" text-anchor="middle" font-weight="700" font-size="18" fill="#2454a0">PA2</text>
+<text x="49" y="157" text-anchor="start" font-weight="500" font-size="17" fill="#23394e">D2 / TX</text>
+<rect x="254" y="175" width="48" height="32" rx="8" fill="#2454a0"/>
+<text x="278" y="199" text-anchor="middle" font-weight="700" font-size="20" fill="white">2</text>
+<text x="208" y="198" text-anchor="middle" font-weight="700" font-size="18" fill="#2454a0">PA3</text>
+<text x="49" y="198" text-anchor="start" font-weight="500" font-size="17" fill="#23394e">D3 / RX</text>
+<rect x="254" y="216" width="48" height="32" rx="8" fill="#2454a0"/>
+<text x="278" y="240" text-anchor="middle" font-weight="700" font-size="20" fill="white">3</text>
+<text x="208" y="239" text-anchor="middle" font-weight="700" font-size="18" fill="#2454a0">PA4</text>
+<text x="49" y="239" text-anchor="start" font-weight="500" font-size="17" fill="#23394e">D4</text>
+<rect x="254" y="257" width="48" height="32" rx="8" fill="#2454a0"/>
+<text x="278" y="281" text-anchor="middle" font-weight="700" font-size="20" fill="white">4</text>
+<text x="208" y="280" text-anchor="middle" font-weight="700" font-size="18" fill="#2454a0">PA5</text>
+<text x="49" y="280" text-anchor="start" font-weight="500" font-size="17" fill="#23394e">D5</text>
+<rect x="254" y="298" width="48" height="32" rx="8" fill="#2454a0"/>
+<text x="278" y="322" text-anchor="middle" font-weight="700" font-size="20" fill="white">5</text>
+<text x="208" y="321" text-anchor="middle" font-weight="700" font-size="18" fill="#2454a0">PA6</text>
+<text x="49" y="321" text-anchor="start" font-weight="500" font-size="17" fill="#23394e">D6</text>
+<rect x="254" y="339" width="48" height="32" rx="8" fill="#2454a0"/>
+<text x="278" y="363" text-anchor="middle" font-weight="700" font-size="20" fill="white">6</text>
+<text x="208" y="362" text-anchor="middle" font-weight="700" font-size="18" fill="#2454a0">PA7</text>
+<text x="49" y="362" text-anchor="start" font-weight="500" font-size="17" fill="#23394e">D7</text>
+<rect x="254" y="380" width="48" height="32" rx="8" fill="#43546d"/>
+<text x="278" y="404" text-anchor="middle" font-weight="700" font-size="20" fill="white">7</text>
+<text x="208" y="403" text-anchor="middle" font-weight="700" font-size="18" fill="#43546d">VSS</text>
+<text x="49" y="403" text-anchor="start" font-weight="500" font-size="17" fill="#23394e">GND</text>
+<rect x="254" y="421" width="48" height="32" rx="8" fill="#43546d"/>
+<text x="278" y="445" text-anchor="middle" font-weight="700" font-size="20" fill="white">8</text>
+<text x="208" y="444" text-anchor="middle" font-weight="700" font-size="18" fill="#43546d">PA12</text>
+<text x="49" y="444" text-anchor="start" font-weight="500" font-size="17" fill="#23394e">INIT</text>
+<rect x="254" y="462" width="48" height="32" rx="8" fill="#a92f29"/>
+<text x="278" y="486" text-anchor="middle" font-weight="700" font-size="20" fill="white">9</text>
+<text x="208" y="485" text-anchor="middle" font-weight="700" font-size="18" fill="#a92f29">VCC</text>
+<text x="49" y="485" text-anchor="start" font-weight="500" font-size="17" fill="#23394e">+5V</text>
+<rect x="254" y="503" width="48" height="32" rx="8" fill="#43546d"/>
+<text x="278" y="527" text-anchor="middle" font-weight="700" font-size="20" fill="white">10</text>
+<text x="208" y="526" text-anchor="middle" font-weight="700" font-size="18" fill="#43546d">PA13</text>
+<text x="49" y="526" text-anchor="start" font-weight="500" font-size="17" fill="#23394e">ACK</text>
+<rect x="316" y="503" width="48" height="32" rx="8" fill="#43546d"/>
+<text x="340" y="527" text-anchor="middle" font-weight="700" font-size="20" fill="white">11</text>
+<text x="410" y="526" text-anchor="middle" font-weight="700" font-size="18" fill="#43546d">PA14</text>
+<text x="569" y="526" text-anchor="end" font-weight="500" font-size="17" fill="#23394e">BUSY / PE</text>
+<rect x="316" y="462" width="48" height="32" rx="8" fill="#007564"/>
+<text x="340" y="486" text-anchor="middle" font-weight="700" font-size="20" fill="white">12</text>
+<text x="410" y="485" text-anchor="middle" font-weight="700" font-size="18" fill="#007564">PB5</text>
+<text x="569" y="485" text-anchor="end" font-weight="500" font-size="17" fill="#23394e">PWM_R</text>
+<rect x="316" y="421" width="48" height="32" rx="8" fill="#007564"/>
+<text x="340" y="445" text-anchor="middle" font-weight="700" font-size="20" fill="white">13</text>
+<text x="410" y="444" text-anchor="middle" font-weight="700" font-size="18" fill="#007564">PB6</text>
+<text x="569" y="444" text-anchor="end" font-weight="500" font-size="17" fill="#23394e">PWM_L</text>
+<rect x="316" y="380" width="48" height="32" rx="8" fill="#43546d"/>
+<text x="340" y="404" text-anchor="middle" font-weight="700" font-size="20" fill="white">14</text>
+<text x="410" y="403" text-anchor="middle" font-weight="700" font-size="18" fill="#43546d">PB7</text>
+<text x="569" y="403" text-anchor="end" font-weight="500" font-size="17" fill="#23394e">SELIN</text>
+<rect x="316" y="339" width="48" height="32" rx="8" fill="#96530b"/>
+<text x="340" y="363" text-anchor="middle" font-weight="700" font-size="20" fill="white">15</text>
+<text x="410" y="362" text-anchor="middle" font-weight="700" font-size="18" fill="#96530b">PF4</text>
+<text x="569" y="362" text-anchor="end" font-weight="500" font-size="17" fill="#23394e">BOOT</text>
+<rect x="316" y="298" width="48" height="32" rx="8" fill="#43546d"/>
+<text x="340" y="322" text-anchor="middle" font-weight="700" font-size="20" fill="white">16</text>
+<text x="410" y="321" text-anchor="middle" font-weight="700" font-size="18" fill="#43546d">PF0</text>
+<text x="569" y="321" text-anchor="end" font-weight="500" font-size="17" fill="#23394e">STROBE</text>
+<rect x="316" y="257" width="48" height="32" rx="8" fill="#43546d"/>
+<text x="340" y="281" text-anchor="middle" font-weight="700" font-size="20" fill="white">17</text>
+<text x="410" y="280" text-anchor="middle" font-weight="700" font-size="18" fill="#43546d">PF1</text>
+<text x="569" y="280" text-anchor="end" font-weight="500" font-size="17" fill="#23394e">AUTOFEED</text>
+<rect x="316" y="216" width="48" height="32" rx="8" fill="#96530b"/>
+<text x="340" y="240" text-anchor="middle" font-weight="700" font-size="20" fill="white">18</text>
+<text x="410" y="239" text-anchor="middle" font-weight="700" font-size="18" fill="#96530b">PF2</text>
+<text x="569" y="239" text-anchor="end" font-weight="500" font-size="17" fill="#23394e">NRST</text>
+<rect x="316" y="175" width="48" height="32" rx="8" fill="#2454a0"/>
+<text x="340" y="199" text-anchor="middle" font-weight="700" font-size="20" fill="white">19</text>
+<text x="410" y="198" text-anchor="middle" font-weight="700" font-size="18" fill="#2454a0">PA0</text>
+<text x="569" y="198" text-anchor="end" font-weight="500" font-size="17" fill="#23394e">D0</text>
+<rect x="316" y="134" width="48" height="32" rx="8" fill="#2454a0"/>
+<text x="340" y="158" text-anchor="middle" font-weight="700" font-size="20" fill="white">20</text>
+<text x="410" y="157" text-anchor="middle" font-weight="700" font-size="18" fill="#2454a0">PA1</text>
+<text x="569" y="157" text-anchor="end" font-weight="500" font-size="17" fill="#23394e">D1</text>
+<rect x="611" y="72" width="550" height="486" rx="8" fill="#ffffff"/>
+<rect x="611" y="72" width="550" height="51" rx="8" fill="#115d56"/>
+<text x="626" y="106" text-anchor="start" font-weight="700" font-size="23" fill="white">U2    CH32V003F4P6</text>
+<text x="1143" y="105" text-anchor="end" font-weight="700" font-size="20" fill="#affece">BACK</text>
+<rect x="831" y="134" width="48" height="32" rx="8" fill="#43546d"/>
+<text x="855" y="158" text-anchor="middle" font-weight="700" font-size="20" fill="white">1</text>
+<text x="785" y="157" text-anchor="middle" font-weight="700" font-size="18" fill="#43546d">PD4</text>
+<text x="626" y="157" text-anchor="start" font-weight="500" font-size="17" fill="#23394e">SELIN</text>
+<rect x="831" y="175" width="48" height="32" rx="8" fill="#007564"/>
+<text x="855" y="199" text-anchor="middle" font-weight="700" font-size="20" fill="white">2</text>
+<text x="785" y="198" text-anchor="middle" font-weight="700" font-size="18" fill="#007564">PD5</text>
+<text x="626" y="198" text-anchor="start" font-weight="500" font-size="17" fill="#23394e">PWM_R</text>
+<rect x="831" y="216" width="48" height="32" rx="8" fill="#007564"/>
+<text x="855" y="240" text-anchor="middle" font-weight="700" font-size="20" fill="white">3</text>
+<text x="785" y="239" text-anchor="middle" font-weight="700" font-size="18" fill="#007564">PD6</text>
+<text x="626" y="239" text-anchor="start" font-weight="500" font-size="17" fill="#23394e">PWM_L</text>
+<rect x="831" y="257" width="48" height="32" rx="8" fill="#96530b"/>
+<text x="855" y="281" text-anchor="middle" font-weight="700" font-size="20" fill="white">4</text>
+<text x="785" y="280" text-anchor="middle" font-weight="700" font-size="18" fill="#96530b">PD7</text>
+<text x="626" y="280" text-anchor="start" font-weight="500" font-size="17" fill="#23394e">NRST</text>
+<rect x="831" y="298" width="48" height="32" rx="8" fill="#43546d"/>
+<text x="855" y="322" text-anchor="middle" font-weight="700" font-size="20" fill="white">5</text>
+<text x="785" y="321" text-anchor="middle" font-weight="700" font-size="18" fill="#43546d">PA1</text>
+<text x="626" y="321" text-anchor="start" font-weight="500" font-size="17" fill="#23394e">ACK</text>
+<rect x="831" y="339" width="48" height="32" rx="8" fill="#96530b"/>
+<text x="855" y="363" text-anchor="middle" font-weight="700" font-size="20" fill="white">6</text>
+<text x="785" y="362" text-anchor="middle" font-weight="700" font-size="18" fill="#96530b">PA2</text>
+<text x="626" y="362" text-anchor="start" font-weight="500" font-size="17" fill="#23394e">BOOT</text>
+<rect x="831" y="380" width="48" height="32" rx="8" fill="#43546d"/>
+<text x="855" y="404" text-anchor="middle" font-weight="700" font-size="20" fill="white">7</text>
+<text x="785" y="403" text-anchor="middle" font-weight="700" font-size="18" fill="#43546d">VSS</text>
+<text x="626" y="403" text-anchor="start" font-weight="500" font-size="17" fill="#23394e">GND</text>
+<rect x="831" y="421" width="48" height="32" rx="8" fill="#43546d"/>
+<text x="855" y="445" text-anchor="middle" font-weight="700" font-size="20" fill="white">8</text>
+<text x="785" y="444" text-anchor="middle" font-weight="700" font-size="18" fill="#43546d">PD0</text>
+<text x="626" y="444" text-anchor="start" font-weight="500" font-size="17" fill="#23394e">STROBE</text>
+<rect x="831" y="462" width="48" height="32" rx="8" fill="#a92f29"/>
+<text x="855" y="486" text-anchor="middle" font-weight="700" font-size="20" fill="white">9</text>
+<text x="785" y="485" text-anchor="middle" font-weight="700" font-size="18" fill="#a92f29">VDD</text>
+<text x="626" y="485" text-anchor="start" font-weight="500" font-size="17" fill="#23394e">+5V</text>
+<rect x="831" y="503" width="48" height="32" rx="8" fill="#2454a0"/>
+<text x="855" y="527" text-anchor="middle" font-weight="700" font-size="20" fill="white">10</text>
+<text x="785" y="526" text-anchor="middle" font-weight="700" font-size="18" fill="#2454a0">PC0</text>
+<text x="626" y="526" text-anchor="start" font-weight="500" font-size="17" fill="#23394e">D0</text>
+<rect x="893" y="503" width="48" height="32" rx="8" fill="#2454a0"/>
+<text x="917" y="527" text-anchor="middle" font-weight="700" font-size="20" fill="white">11</text>
+<text x="987" y="526" text-anchor="middle" font-weight="700" font-size="18" fill="#2454a0">PC1</text>
+<text x="1146" y="526" text-anchor="end" font-weight="500" font-size="17" fill="#23394e">D1</text>
+<rect x="893" y="462" width="48" height="32" rx="8" fill="#2454a0"/>
+<text x="917" y="486" text-anchor="middle" font-weight="700" font-size="20" fill="white">12</text>
+<text x="987" y="485" text-anchor="middle" font-weight="700" font-size="18" fill="#2454a0">PC2</text>
+<text x="1146" y="485" text-anchor="end" font-weight="500" font-size="17" fill="#23394e">D2 / TX</text>
+<rect x="893" y="421" width="48" height="32" rx="8" fill="#2454a0"/>
+<text x="917" y="445" text-anchor="middle" font-weight="700" font-size="20" fill="white">13</text>
+<text x="987" y="444" text-anchor="middle" font-weight="700" font-size="18" fill="#2454a0">PC3</text>
+<text x="1146" y="444" text-anchor="end" font-weight="500" font-size="17" fill="#23394e">D3 / RX</text>
+<rect x="893" y="380" width="48" height="32" rx="8" fill="#2454a0"/>
+<text x="917" y="404" text-anchor="middle" font-weight="700" font-size="20" fill="white">14</text>
+<text x="987" y="403" text-anchor="middle" font-weight="700" font-size="18" fill="#2454a0">PC4</text>
+<text x="1146" y="403" text-anchor="end" font-weight="500" font-size="17" fill="#23394e">D4</text>
+<rect x="893" y="339" width="48" height="32" rx="8" fill="#2454a0"/>
+<text x="917" y="363" text-anchor="middle" font-weight="700" font-size="20" fill="white">15</text>
+<text x="987" y="362" text-anchor="middle" font-weight="700" font-size="18" fill="#2454a0">PC5</text>
+<text x="1146" y="362" text-anchor="end" font-weight="500" font-size="17" fill="#23394e">D5</text>
+<rect x="893" y="298" width="48" height="32" rx="8" fill="#2454a0"/>
+<text x="917" y="322" text-anchor="middle" font-weight="700" font-size="20" fill="white">16</text>
+<text x="987" y="321" text-anchor="middle" font-weight="700" font-size="18" fill="#2454a0">PC6</text>
+<text x="1146" y="321" text-anchor="end" font-weight="500" font-size="17" fill="#23394e">D6</text>
+<rect x="893" y="257" width="48" height="32" rx="8" fill="#2454a0"/>
+<text x="917" y="281" text-anchor="middle" font-weight="700" font-size="20" fill="white">17</text>
+<text x="987" y="280" text-anchor="middle" font-weight="700" font-size="18" fill="#2454a0">PC7</text>
+<text x="1146" y="280" text-anchor="end" font-weight="500" font-size="17" fill="#23394e">D7</text>
+<rect x="893" y="216" width="48" height="32" rx="8" fill="#96530b"/>
+<text x="917" y="240" text-anchor="middle" font-weight="700" font-size="20" fill="white">18</text>
+<text x="987" y="239" text-anchor="middle" font-weight="700" font-size="18" fill="#96530b">PD1</text>
+<text x="1146" y="239" text-anchor="end" font-weight="500" font-size="17" fill="#23394e">SWIO</text>
+<rect x="893" y="175" width="48" height="32" rx="8" fill="#43546d"/>
+<text x="917" y="199" text-anchor="middle" font-weight="700" font-size="20" fill="white">19</text>
+<text x="987" y="198" text-anchor="middle" font-weight="700" font-size="18" fill="#43546d">PD2</text>
+<text x="1146" y="198" text-anchor="end" font-weight="500" font-size="17" fill="#23394e">AUTOFEED</text>
+<rect x="893" y="134" width="48" height="32" rx="8" fill="#43546d"/>
+<text x="917" y="158" text-anchor="middle" font-weight="700" font-size="20" fill="white">20</text>
+<text x="987" y="157" text-anchor="middle" font-weight="700" font-size="18" fill="#43546d">PD3</text>
+<text x="1146" y="157" text-anchor="end" font-weight="500" font-size="17" fill="#23394e">INIT</text>
+<text x="36" y="600" text-anchor="start" font-weight="700" font-size="23" fill="#19314b">J4   /   Square pad first</text>
+<rect x="34" y="622" width="172" height="50" rx="8" fill="#18374a"/>
+<text x="120" y="654" text-anchor="middle" font-weight="700" font-size="18" fill="#f0fcff">1   TX · D2</text>
+<rect x="226" y="622" width="172" height="50" rx="8" fill="#18374a"/>
+<text x="312" y="654" text-anchor="middle" font-weight="700" font-size="18" fill="#f0fcff">2   RX · D3</text>
+<rect x="418" y="622" width="172" height="50" rx="8" fill="#18374a"/>
+<text x="504" y="654" text-anchor="middle" font-weight="700" font-size="18" fill="#f0fcff">3   +5 V</text>
+<rect x="610" y="622" width="172" height="50" rx="8" fill="#18374a"/>
+<text x="696" y="654" text-anchor="middle" font-weight="700" font-size="18" fill="#f0fcff">4   GND</text>
+<rect x="802" y="622" width="172" height="50" rx="8" fill="#18374a"/>
+<text x="888" y="654" text-anchor="middle" font-weight="700" font-size="18" fill="#f0fcff">5   SWIO</text>
+<rect x="994" y="622" width="172" height="50" rx="8" fill="#18374a"/>
+<text x="1080" y="654" text-anchor="middle" font-weight="700" font-size="18" fill="#f0fcff">6   BOOT</text>
+<text x="36" y="719" text-anchor="start" font-weight="500" font-size="19" fill="#19314b">PY32    /    Fit R3 and R4 for BUSY and PE. Connect BOOT to +5 V during reset for UART programming.</text>
+<text x="36" y="759" text-anchor="start" font-weight="500" font-size="19" fill="#19314b">CH32    /    Omit R3 and R4. Use SWIO for initial programming. Leave BOOT open for normal use.</text>
+</svg>

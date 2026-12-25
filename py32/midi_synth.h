@@ -1,6 +1,6 @@
 /* Copyright 2026 (c) Ilya Maslennikov aka xrip (https://xrip.ru) */
-#ifndef PY32VOX_MIDI_SYNTH_H
-#define PY32VOX_MIDI_SYNTH_H
+#ifndef SND2LPT_MIDI_SYNTH_H
+#define SND2LPT_MIDI_SYNTH_H
 
 #include <stdint.h>
 
@@ -19,6 +19,23 @@ typedef struct {
     uint8_t  sustain_level;
     uint8_t  attack_target;
     uint8_t  timbre;     /* wave_id (0..5) for melodic, drum_type for channel 9 */
+#if defined(MIDI_COMPACT_LOG)
+    uint8_t  pan;        /* MIDI pan (0..127, 64 = center) */
+    uint8_t  held;       /* 1 while key is down (for CC 64 sustain pedal) */
+    uint16_t sample_pos;
+    uint32_t phase;
+    uint32_t phase_inc;
+    union {
+        struct {
+            uint16_t log_gain_q4;
+            int16_t  log_ginc;
+        } mel;
+        struct {
+            uint16_t env;
+            uint16_t punch;
+        } drum;
+    } u;
+#else
     uint16_t pan_l_q8;
     uint16_t pan_r_q8;
     uint16_t sample_pos;
@@ -36,6 +53,7 @@ typedef struct {
             uint32_t punch;
         } drum;
     } u;
+#endif
 } midi_voice_t;
 
 typedef struct {
@@ -62,7 +80,9 @@ typedef struct {
     uint8_t  msg_len;
     uint8_t  sysex_state;
     uint8_t  mt32_mode;
+#if !defined(MIDI_COMPACT_LOG)
     uint32_t rank_key[MIDI_MAX_VOICES];
+#endif
 } midi_synth_t;
 
 void midi_synth_reset(midi_synth_t *m);
@@ -72,4 +92,4 @@ void midi_synth_render16(midi_synth_t *m,
                          int16_t out_l[MIDI_BLOCK_SAMPLES],
                          int16_t out_r[MIDI_BLOCK_SAMPLES]);
 
-#endif /* PY32VOX_MIDI_SYNTH_H */
+#endif /* SND2LPT_MIDI_SYNTH_H */

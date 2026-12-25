@@ -3,33 +3,92 @@
   "configurePresets": [
     {
       "name": "release",
-      "displayName": "Release (LPT, BENCH=OFF)",
+      "displayName": "Release (PY32F003F18P6TU)",
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/build/release",
       "toolchainFile": "${sourceDir}/cmake/arm-none-eabi.cmake",
       "cacheVariables": {
-        "PY32VOX_BENCH": "OFF"
+        "SND2LPT_TARGET": "py32"
       }
     },
     {
       "name": "bench",
-      "displayName": "Bench / Diagnostics (UART1, BENCH=ON)",
-      "generator": "Ninja",
+      "displayName": "PY32 UART diagnostics",
+      "inherits": "release",
       "binaryDir": "${sourceDir}/build/bench",
-      "toolchainFile": "${sourceDir}/cmake/arm-none-eabi.cmake",
       "cacheVariables": {
-        "PY32VOX_BENCH": "ON"
+        "SND2LPT_BENCH": "ON"
+      }
+    },
+    {
+      "name": "ch32-psg",
+      "displayName": "CH32V003 PSG Edition (DAC + TND + CMS + Dual AY)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/ch32-psg",
+      "toolchainFile": "${sourceDir}/cmake/riscv-none-elf.cmake",
+      "cacheVariables": {
+        "SND2LPT_TARGET": "ch32v003",
+        "CH32_EDITION": "psg"
+      }
+    },
+    {
+      "name": "ch32-opl2",
+      "displayName": "CH32V003 OPL2 Edition (DAC + OPL2LPT)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/ch32-opl2",
+      "toolchainFile": "${sourceDir}/cmake/riscv-none-elf.cmake",
+      "cacheVariables": {
+        "SND2LPT_TARGET": "ch32v003",
+        "CH32_EDITION": "opl2"
+      }
+    },
+    {
+      "name": "ch32-midi",
+      "displayName": "CH32V003 MIDI Edition (DAC + DreamBlaster S2P)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/ch32-midi",
+      "toolchainFile": "${sourceDir}/cmake/riscv-none-elf.cmake",
+      "cacheVariables": {
+        "SND2LPT_TARGET": "ch32v003",
+        "CH32_EDITION": "midi"
+      }
+    },
+    {
+      "name": "ch32-boot",
+      "displayName": "CH32V003 LPT Bootloader (0x1FFFF000, 1920 B)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/ch32-boot",
+      "toolchainFile": "${sourceDir}/cmake/riscv-none-elf.cmake",
+      "cacheVariables": {
+        "SND2LPT_TARGET": "ch32v003",
+        "CH32_EDITION": "boot"
       }
     }
   ],
   "buildPresets": [
     {
+      "name": "bench",
+      "configurePreset": "bench"
+    },
+    {
       "name": "release",
       "configurePreset": "release"
     },
     {
-      "name": "bench",
-      "configurePreset": "bench"
+      "name": "ch32-psg",
+      "configurePreset": "ch32-psg"
+    },
+    {
+      "name": "ch32-opl2",
+      "configurePreset": "ch32-opl2"
+    },
+    {
+      "name": "ch32-midi",
+      "configurePreset": "ch32-midi"
+    },
+    {
+      "name": "ch32-boot",
+      "configurePreset": "ch32-boot"
     }
   ]
 }

@@ -1,6 +1,6 @@
 /* Copyright 2026 (c) Ilya Maslennikov aka xrip (https://xrip.ru) */
-#ifndef PY32VOX_AY_SYNTH_H
-#define PY32VOX_AY_SYNTH_H
+#ifndef SND2LPT_AY_SYNTH_H
+#define SND2LPT_AY_SYNTH_H
 
 #include <stdint.h>
 
@@ -61,4 +61,4 @@ void ay_synth_write(ay_synth_t *s, uint8_t chip_idx, uint8_t is_data, uint8_t va
 void ay_synth_write_dac(ay_synth_t *s, uint8_t sample);
 void ay_synth_sample(ay_synth_t *s, int16_t *out_l, int16_t *out_r);
 
-#endif /* PY32VOX_AY_SYNTH_H */
+#endif /* SND2LPT_AY_SYNTH_H */

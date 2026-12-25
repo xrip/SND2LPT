@@ -1,13 +1,13 @@
 /* Copyright 2026 (c) Ilya Maslennikov aka xrip (https://xrip.ru) */
 /*
- * py32vox — Bare-metal LPT audio card emulator for PY32F003F18P6TU (48 MHz Cortex-M0+).
+ * SND2LPT — Bare-metal LPT audio card emulator for PY32F003F18P6TU (48 MHz Cortex-M0+).
  */
 
 #include <stdint.h>
 #include "py32f003_regs.h"
-#include "py32vox_config.h"
-#include "py32vox_hal.h"
-#include "py32vox_devices.h"
+#include "py32_config.h"
+#include "py32_hal.h"
+#include "py32_devices.h"
 
 extern uint32_t _estack;
 extern uint32_t _sidata;
@@ -44,9 +44,9 @@ void Default_Handler(void) {
     }
 }
 
-#if PY32VOX_BENCH
+#if SND2LPT_BENCH
 static void bench_print_menu(void) {
-    uart_puts("\r\n--- py32vox (");
+    uart_puts("\r\n--- SND2LPT (");
     uart_put_u32(vox_sysclk_hz() / 1000000u);
     uart_puts(" MHz) active=");
     uart_puts(vox_device_name(vox_device_current()));
@@ -108,9 +108,9 @@ static void bench_poll_uart(void) {
 
 int main(void) {
     vox_hal_init();
-    vox_devices_init(PY32VOX_DEFAULT_DEV);
+    vox_devices_init(SND2LPT_DEFAULT_DEV);
 
-#if PY32VOX_BENCH
+#if SND2LPT_BENCH
     uart_init();
     for (uint32_t i = 0u; i < 100u; ++i) {
         vox_delay_us(1000u); /* Wait 100 ms so host terminal switches to 8N1 after GO. */
@@ -122,7 +122,7 @@ int main(void) {
 
     for (;;) {
         vox_device_poll();
-#if PY32VOX_BENCH
+#if SND2LPT_BENCH
         bench_poll_uart();
 #endif
     }

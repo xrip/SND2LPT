@@ -1,4 +1,4 @@
-"""Generate the py32vox case in KiCad STEP coordinates, in mm."""
+"""Generate the SND2LPT case in KiCad STEP coordinates, in mm."""
 
 import json
 import sys
@@ -11,10 +11,8 @@ OUT = Path(__file__).resolve().parent
 # The board top is at Z=1.6. KiCad Y increases towards the audio jack.
 FLOOR, SEAM, CEILING, TOP = -4.4, -2.5, 10.95, 12.75
 LEFT, RIGHT = 0.35, 43.65
-BUTTON = (35.85, -18.25)
-SW_HEIGHT = 5.9
+Y_MIN, Y_LEN = -3.75, 46.5
 CLIPS = (10, 29)
-PLAY = 0.50
 
 
 def box(x, y, z, length, width, height):
@@ -25,12 +23,8 @@ def box(x, y, z, length, width, height):
     )
 
 
-def cylinder(radius, z, height):
-    return cq.Workplane(origin=(*BUTTON, z)).circle(radius).extrude(height)
-
-
 def blank(z, height):
-    return box(LEFT, -3.55, z, RIGHT - LEFT, 46.1, height).edges("|Z").fillet(2.8)
+    return box(LEFT, Y_MIN, z, RIGHT - LEFT, Y_LEN, height).edges("|Z").fillet(2.8)
 
 
 def opposite(part):
@@ -39,23 +33,29 @@ def opposite(part):
 
 def tray():
     base = blank(FLOOR, SEAM - FLOOR).faces("<Z").edges().chamfer(0.65)
-    side = box(3, -1.65, SEAM, 37.6, 1.20, 11.9)
+    # 1.32 mm beams slice as 3 clean perimeters on a 0.4 mm nozzle.
+    side = box(3, -1.72, SEAM, 37.6, 1.32, 11.9)
     for x in CLIPS:
-        side = side.cut(box(x - 4.5, -2, SEAM, 9, 3, 13))
+        side = side.cut(box(x - 4.5, -2.1, SEAM, 9, 3.2, 13))
         # A relieved beam can flex inward without pushing on the PCB edge.
-        beam = box(x - 3.2, -1.65, SEAM, 6.4, 1.2, 11.9)
+        beam = box(x - 3.2, -1.72, SEAM, 6.4, 1.32, 11.9)
+        # Inner root gusset below the PCB reduces PLA layer-line snap risk.
+        gusset = (
+            cq.Workplane("YZ", origin=(x - 3.2, 0, 0))
+            .polyline([(0.40, SEAM), (-0.45, SEAM), (0.40, SEAM + 1.3)])
+            .close()
+            .extrude(6.4)
+        )
         tooth = (
             cq.Workplane("YZ", origin=(x - 2.9, 0, 0))
-            .polyline([(1.55, 5.7), (2.65, 7.0), (2.65, 7.55), (1.55, 9.3)])
+            .polyline([(1.62, 5.7), (2.65, 7.0), (2.65, 7.55), (1.62, 9.3)])
             .close()
             .extrude(5.8)
         )
-        side = side.union(beam.union(tooth))
+        side = side.union(beam).union(gusset).union(tooth)
     for x, length in [(3, 3), (14.5, 10), (33.5, 7.1)]:
         side = side.union(box(x, -0.5, SEAM, length, 1.7, -SEAM))
     base = base.union(side).union(opposite(side))
-    # Keep solder joints clear of the floor. Support SW1 between its leads.
-    base = base.union(box(34.5, 17, SEAM, 2.7, 2.5, -SEAM))
     base = base.union(box(LEFT, 0, SEAM, 1.65, 39, 0.95))
     base = base.union(box(42, 0, SEAM, 1.65, 13.5, 1.4))
     return base.union(box(42, 25.4, SEAM, 1.65, 12.0, 2.9))
@@ -63,6 +63,7 @@ def tray():
 
 def lid():
     shell = blank(SEAM + 0.2, TOP - SEAM - 0.2).faces(">Z").edges().chamfer(0.9)
+    # 1.65 mm Y walls match the X walls (4 perimeters on a 0.4 mm nozzle).
     cavity = box(2.05, -2.1, SEAM, 39.95, 43.2, CEILING - SEAM)
     shell = shell.cut(cavity.edges("|Z").fillet(1.2))
     # All connector slots open to the seam so the lid lifts straight off.
@@ -76,37 +77,53 @@ def lid():
     for x in CLIPS:
         # The lid prints upside down. The two slopes close the window without a bridge.
         slot = (
-            cq.Workplane("XZ", origin=(x, 4, 0))
+            cq.Workplane("XZ", origin=(x, 4.2, 0))
             .polyline([(-3.6, 8.9), (3.6, 8.9), (3.6, 6.9), (0, 2.7), (-3.6, 6.9)])
             .close()
-            .extrude(3)
+            .extrude(3.2)
         )
         shell = shell.cut(slot).cut(opposite(slot))
+    # Small seam pry notch between clips for opening without stressing all four tabs.
+    shell = shell.cut(box(17.5, Y_MIN - 0.1, SEAM + 0.1, 4.0, 1.2, 0.9))
     for x in [4, 18, 36]:
-        rib = box(x, 37.75, 2.05, 2, 1.25, CEILING - 2.05)
+        rib = box(x, 37.75, 1.92, 2, 1.25, CEILING - 1.92)
         shell = shell.union(rib)
         if x < 30:
             shell = shell.union(opposite(rib))
     # The jack body registers the board along X without extra PCB holes.
-    shell = shell.union(box(28.5, 28.3, 2.1, 1.55, 1.8, CEILING - 2.1))
-    guide = SW_HEIGHT + 1.8
-    shell = shell.union(cylinder(5.1, guide, CEILING - guide))
-    shell = shell.cut(cylinder(3.2 + PLAY, guide - 0.1, TOP - guide + 1))
-    # Flare the hole at the build plate to clear first-layer expansion.
-    entry = cq.Solid.makeCone(3.2 + PLAY, 4.6, 1.1, (*BUTTON, TOP - 1.1))
-    shell = shell.cut(entry)
-    for i, h in enumerate([4, 8, 13, 7, 17, 21, 11, 5, 9, 14, 6]):
-        vent = box(
-            5.1 + i * 2.4, 19.5 - h / 2, CEILING - 0.1, 1.2, h, TOP - CEILING + 0.2
+    pillar = box(28.5, 28.3, 2.1, 1.55, 1.8, CEILING - 2.1)
+    pillar_root = (
+        cq.Workplane("XY", origin=(29.275, -29.2, CEILING))
+        .rect(3.0, 3.2)
+        .workplane(offset=-2.4)
+        .rect(1.55, 1.8)
+        .loft()
+    )
+    shell = shell.union(pillar).union(pillar_root)
+    # Recessed top label (0.6 mm deep) prints face-down without supports or stencil bridges.
+    label = (
+        cq.Workplane("XY", origin=(22.0, -19.5, TOP + 0.05))
+        .text(
+            "SND2LPT",
+            fontsize=7.8,
+            distance=-0.65,
+            font="Arial",
+            kind="bold",
+            halign="center",
+            valign="center",
+            combine=False,
         )
-        shell = shell.cut(vent.edges("|Z").fillet(0.58))
+    )
+    for solid in label.solids().vals():
+        shell = shell.cut(solid)
+    for y in (12.8, 26.2):
+        bar = (
+            cq.Workplane("XY", origin=(22.0, -y, TOP - 0.5))
+            .slot2D(28.9, 0.9)
+            .extrude(0.6)
+        )
+        shell = shell.cut(bar)
     return shell
-
-
-def plunger():
-    flange = cylinder(4.7, SW_HEIGHT, 1.4).faces("<Z").edges().chamfer(0.35)
-    stem = cylinder(3.2, SW_HEIGHT + 1.4, TOP + 0.85 - SW_HEIGHT - 1.4)
-    return flange.union(stem.faces(">Z").edges().chamfer(0.55))
 
 
 def verify(parts, checks):
@@ -120,29 +137,23 @@ def verify(parts, checks):
 
 
 def main():
-    parts = {"base": tray(), "lid": lid(), "mode": plunger()}
+    parts = {"base": tray(), "lid": lid()}
     # These are clearance envelopes, not a particular cable or breakout model.
     checks = {
         "USB cable grip": box(41.55, 0.3, -0.8, 12, 13, 8).val(),
         "USB breakout": box(27.7, 0.8, 1.6, 14, 12, 8).val(),
     }
-    if len(sys.argv) > 1:
-        checks.update(
-            {
-                f"PCB solid {i}": s
-                for i, s in enumerate(
-                    cq.importers.importStep(sys.argv[1]).solids().vals()
-                )
-            }
-        )
+    for board in sys.argv[1:]:
+        assembly = cq.importers.importStep(board)
+        for i, solid in enumerate(assembly.solids().vals()):
+            checks[f"{board} solid {i}"] = solid
     verify(parts, checks)
-    assembly = cq.Assembly(name="py32vox")
+    assembly = cq.Assembly(name="SND2LPT")
     placement = {}
     plate = trimesh.Scene()
     layout = {
         "base": (0, 0, "#263340"),
         "lid": (50, 0, "#EADFC6"),
-        "mode": (42, 53, "#F06429"),
     }
     for name, part in parts.items():
         x, y, color = layout[name]
@@ -169,7 +180,7 @@ def main():
             mesh.apply_translation([x, y, 0]), geom_name=name, node_name=name
         )
     plate.export(OUT / "print.3mf")
-    assembly.export(str(OUT / "py32vox.step"))
+    assembly.export(str(OUT / "SND2LPT.step"))
     (OUT / "placement.json").write_text(json.dumps(placement, indent=2) + "\n")
 
 

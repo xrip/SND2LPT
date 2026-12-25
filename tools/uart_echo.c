@@ -1,7 +1,7 @@
 /* UART test in SRAM. Call the echo implementation in the verified flash image.
  * Disconnect DB25. Only the weak pulls stimulate the LPT input pins.
  */
-#include "py32vox_hal.c"
+#include "py32_hal.c"
 
 #define REG32(a) (*(volatile uint32_t *)(a))
 #define CALL(addr) ((void (*)(void))((addr) | 1u))()

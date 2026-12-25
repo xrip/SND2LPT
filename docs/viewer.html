@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23171e26'/%3E%3Cpath d='M6 13v6m5-11v16m5-20v24m5-18v12m5-9v6' stroke='%2379dfa1' stroke-width='3'/%3E%3C/svg%3E">
-  <title>py32vox — 3D Viewer &amp; Interactive BOM</title>
-  <script defer src="three.min.js"></script>
-  <script defer src="assembly.js"></script>
+  <title>SND2LPT — 3D Viewer &amp; Interactive BOM</title>
+  <script defer src="three.min.js?v=f110"></script>
+  <script defer src="assembly.js?v=b447"></script>
   <style>
     :root {
       --bg: #0f1419;
@@ -140,13 +140,17 @@
       text-decoration: none;
     }
   </style>
-  <link rel="stylesheet" href="assembly.css">
+  <link rel="stylesheet" href="assembly.css?v=b447">
 </head>
 <body>
   <header>
     <div class="brand"><svg viewBox="0 0 32 32" width="23" height="23" aria-hidden="true">
       <path d="M6 13v6m5-11v16m5-20v24m5-18v12m5-9v6" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
-    </svg><span>py32vox</span></div>
+    </svg><span>SND2LPT</span></div>
+    <select id="chip" aria-label="Board variant">
+      <option value="py32">PY32F003</option>
+      <option value="ch32">CH32V003</option>
+    </select>
     <nav>
       <button class="tab active" data-tab="view3d">3D Assembly</button>
       <button class="tab" data-tab="ibom">Interactive BOM</button>
@@ -155,14 +159,14 @@
     </nav>
     <div class="spacer"></div>
     <a class="repo" href="../">README</a>
-    <a class="repo" href="ibom.html" target="_blank" rel="noopener">Open iBOM Fullscreen</a>
-    <a class="repo" href="https://github.com/xrip/py32vox" target="_blank" rel="noopener">GitHub</a>
+    <a class="repo" data-asset="ibom.html" target="_blank" rel="noopener">Open iBOM Fullscreen</a>
+    <a class="repo" href="https://github.com/xrip/SND2LPT" target="_blank" rel="noopener">GitHub</a>
   </header>
 
   <main>
     <section id="view3d" class="panel active">
       <div id="stage">
-        <canvas aria-label="py32vox assembly. Drag to orbit, scroll to zoom, right-drag to pan." tabindex="0"></canvas>
+        <canvas aria-label="SND2LPT assembly. Drag to orbit, scroll to zoom, right-drag to pan." tabindex="0"></canvas>
         <div id="status" role="status">Loading assembly…</div>
         <div class="views" aria-label="Camera">
           <button id="home" title="Reset camera" aria-label="Reset camera">
@@ -191,38 +195,47 @@
         <div class="group-title">Electronics</div>
         <div id="pcbRows"></div>
         <p class="hint">Drag to orbit · Scroll to zoom<br>Right-drag to pan</p>
-        <a href="../case/print.3mf" download>Download print plate ↓</a>
+        <a data-asset="../case/print.3mf" download="SND2LPT.3mf">Download print plate ↓</a>
       </aside>
     </section>
 
     <section id="ibom" class="panel">
-      <iframe id="ibomFrame" title="py32vox Interactive HTML BOM"></iframe>
+      <iframe id="ibomFrame" title="SND2LPT Interactive HTML BOM"></iframe>
     </section>
 
     <section id="schematic" class="panel scroll-panel">
-      <a class="sublink" href="py32vox.svg?v=4fb06f5" target="_blank" rel="noopener">Open schematic SVG in new tab</a>
+      <a class="sublink" data-asset="schematic.svg" target="_blank" rel="noopener">Open schematic</a> &nbsp; · &nbsp; <a class="sublink" data-asset="pinout.svg" target="_blank" rel="noopener">Pin map</a>
       <div class="sch-wrap">
-        <img src="py32vox.svg?v=4fb06f5" alt="py32vox KiCad schematic">
+        <img data-asset="schematic.svg" alt="KiCad schematic">
+        <img data-asset="pinout.svg" alt="Pin map" loading="lazy">
       </div>
     </section>
 
     <section id="renders" class="panel scroll-panel">
       <div class="renders">
         <div class="card">
-          <img src="../case/hero.jpg" alt="Assembled py32vox">
-          <p>Snap-fit enclosure</p>
+          <img data-asset="renders/hero.jpg" alt="Assembled board">
+          <p>Snap-fit enclosure · <span id="mcuLabel"></span></p>
+        </div>
+        <div class="card" data-chip="py32">
+          <img data-asset="renders/front.jpg" alt="Exploded assembly from the front">
+          <p>Front assembly · PY32</p>
+        </div>
+        <div class="card" data-chip="ch32">
+          <img data-asset="renders/back.jpg" alt="Exploded assembly from the back">
+          <p>Back assembly · CH32</p>
+        </div>
+        <div class="card" data-chip="py32">
+          <img data-asset="renders/top.png" alt="U1 and both status resistors">
+          <p>Front · U1 and R3/R4</p>
+        </div>
+        <div class="card" data-chip="ch32">
+          <img data-asset="renders/bottom.png" alt="U2 on the back">
+          <p>Back · U2</p>
         </div>
         <div class="card">
-          <img src="../case/exploded.jpg" alt="Exploded py32vox assembly">
-          <p>Lid, MODE button, PCB and tray</p>
-        </div>
-        <div class="card">
-          <img src="py32vox_3d_top.png?v=7884c70" alt="py32vox PCB top 3D render">
-          <p>Top view (F.Cu) — DB25 pins 1–13, PY32F003F18P6TU, hybrid THT/SMD 1206/0805 passives</p>
-        </div>
-        <div class="card">
-          <img src="py32vox_3d_bottom.png?v=7884c70" alt="py32vox PCB bottom 3D render">
-          <p>Bottom view (B.Cu) — DB25 pins 14–25 straddle mount, solid ground pour</p>
+          <img data-asset="renders/ports.jpg" alt="Audio jack and power connector">
+          <p>Connector side</p>
         </div>
       </div>
     </section>
@@ -237,10 +250,12 @@
     tabs.forEach(btn => {
       btn.addEventListener('click', () => {
         const target = btn.dataset.tab;
+        history.replaceState(null, '', target === 'view3d' ? location.href.split('#')[0] : '#' + target);
         tabs.forEach(b => b.classList.toggle('active', b === btn));
         panels.forEach(p => p.classList.toggle('active', p.id === target));
         if (target === 'ibom' && !ibomLoaded) {
-          ibomFrame.src = 'ibom.html?v=7884c70';
+          ibomFrame.onload = () => ibomFrame.contentWindow.postMessage({snd2lptChip: chip.value}, '*');
+          ibomFrame.src = boardAsset('ibom.html');
           ibomLoaded = true;
         }
       });

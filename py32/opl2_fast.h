@@ -1,6 +1,6 @@
 /* Copyright 2026 (c) Ilya Maslennikov aka xrip (https://xrip.ru) */
-#ifndef PY32VOX_OPL2_FAST_H
-#define PY32VOX_OPL2_FAST_H
+#ifndef SND2LPT_OPL2_FAST_H
+#define SND2LPT_OPL2_FAST_H
 
 #include <stdint.h>
 
@@ -21,14 +21,18 @@ enum {
 };
 
 typedef struct {
+#ifndef OPL2_COMPACT_TABLES
     const uint16_t *wf_ptr; /* Pointer into logsin_wf[wf] (1024 entries)           */
+#endif
     uint32_t phase;         /* 19-bit phase accumulator                            */
     uint32_t phase_inc;     /* Pitch-scaled phase increment per sample             */
     uint32_t eg_val;        /* 9.11 fixed-point attenuation [0 .. 511<<11]         */
     uint32_t atk_step;      /* Attack step per 16-sample block                     */
     uint32_t dec_step;      /* Decay step per 16-sample block                      */
     uint32_t rel_step;      /* Release step per 16-sample block                    */
+#ifndef OPL2_COMPACT_TABLES
     uint32_t sl_val;        /* Sustain threshold in 9.11 fixed-point               */
+#endif
     uint16_t tl_ksl;        /* Precomputed (tl << 2) + ksl_atten                   */
     int16_t  out;           /* Current operator output                             */
     int16_t  prout;         /* Previous operator output (for feedback)             */
@@ -44,6 +48,10 @@ typedef struct {
     uint8_t  ar;            /* Attack rate 0..15                                   */
     uint8_t  dr;            /* Decay rate 0..15                                    */
     uint8_t  rr;            /* Release rate 0..15                                  */
+#ifdef OPL2_COMPACT_TABLES
+    uint8_t  wf;            /* Waveform index 0..3 (quarter-wave lookup)           */
+    uint8_t  sl;            /* Sustain level 0..31 (sl_val = sl << 15)             */
+#endif
 } opl2f_op_t;
 
 typedef struct {
@@ -75,4 +83,4 @@ void opl2_fast_reset(opl2_fast_t *chip);
 void opl2_fast_write(opl2_fast_t *chip, uint8_t reg, uint8_t val);
 void opl2_fast_render16(opl2_fast_t *chip, int16_t out[OPL2F_BLOCK_SAMPLES]);
 
-#endif /* PY32VOX_OPL2_FAST_H */
+#endif /* SND2LPT_OPL2_FAST_H */

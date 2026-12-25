@@ -1,6 +1,6 @@
 /* Copyright 2026 (c) Ilya Maslennikov aka xrip (https://xrip.ru) */
-#ifndef PY32VOX_SID_SYNTH_H
-#define PY32VOX_SID_SYNTH_H
+#ifndef SND2LPT_SID_SYNTH_H
+#define SND2LPT_SID_SYNTH_H
 
 #include <stdint.h>
 
@@ -53,4 +53,4 @@ void    sid_synth_reset(sid_synth_t *s);
 void    sid_synth_write(sid_synth_t *s, uint8_t reg, uint8_t val);
 int16_t sid_synth_sample(sid_synth_t *s);
 
-#endif /* PY32VOX_SID_SYNTH_H */
+#endif /* SND2LPT_SID_SYNTH_H */

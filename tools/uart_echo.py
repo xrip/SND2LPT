@@ -31,7 +31,7 @@ def build():
     syms = {
         a[2]: int(a[0], 16)
         for line in sp.check_output(
-            ["arm-none-eabi-nm", fw / "py32vox.elf"], text=True
+            ["arm-none-eabi-nm", fw / "SND2LPT.elf"], text=True
         ).splitlines()
         if len(a := line.split()) == 3
     }
@@ -63,7 +63,7 @@ def build():
             "-ffreestanding",
             "-ffunction-sections",
             "-fdata-sections",
-            "-DPY32VOX_BENCH=1",
+            "-DSND2LPT_BENCH=1",
             *flags,
             "-Ipy32",
             "-nostdlib",
@@ -138,11 +138,11 @@ def upload():
     print("PID 0440")
     release_bin = probe.with_suffix(".release.bin")
     sp.run(
-        ["arm-none-eabi-objcopy", "-O", "binary", fw / "py32vox.elf", release_bin],
+        ["arm-none-eabi-objcopy", "-O", "binary", fw / "SND2LPT.elf", release_bin],
         check=True,
     )
     expected = release_bin.read_bytes()
-    if expected != (fw / "py32vox.bin").read_bytes():
+    if expected != (fw / "SND2LPT.bin").read_bytes():
         raise RuntimeError("ELF/BIN mismatch")
     for i in range(0, len(expected), 256):
         if read(0x8000000 + i, 256) != expected[i : i + 256].ljust(256, b"\xff"):

@@ -27,6 +27,21 @@ typedef struct {
 
 typedef struct {
     volatile uint32_t ACR;
+    uint32_t          RES0;
+    volatile uint32_t KEYR;
+    uint32_t          RES1;
+    volatile uint32_t SR;
+    volatile uint32_t CR;
+    uint32_t          RES2[58];
+    volatile uint32_t TS0;
+    volatile uint32_t TS1;
+    volatile uint32_t TS2P;
+    volatile uint32_t TPS3;
+    volatile uint32_t TS3;
+    volatile uint32_t PERTPE;
+    volatile uint32_t SMERTPE;
+    volatile uint32_t PRGTPE;
+    volatile uint32_t PRETPE;
 } py32_flash_t;
 
 typedef struct {
@@ -102,6 +117,17 @@ typedef struct {
 #define PY32_NVIC_IPR(n)    (*(volatile uint32_t *)(0xE000E400u + ((uint32_t)(n) * 4u)))
 #define PY32_SCB_VTOR       (*(volatile uint32_t *)0xE000ED08u)
 #define PY32_SCB_AIRCR      (*(volatile uint32_t *)0xE000ED0Cu)
+
+/* PY32F003 FLASH keys and control/status bits (from py32f003x8.h). */
+#define PY32_FLASH_KEY1         0x45670123u
+#define PY32_FLASH_KEY2         0xCDEF89ABu
+#define PY32_FLASH_SR_EOP       (1u << 0)
+#define PY32_FLASH_SR_WRPERR    (1u << 4)
+#define PY32_FLASH_SR_BSY       (1u << 16)
+#define PY32_FLASH_CR_PG        (1u << 0)
+#define PY32_FLASH_CR_PER       (1u << 1)
+#define PY32_FLASH_CR_PGSTRT    (1u << 19)
+#define PY32_FLASH_CR_LOCK      (1u << 31)
 
 /* NVIC IRQ numbers used on PY32F003x8. */
 #define PY32_IRQ_EXTI0_1    5u

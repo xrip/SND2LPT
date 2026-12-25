@@ -137,3 +137,63 @@
   #parts { max-height: none; }
   #shellRows, #pcbRows { grid-template-columns: 1fr; }
 }
+
+.sideTabs {
+  position: sticky; top: -16px; background: var(--bar); z-index: 1;
+  display: flex; padding: 6px 0; margin-bottom: 5px; gap: 4px;
+  border-bottom: 1px solid var(--border);
+}
+#view3d .sideTabs button { flex: 1; font-weight: 600; }
+#view3d #bomList button {
+  width: 100%; display: flex; gap: 7px; align-items: center; text-align: left;
+  white-space: normal; padding: 8px 6px;
+}
+#bomList b { width: 34px; color: #79dfa1; font: bold 13px monospace; }
+#view3d #picked, #view3d #bomList button[aria-pressed="true"] { background: #563919; color: #ffdaa4; }
+#view3d #picked {
+  position: absolute; left: 50%; transform: translateX(-50%); bottom: 76px;
+  max-width: 90%; white-space: normal; border: 1px solid #fdb367; font-weight: 700;
+}
+#bomList [aria-pressed="true"] b { color: #ffb251; }
+@media (max-width:760px) {
+  .sideTabs { top: -6px; }
+  #bomList:not([hidden]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #view3d #bomList button { padding: 6px 3px; gap: 2px; font-size: 11px; }
+  #bomList b { width: 28px; }
+  #view3d #picked { bottom: 54px; }
+}
+@media (max-height:520px) and (orientation:landscape) {
+  #bomList:not([hidden]) { grid-template-columns: 1fr; }
+}
+#parts { scroll-padding-top: 50px; }
+
+#chip {
+  color: #79dfa1;
+  background: #101820;
+  border: 1px solid #416455;
+  border-radius: 6px;
+  padding: 6px 8px;
+  font: 600 13px system-ui, sans-serif;
+  cursor: pointer;
+}
+#chip:focus-visible { outline: 2px solid #79dfa1; }
+@media (max-width: 760px) {
+  #chip { padding: 4px; font-size: 12px; }
+}
+
+#parts .drawings { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+#parts .drawings a { display: inline; }
+#schematic img + img { margin-top: 20px; }
+
+@media (max-width: 760px) {
+  header { gap: 5px; }
+  header .brand { margin-right: auto; font-size: 13px; }
+}
+@media (min-width:761px) and (max-width:1150px) {
+  header .repo { display: none; }
+}
+@media (min-width:761px) and (max-width:925px) {
+  header .brand svg { display: none; }
+  header { gap: 5px; padding-inline: 8px; }
+  button.tab { padding-inline: 6px; }
+}

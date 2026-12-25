@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23171e26'/%3E%3Cpath d='M6 13v6m5-11v16m5-20v24m5-18v12m5-9v6' stroke='%2379dfa1' stroke-width='3'/%3E%3C/svg%3E">
-  <title>py32vox — Web UART ISP Flasher</title>
+  <title>SND2LPT — Web UART ISP Flasher</title>
   <style>
     :root {
       --bg: #0f1419;
@@ -216,25 +216,25 @@
         <rect width="32" height="32" rx="6" fill="#0f1419"/>
         <path d="M6 13v6m5-11v16m5-20v24m5-18v12m5-9v6" stroke="#79dfa1" stroke-width="3"/>
       </svg>
-      <span>py32vox</span>
+      <span>SND2LPT</span>
     </a>
     <nav class="nav-links">
-      <a href="viewer.html">3D Viewer</a>
-      <a href="ibom.html">Interactive BOM</a>
-      <a href="https://github.com/xrip/py32vox">GitHub</a>
+      <a href="viewer.html?chip=py32">3D Viewer</a>
+      <a href="universal/py32/ibom.html">Interactive BOM</a>
+      <a href="https://github.com/xrip/SND2LPT">GitHub</a>
     </nav>
   </header>
 
   <main>
     <div>
       <h1>PY32F003 Web UART Flasher</h1>
-      <p class="subtitle">Flash, verify, and boot py32vox firmware directly from Chrome, Edge, or Opera over Web Serial (115200 8E1).</p>
+      <p class="subtitle">Use Chrome, Edge or Opera with Web Serial (115200 8E1). This UART flasher supports only PY32F003. PCB header J4 uses TX 1, RX 2, +5 V 3, GND 4 and BOOT 6. For CH32V003, use WCH-LinkE and SWIO.</p>
     </div>
 
     <div id="unsupported" class="card err-box">
       <strong>Web Serial API is not available in this browser.</strong>
       Open this page in Chrome, Edge, or Opera over HTTPS, or use the CLI flasher
-      <code>python tools/py32_flash.py COM4 build/release/py32vox.bin</code>.
+      <code>python tools/py32_flash.py COM4 build/release/SND2LPT.bin</code>.
     </div>
 
     <div class="card warn-box">
@@ -247,7 +247,7 @@
       <h2>1. Prepare the board</h2>
       <ol class="steps">
         <li>Connect <code>GND</code>, adapter <code>RX</code> to <code>J4 TX (PA2)</code>, and adapter <code>TX</code> to <code>J4 RX (PA3)</code>.</li>
-        <li>Hold the <code>MODE / BOOT0</code> button (<code>PF4</code>) while applying power (or pulsing <code>NRST</code>), then release it.</li>
+        <li>Connect J4 pin 6 to pin 3. Apply power. Disconnect the link after reset.</li>
         <li>Click <strong>Connect &amp; Flash</strong> and select your USB-UART adapter.</li>
       </ol>
     </div>
@@ -256,7 +256,7 @@
       <h2>2. Firmware image</h2>
       <div class="fw-row">
         <div class="fw-meta">
-          <div id="fw-name">Loading bundled <code>py32vox.bin</code>...</div>
+          <div id="fw-name">Loading bundled <code>firmware/SND2LPT.BIN</code>...</div>
           <div id="fw-hash" class="hash"></div>
         </div>
         <div class="btn-row">
@@ -387,19 +387,19 @@
     async function loadBundledFirmware() {
       firmware = null;
       updateControls();
-      elFwName.textContent = "Loading bundled py32vox.bin...";
+      elFwName.textContent = "Loading bundled firmware/SND2LPT.BIN...";
       elFwHash.textContent = "";
       try {
-        const res = await fetch("py32vox.bin", { cache: "no-cache" });
+        const res = await fetch("firmware/SND2LPT.BIN", { cache: "no-cache" });
         if (!res.ok) {
-          throw new Error(`HTTP ${res.status} loading py32vox.bin`);
+          throw new Error(`HTTP ${res.status} loading firmware/SND2LPT.BIN`);
         }
         const buf = new Uint8Array(await res.arrayBuffer());
-        await setFirmware("py32vox.bin (latest)", buf);
+        await setFirmware("firmware/SND2LPT.BIN (latest)", buf);
       } catch (err) {
         firmware = null;
         updateControls();
-        elFwName.textContent = `Could not load py32vox.bin (${err.message}). Load a local .bin file instead.`;
+        elFwName.textContent = `Could not load firmware/SND2LPT.BIN (${err.message}). Load a local .bin file instead.`;
       }
     }
 

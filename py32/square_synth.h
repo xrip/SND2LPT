@@ -1,6 +1,6 @@
 /* Copyright 2026 (c) Ilya Maslennikov aka xrip (https://xrip.ru) */
-#ifndef PY32VOX_SQUARE_SYNTH_H
-#define PY32VOX_SQUARE_SYNTH_H
+#ifndef SND2LPT_SQUARE_SYNTH_H
+#define SND2LPT_SQUARE_SYNTH_H
 
 #include <stdint.h>
 
@@ -65,4 +65,4 @@ void cms_synth_reset(cms_synth_t *c);
 void cms_synth_write(cms_synth_t *c, uint8_t chip_idx, uint8_t is_addr, uint8_t data);
 void cms_synth_sample(cms_synth_t *c, int16_t *out_l, int16_t *out_r);
 
-#endif /* PY32VOX_SQUARE_SYNTH_H */
+#endif /* SND2LPT_SQUARE_SYNTH_H */

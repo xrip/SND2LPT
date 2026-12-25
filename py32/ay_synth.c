@@ -39,6 +39,25 @@ static inline int16_t ay_sat_s16(int32_t x) {
     return (int16_t)x;
 }
 
+#ifndef __arm__
+static inline uint32_t ay_mul4(uint32_t a, uint32_t b) {
+    uint32_t acc = 0u;
+    if (b & 1u) { acc += a; }
+    if (b & 2u) { acc += a << 1; }
+    if (b & 4u) { acc += a << 2; }
+    if (b & 8u) { acc += a << 3; }
+    return acc;
+}
+#endif
+
+static inline uint32_t ay_scale_pan(uint32_t amp, uint32_t pan) {
+#ifdef __arm__
+    return ((amp * (pan & 0x000F000Fu)) >> 3) & 0x1FFF1FFFu;
+#else
+    return ((ay_mul4(amp, pan >> 16) >> 3) << 16) | (ay_mul4(amp, pan) >> 3);
+#endif
+}
+
 /* Bit 31 marks envelope channels. Only those need a multiply at sample time. */
 static void update_mix(ay8930_chip_t *c, unsigned ch) {
     uint32_t pan = c->pan_l[ch] | ((uint32_t)c->pan_r[ch] << 16);
@@ -48,7 +67,7 @@ static void update_mix(ay8930_chip_t *c, unsigned ch) {
         c->mix[ch] = pan | 0x80000000u;
     } else {
         uint32_t amp = ay_is_expanded(c) ? k_ay_vol32[reg & 31u] : k_ay_vol16[reg & 15u];
-        c->mix[ch] = ((amp * pan) >> 3) & 0x1FFF1FFFu;
+        c->mix[ch] = ay_scale_pan(amp, pan);
     }
 }
 
@@ -107,6 +126,7 @@ void ay_synth_reset(ay_synth_t *s) {
     s->pcm_sample = 0x80u;
 }
 
+#if defined(__arm__) || defined(AY_REFERENCE)
 /* Store ceil(65536 / period) - 1 so period one fits in 16 bits.
  * For cnt < 256 and period <= 112, rounding the Q16 reciprocal up
  * adds less than 1/period to the quotient. Truncation is exact. */
@@ -121,6 +141,7 @@ const uint16_t k_ay_recip[] = {
 };
 #undef AY_RECIP8
 #undef AY_RECIP
+#endif
 
 static void ay_write_reg(ay8930_chip_t *c, uint8_t r, uint8_t v, uint8_t is_csm) {
     if ((r & 0x0Fu) == 13u) {
@@ -139,7 +160,9 @@ static void ay_write_reg(ay8930_chip_t *c, uint8_t r, uint8_t v, uint8_t is_csm)
         uint8_t hi = (uint8_t)(c->regs[(ch << 1) + 1u] & (ay_is_expanded(c) ? 0xFFu : 0x0Fu));
         uint16_t period = (uint16_t)(c->regs[ch << 1] | ((uint16_t)hi << 8));
         c->tone[ch].period = period;
+#if defined(__arm__) || defined(AY_REFERENCE)
         c->tone[ch].reciprocal = period <= 112u ? (uint16_t)(k_ay_recip[period] + 1u) : 0u;
+#endif
         break;
     }
     case 8u:
@@ -224,18 +247,46 @@ static inline void ay_rng_tick(ay8930_chip_t *c) {
 }
 
 #if !defined(__arm__) || defined(AY_REFERENCE)
-static inline uint32_t ay_steps(uint32_t cnt, uint32_t period) {
-    if (cnt < 256u && period <= 112u) {
-        return (cnt * (k_ay_recip[period] + 1u)) >> 16;
-    }
-    if (cnt < 2u * period) {
+static inline uint32_t ay_divmod(uint32_t *cnt_io, uint32_t period) {
+    uint32_t cnt = *cnt_io;
+    if (cnt < (period << 1)) {
+        *cnt_io = cnt - period;
         return 1u;
     }
-    /* A register write can reduce the period while the counter is high. */
-    return cnt / period;
+    if (period == 1u) {
+        *cnt_io = 0u;
+        return cnt;
+    }
+    /* Binary shift-subtract returns quotient and remainder with no MUL or DIV. */
+    uint32_t q = 0u;
+    uint32_t bit = 1u;
+    uint32_t d = period;
+    uint32_t half = cnt >> 1;
+    while (d <= half) {
+        d <<= 1;
+        bit <<= 1;
+    }
+    while (bit != 0u) {
+        if (cnt >= d) {
+            cnt -= d;
+            q |= bit;
+        }
+        d >>= 1;
+        bit >>= 1;
+    }
+    *cnt_io = cnt;
+    return q;
 }
 
+static inline uint32_t ay_steps(uint32_t cnt, uint32_t period) {
+    return ay_divmod(&cnt, period);
+}
+
+#ifdef __arm__
 __attribute__((section(".ramfunc"), noinline))
+#else
+__attribute__((noinline))
+#endif
 static void ay_step_env(ay_env_t *e, uint32_t ticks) {
     uint32_t cnt = e->count + ticks;
     uint32_t per = (e->period == 0u) ? 1u : (uint32_t)e->period;
@@ -243,14 +294,14 @@ static void ay_step_env(ay_env_t *e, uint32_t ticks) {
         e->count = cnt;
         return;
     }
-    uint32_t steps = ay_steps(cnt, per);
+    uint32_t steps = ay_divmod(&cnt, per);
     uint32_t phase = (uint32_t)e->step - steps;
     if (e->hold && steps > (uint32_t)e->step) {
         e->holding = 1u;
         e->count = 0u;
         phase = 32u; /* A held envelope crosses exactly one boundary. */
     } else {
-        e->count = cnt - steps * per;
+        e->count = cnt;
     }
     if (e->alt && (phase & 32u)) {
         e->attack ^= 31u;
@@ -344,31 +395,25 @@ static uint32_t ay_chip_step_mix(ay8930_chip_t *c, uint32_t ticks) {
         uint32_t cnt = t->count + increment;
         uint32_t per = t->period ? t->period : 1u;
         if (cnt >= per) {
-            uint32_t steps = ay_steps(cnt, per);
-            cnt -= steps * per;
+            uint32_t steps = ay_divmod(&cnt, per);
             uint32_t dpos = (t->duty_pos - steps) & 31u;
             t->duty_pos = (uint8_t)dpos;
-            t->output = expanded
-                ? (uint8_t)((k_ay_duty[t->duty] >> dpos) & 1u)
-                : (uint8_t)(dpos & 1u);
+            t->output = (uint8_t)((c->waveform[ch] >> dpos) & 1u);
         }
         t->count = cnt;
 
         if (((mixer | t->output) & 9u) != 9u) {
             continue;
         }
-        uint32_t vreg = c->regs[8u + ch];
-        uint32_t amp;
-        if (expanded) {
-            uint32_t lvl = (vreg & 0x20u) ? c->env[ch].vol : (vreg & 0x1Fu);
-            amp = k_ay_vol32[lvl];
+        uint32_t m = c->mix[ch];
+        if ((m & 0x80000000u) == 0u) {
+            sum += m;
         } else {
-            uint32_t lvl = (vreg & 0x10u) ? (c->env[0].vol >> 1) : (vreg & 0x0Fu);
-            amp = k_ay_vol16[lvl];
+            uint32_t amp = expanded
+                ? k_ay_vol32[c->env[ch].vol]
+                : k_ay_vol16[c->env[0].vol >> 1];
+            sum += ay_scale_pan(amp, m);
         }
-        /* Both products fit in 16 bits. Mask out the bits that cross lanes. */
-        uint32_t pan = c->pan_l[ch] | ((uint32_t)c->pan_r[ch] << 16);
-        sum += ((amp * pan) >> 3) & 0x1FFF1FFFu;
     }
 
     return sum;
@@ -406,7 +451,8 @@ void ay_synth_sample(ay_synth_t *s, int16_t *out_l, int16_t *out_r) {
     s->dc_l += ((raw_l << 10) - s->dc_l) >> 10;
     s->dc_r += ((raw_r << 10) - s->dc_r) >> 10;
 
-    int32_t dac = ((int32_t)s->pcm_sample - 128) * 96;
+    int32_t pcm = (int32_t)s->pcm_sample - 128;
+    int32_t dac = (pcm << 6) + (pcm << 5);
     *out_l = ay_sat_s16((raw_l - (s->dc_l >> 10)) + dac);
     *out_r = ay_sat_s16((raw_r - (s->dc_r >> 10)) + dac);
 }

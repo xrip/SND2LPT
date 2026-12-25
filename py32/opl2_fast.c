@@ -6,8 +6,12 @@
 
 #include <stddef.h>
 #include "opl2_fast.h"
-#include "py32vox_config.h"
+#include "py32_config.h"
+#ifdef OPL2_COMPACT_TABLES
+#include "wf_rom_compact.h"
+#else
 #include "wf_rom.h"
+#endif
 
 typedef struct {
     opl2f_op_t *mod;
@@ -45,8 +49,25 @@ _Static_assert(offsetof(opl2_add_args_t, inc)     == 8u,  "add_args.inc offset")
 _Static_assert(offsetof(opl2_add_args_t, fb_sh)   == 12u, "add_args.fb_sh offset");
 #endif
 
+#if defined(__riscv) && defined(OPL2_COMPACT_TABLES)
+_Static_assert(offsetof(opl2f_op_t, phase) == 0u,  "opl2f_op_t.phase offset");
+_Static_assert(offsetof(opl2f_op_t, out)   == 26u, "opl2f_op_t.out offset");
+_Static_assert(offsetof(opl2f_op_t, prout) == 28u, "opl2f_op_t.prout offset");
+_Static_assert(offsetof(opl2f_op_t, wf)    == 42u, "opl2f_op_t.wf offset");
+_Static_assert(offsetof(opl2_fm_args_t, mod)      == 0u,  "args.mod offset");
+_Static_assert(offsetof(opl2_fm_args_t, car)      == 4u,  "args.car offset");
+_Static_assert(offsetof(opl2_fm_args_t, env_pack) == 8u,  "args.env_pack offset");
+_Static_assert(offsetof(opl2_fm_args_t, inc_m)    == 12u, "args.inc_m offset");
+_Static_assert(offsetof(opl2_fm_args_t, inc_c)    == 16u, "args.inc_c offset");
+_Static_assert(offsetof(opl2_fm_args_t, fb_sh)    == 20u, "args.fb_sh offset");
+extern void opl2_fm_ch16_rv32(const opl2_fm_args_t *args, int32_t *mix,
+                              const uint16_t *logsin_q, const int16_t *exprom_inv);
+#endif
+
+#ifdef __arm__
 extern void opl2_fm_ch16_m0(const opl2_fm_args_t *args, int32_t *mix, const int16_t *exprom_inv);
 extern void opl2_op_add16_m0(const opl2_add_args_t *args, int32_t *mix, const int16_t *exprom_inv);
+#endif
 
 extern void *memset(void *dst, int c, size_t n);
 
@@ -54,9 +75,11 @@ extern void *memset(void *dst, int c, size_t n);
 #define EG_MAX_VAL    (511u << EG_FRAC_BITS)
 #define EG_SILENT_VAL (496u << EG_FRAC_BITS)
 
-/* 512 B bitwise-inverted exp table (~exprom) in 0-WS .data SRAM for branchless Thumb-1 eval. */
+/* 512 B bitwise-inverted exp table (~exprom). Keep in Flash when compact to save SRAM. */
 #define INV(x) ((int16_t)~(uint16_t)(x))
+#ifndef OPL2_COMPACT_TABLES
 __attribute__((section(".data.opl2_exprom")))
+#endif
 static const int16_t k_exprom_inv[256] = {
     INV(0xff4), INV(0xfea), INV(0xfde), INV(0xfd4), INV(0xfc8), INV(0xfbe), INV(0xfb4), INV(0xfa8),
     INV(0xf9e), INV(0xf92), INV(0xf88), INV(0xf7e), INV(0xf72), INV(0xf68), INV(0xf5c), INV(0xf52),
@@ -109,12 +132,25 @@ static const int8_t k_ad_ch_op[0x20] = {
     12, 14, 16, 13, 15, 17, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1
 };
 
-/* Scale native 49,716 Hz rate/phase step to 32,000 Hz (x1.55469, +1.1 cents). */
-static inline uint32_t scale_49k_to_32k(uint32_t x) {
-    return x + (x >> 1) + ((x * 14u) >> 8);
+#ifdef OPL2_SAMPLE_RATE_24K
+#define OPL2_BLOCKS_PER_SEC 1500u
+#define OPL2_RHY_LFSR_STEPS 4u
+/* Scale native 49,716 Hz rate/phase step to 24,000 Hz (x2.07129, -0.18 cents). */
+static inline uint32_t scale_49k_to_out(uint32_t x) {
+    return (x << 1) + (x >> 4) + (x >> 7) + (x >> 10);
 }
+#else
+#define OPL2_BLOCKS_PER_SEC 2000u
+#define OPL2_RHY_LFSR_STEPS 3u
+/* Scale native 49,716 Hz rate/phase step to 32,000 Hz (x1.55469, +1.1 cents). */
+static inline uint32_t scale_49k_to_out(uint32_t x) {
+    /* Multiply by 14 via shifts to avoid __mulsi3 on RV32EC. */
+    uint32_t x14 = (x << 4) - (x << 1);
+    return x + (x >> 1) + (x14 >> 8);
+}
+#endif
 
-#ifdef OPL2_REFERENCE
+#if defined(OPL2_REFERENCE) || defined(OPL2_COMPACT_TABLES)
 static uint32_t calc_block_rate(uint8_t raw_rate, uint8_t ksv, uint8_t ksr) {
     if (raw_rate == 0u) {
         return 0u;
@@ -126,7 +162,7 @@ static uint32_t calc_block_rate(uint8_t raw_rate, uint8_t ksv, uint8_t ksr) {
     }
     uint32_t hi = r >> 2;
     uint32_t lo = r & 3u;
-    return scale_49k_to_32k((4u + lo) << hi);
+    return scale_49k_to_out((4u + lo) << hi);
 }
 
 #else
@@ -153,7 +189,7 @@ static void op_update_ksl(opl2f_op_t *op, const opl2f_ch_t *ch) {
 }
 
 static void op_update_rates(opl2f_op_t *op, const opl2f_ch_t *ch) {
-#ifdef OPL2_REFERENCE
+#if defined(OPL2_REFERENCE) || defined(OPL2_COMPACT_TABLES)
     op->atk_step = calc_block_rate(op->ar, ch->ksv, op->ksr);
     op->dec_step = calc_block_rate(op->dr, ch->ksv, op->ksr);
     op->rel_step = calc_block_rate(op->rr, ch->ksv, op->ksr);
@@ -165,10 +201,41 @@ static void op_update_rates(opl2f_op_t *op, const opl2f_ch_t *ch) {
 #endif
 }
 
+#ifdef OPL2_COMPACT_TABLES
+static uint32_t mul_shift_add(uint32_t a, uint32_t b) {
+    uint32_t acc = 0u;
+    while (b != 0u) {
+        if (b & 1u) { acc += a; }
+        a <<= 1;
+        b >>= 1;
+    }
+    return acc;
+}
+#endif
+
+static inline int32_t opl2_vib_delta(int32_t vbase, uint8_t mult) {
+#ifdef OPL2_COMPACT_TABLES
+    uint32_t mag = (vbase < 0) ? (uint32_t)(-vbase) : (uint32_t)vbase;
+    int32_t dv = (int32_t)(mul_shift_add(mag, k_mult[mult]) >> 1);
+    if (vbase < 0) { dv = -dv; }
+#else
+    int32_t dv = (vbase * (int32_t)k_mult[mult]) >> 1;
+#endif
+#ifdef OPL2_SAMPLE_RATE_24K
+    return dv << 1;
+#else
+    return dv + (dv >> 1);
+#endif
+}
+
 static void op_update_inc(opl2f_op_t *op, const opl2f_ch_t *ch) {
     uint32_t base = (((uint32_t)ch->fnum << ch->block) >> 1);
+#ifdef OPL2_COMPACT_TABLES
+    uint32_t inc = mul_shift_add(base, k_mult[op->mult]) >> 1;
+#else
     uint32_t inc = (base * k_mult[op->mult]) >> 1;
-    op->phase_inc = scale_49k_to_32k(inc);
+#endif
+    op->phase_inc = scale_49k_to_out(inc);
 }
 
 static void op_key_on(opl2_fast_t *chip, uint32_t ch_idx, opl2f_op_t *op, uint8_t mask) {
@@ -229,7 +296,11 @@ void opl2_fast_reset(opl2_fast_t *chip) {
     chip->vib_shift = 1u;
     for (uint32_t c = 0u; c < 9u; ++c) {
         for (uint32_t i = 0u; i < 2u; ++i) {
+#ifdef OPL2_COMPACT_TABLES
+            chip->ch[c].op[i].wf = 0u;
+#else
             chip->ch[c].op[i].wf_ptr = logsin_wf[0];
+#endif
             chip->ch[c].op[i].eg_val = EG_MAX_VAL;
             chip->ch[c].op[i].eg_state = OPL2F_EG_OFF;
         }
@@ -299,7 +370,11 @@ void opl2_fast_write(opl2_fast_t *chip, uint8_t reg, uint8_t val) {
             if (sl == 15u) {
                 sl = 31u;
             }
+#ifdef OPL2_COMPACT_TABLES
+            op->sl = (uint8_t)sl;
+#else
             op->sl_val = (sl << 4) << EG_FRAC_BITS;
+#endif
             op->rr = val & 0x0Fu;
             op_update_rates(op, ch);
         }
@@ -365,7 +440,11 @@ void opl2_fast_write(opl2_fast_t *chip, uint8_t reg, uint8_t val) {
         int8_t co = k_ad_ch_op[reg & 0x1Fu];
         if (co >= 0 && chip->wfe) {
             opl2f_op_t *op = &chip->ch[co >> 1].op[co & 1];
+#ifdef OPL2_COMPACT_TABLES
+            op->wf = val & 3u;
+#else
             op->wf_ptr = logsin_wf[val & 3u];
+#endif
         }
         break;
     }
@@ -376,15 +455,22 @@ void opl2_fast_write(opl2_fast_t *chip, uint8_t reg, uint8_t val) {
 }
 
 /* Advance operator envelope by 1 block (16 samples) and return pre-shifted env << 3. */
+#ifdef __arm__
 __attribute__((section(".ramfunc")))
+#endif
 static inline uint32_t step_env_block(opl2f_op_t *op, uint32_t trem_val) {
     uint32_t eg = op->eg_val;
     uint8_t st = op->eg_state;
 
     if (st == OPL2F_EG_DECAY) {
         eg += op->dec_step;
-        if (eg >= op->sl_val) {
-            eg = op->sl_val;
+#ifdef OPL2_COMPACT_TABLES
+        uint32_t sl_thresh = (uint32_t)op->sl << (EG_FRAC_BITS + 4u);
+#else
+        uint32_t sl_thresh = op->sl_val;
+#endif
+        if (eg >= sl_thresh) {
+            eg = sl_thresh;
             op->eg_state = op->sustain ? OPL2F_EG_SUSTAIN : OPL2F_EG_RELEASE;
         }
         op->eg_val = eg;
@@ -401,7 +487,11 @@ static inline uint32_t step_env_block(opl2f_op_t *op, uint32_t trem_val) {
         /* 2 sub-steps per 16-sample block track the true YM3812 exponential attack curve. */
         uint32_t half_step = (op->atk_step + 1u) >> 1;
         for (uint32_t s = 0u; s < 2u; ++s) {
+#ifdef OPL2_COMPACT_TABLES
+            uint32_t dec = mul_shift_add(half_step, (eg >> EG_FRAC_BITS) + 1u) >> 3;
+#else
             uint32_t dec = (((eg >> EG_FRAC_BITS) + 1u) * half_step) >> 3;
+#endif
             if (dec >= eg) {
                 eg = 0u;
                 op->eg_state = OPL2F_EG_DECAY;
@@ -416,9 +506,8 @@ static inline uint32_t step_env_block(opl2f_op_t *op, uint32_t trem_val) {
     return ((eg >> EG_FRAC_BITS) + op->tl_ksl + (op->am ? trem_val : 0u)) << 3;
 }
 
-/* Fast log-sine + ~exprom lookup for rhythm mode (k_exprom_inv in 0-WS SRAM). */
-static inline int32_t op_lookup(const uint16_t *wf_ptr, uint32_t phase_idx, uint32_t env_sh3) {
-    uint16_t wf = wf_ptr[phase_idx & 0x3FFu];
+/* Fast log-sine + ~exprom lookup. */
+static inline int32_t op_eval_wf(uint16_t wf, uint32_t env_sh3) {
     uint32_t lvl = (wf & 0x7FFFu) + env_sh3;
     if (lvl >= 0x0C00u) {
         return 0;
@@ -426,6 +515,94 @@ static inline int32_t op_lookup(const uint16_t *wf_ptr, uint32_t phase_idx, uint
     int32_t inv_mag = (int32_t)k_exprom_inv[lvl & 0xFFu] >> (lvl >> 8);
     return (wf & 0x8000u) ? inv_mag : ~inv_mag;
 }
+
+#ifdef OPL2_COMPACT_TABLES
+static inline int32_t op_lookup_op(const opl2f_op_t *op, uint32_t phase_idx, uint32_t env_sh3) {
+    return op_eval_wf(opl2_wf_eval(op->wf, phase_idx), env_sh3);
+}
+#else
+static inline int32_t op_lookup_op(const opl2f_op_t *op, uint32_t phase_idx, uint32_t env_sh3) {
+    return op_eval_wf(op->wf_ptr[phase_idx & 0x3FFu], env_sh3);
+}
+#endif
+
+#if !defined(__arm__) && !(defined(__riscv) && defined(OPL2_COMPACT_TABLES))
+__attribute__((noinline))
+static void opl2_fm_ch16_c(const opl2_fm_args_t *args, int32_t *mix) {
+    opl2f_op_t *mod = args->mod;
+    opl2f_op_t *car = args->car;
+    uint32_t env_m = args->env_pack & 0xFFFFu;
+    uint32_t env_c = args->env_pack >> 16;
+    uint32_t ph_m = mod->phase;
+    uint32_t ph_c = car->phase;
+    uint32_t inc_m = args->inc_m;
+    uint32_t inc_c = args->inc_c;
+    uint32_t fb_sh = args->fb_sh;
+
+    if (env_m >= 0x0C00u) {
+        ph_m += inc_m << 4;
+        for (uint32_t i = 0u; i < OPL2F_BLOCK_SAMPLES; ++i) {
+            mix[i] += op_lookup_op(car, ph_c >> 9, env_c);
+            ph_c += inc_c;
+        }
+    } else if (fb_sh == 0u) {
+        for (uint32_t i = 0u; i < OPL2F_BLOCK_SAMPLES; ++i) {
+            int32_t m = op_lookup_op(mod, ph_m >> 9, env_m);
+            ph_m += inc_m;
+            mix[i] += op_lookup_op(car, (ph_c >> 9) + (uint32_t)m, env_c);
+            ph_c += inc_c;
+        }
+    } else {
+        int32_t o0 = mod->out;
+        int32_t o1 = mod->prout;
+        for (uint32_t i = 0u; i < OPL2F_BLOCK_SAMPLES; ++i) {
+            uint32_t mp = (ph_m >> 9) + (uint32_t)((o0 + o1) >> fb_sh);
+            int32_t m = op_lookup_op(mod, mp, env_m);
+            ph_m += inc_m;
+            o1 = o0;
+            o0 = m;
+            mix[i] += op_lookup_op(car, (ph_c >> 9) + (uint32_t)m, env_c);
+            ph_c += inc_c;
+        }
+        mod->out = (int16_t)o0;
+        mod->prout = (int16_t)o1;
+    }
+    mod->phase = ph_m;
+    car->phase = ph_c;
+}
+#endif
+
+#ifndef __arm__
+__attribute__((noinline))
+static void opl2_op_add16_c(const opl2_add_args_t *args, int32_t *mix) {
+    opl2f_op_t *op = args->op;
+    uint32_t env_sh3 = args->env_sh3;
+    uint32_t ph = op->phase;
+    uint32_t inc = args->inc;
+    uint32_t fb_sh = args->fb_sh;
+
+    if (fb_sh == 0u) {
+        for (uint32_t i = 0u; i < OPL2F_BLOCK_SAMPLES; ++i) {
+            mix[i] += op_lookup_op(op, ph >> 9, env_sh3);
+            ph += inc;
+        }
+    } else {
+        int32_t o0 = op->out;
+        int32_t o1 = op->prout;
+        for (uint32_t i = 0u; i < OPL2F_BLOCK_SAMPLES; ++i) {
+            uint32_t p = (ph >> 9) + (uint32_t)((o0 + o1) >> fb_sh);
+            int32_t v = op_lookup_op(op, p, env_sh3);
+            ph += inc;
+            o1 = o0;
+            o0 = v;
+            mix[i] += v;
+        }
+        op->out = (int16_t)o0;
+        op->prout = (int16_t)o1;
+    }
+    op->phase = ph;
+}
+#endif
 
 /* Rhythm mode (channels 6..8) stays in Flash to preserve SRAM stack headroom. */
 __attribute__((noinline))
@@ -460,9 +637,8 @@ static void render_rhythm16(opl2_fast_t *chip, uint32_t trem, int32_t *mix) {
     int32_t bd_o1 = bd_m->prout;
 
     for (uint32_t i = 0u; i < OPL2F_BLOCK_SAMPLES; ++i) {
-        /* Advance the 23-bit YM3812 LFSR by 27 steps (3x9 parallel) per 32 kHz sample.
-         * This matches 18 steps/sample at 49.7 kHz (18 * 49716 / 32000 = 27.97). */
-        for (uint32_t step = 0u; step < 3u; ++step) {
+        /* Advance the 23-bit YM3812 LFSR in 9-bit parallel steps to match 49.7 kHz rate. */
+        for (uint32_t step = 0u; step < OPL2_RHY_LFSR_STEPS; ++step) {
             uint32_t fb = ((n >> 14) ^ n) & 0x1FFu;
             n = (n >> 9) | (fb << 14);
         }
@@ -485,29 +661,29 @@ static void render_rhythm16(opl2_fast_t *chip, uint32_t trem, int32_t *mix) {
                     mp += (uint32_t)((bd_o0 + bd_o1) >> bd_fb_sh);
                 }
                 bd_o1 = bd_o0;
-                bd_o0 = op_lookup(bd_m->wf_ptr, mp, env_bd_m);
+                bd_o0 = op_lookup_op(bd_m, mp, env_bd_m);
                 bdm = bd_o0;
             }
             bd_m->phase += bd_m->phase_inc;
             uint32_t ph = (bd_c->phase >> 9) + (chip->ch[6].con ? 0u : (uint32_t)bdm);
             bd_c->phase += bd_c->phase_inc;
-            mix[i] += op_lookup(bd_c->wf_ptr, ph, env_bd_c) * 2;
+            mix[i] += op_lookup_op(bd_c, ph, env_bd_c) << 1;
         }
         if (env_hh < 0x0C00u) {
             uint32_t ph = (rm_xor << 9) | ((rm_xor ^ (n & 1u)) ? 0xD0u : 0x34u);
-            mix[i] += op_lookup(hh->wf_ptr, ph, env_hh) * 2;
+            mix[i] += op_lookup_op(hh, ph, env_hh) << 1;
         }
         if (env_sd < 0x0C00u) {
             uint32_t ph = (hh_b8 << 9) | ((hh_b8 ^ (n & 1u)) << 8);
-            mix[i] += op_lookup(sd->wf_ptr, ph, env_sd) * 2;
+            mix[i] += op_lookup_op(sd, ph, env_sd) << 1;
         }
         if (env_tt < 0x0C00u) {
-            mix[i] += op_lookup(tt->wf_ptr, tt->phase >> 9, env_tt) * 2;
+            mix[i] += op_lookup_op(tt, tt->phase >> 9, env_tt) << 1;
             tt->phase += tt->phase_inc;
         }
         if (env_tc < 0x0C00u) {
             uint32_t ph = (rm_xor << 9) | 0x100u;
-            mix[i] += op_lookup(tc->wf_ptr, ph, env_tc) * 2;
+            mix[i] += op_lookup_op(tc, ph, env_tc) << 1;
         }
     }
     bd_m->out = (int16_t)bd_o0;
@@ -522,13 +698,13 @@ void opl2_fast_render16(opl2_fast_t *chip, int16_t out[OPL2F_BLOCK_SAMPLES]) {
         mix[i] = 0;
     }
 
-    /* Update LFOs once per 16-sample block (2000 blocks/s at 32 kHz).
+    /* Update LFOs once per 16-sample block.
      * Tremolo: 49716 / 64 = 776.8 steps/s (210 steps = 3.70 Hz).
      * Vibrato: 49716 / 1024 = 48.55 steps/s (8 steps = 6.07 Hz).
      */
     chip->trem_acc = (uint16_t)(chip->trem_acc + 777u);
-    if (chip->trem_acc >= 2000u) {
-        chip->trem_acc = (uint16_t)(chip->trem_acc - 2000u);
+    if (chip->trem_acc >= OPL2_BLOCKS_PER_SEC) {
+        chip->trem_acc = (uint16_t)(chip->trem_acc - OPL2_BLOCKS_PER_SEC);
         uint8_t tp = (uint8_t)(chip->trem_pos + 1u);
         if (tp >= 210u) { tp = 0u; }
         chip->trem_pos = tp;
@@ -536,8 +712,8 @@ void opl2_fast_render16(opl2_fast_t *chip, int16_t out[OPL2F_BLOCK_SAMPLES]) {
         chip->trem_val = (uint8_t)(tri >> chip->trem_shift);
     }
     chip->vib_acc = (uint16_t)(chip->vib_acc + 49u);
-    if (chip->vib_acc >= 2000u) {
-        chip->vib_acc = (uint16_t)(chip->vib_acc - 2000u);
+    if (chip->vib_acc >= OPL2_BLOCKS_PER_SEC) {
+        chip->vib_acc = (uint16_t)(chip->vib_acc - OPL2_BLOCKS_PER_SEC);
         chip->vib_pos = (uint8_t)((chip->vib_pos + 1u) & 7u);
     }
 
@@ -579,27 +755,33 @@ void opl2_fast_render16(opl2_fast_t *chip, int16_t out[OPL2F_BLOCK_SAMPLES]) {
             if (vpos & 4u) { range = -range; }
             int32_t vbase = (range << ch->block) >> 1;
             if (mod->vib) {
-                int32_t dv = (vbase * (int32_t)k_mult[mod->mult]) >> 1;
-                inc_m = (uint32_t)((int32_t)inc_m + dv + (dv >> 1));
+                inc_m = (uint32_t)((int32_t)inc_m + opl2_vib_delta(vbase, mod->mult));
             }
             if (car->vib) {
-                int32_t dv = (vbase * (int32_t)k_mult[car->mult]) >> 1;
-                inc_c = (uint32_t)((int32_t)inc_c + dv + (dv >> 1));
+                inc_c = (uint32_t)((int32_t)inc_c + opl2_vib_delta(vbase, car->mult));
             }
         }
 
         if (ch->con) {
             if (env_m < 0x0C00u) {
                 opl2_add_args_t a = { mod, env_m, inc_m, ch->fb ? (9u - ch->fb) : 0u };
+#ifdef __arm__
                 opl2_op_add16_m0(&a, mix, k_exprom_inv);
+#else
+                opl2_op_add16_c(&a, mix);
+#endif
             } else {
-                mod->phase += inc_m * OPL2F_BLOCK_SAMPLES;
+                mod->phase += inc_m << 4;
             }
             if (env_c < 0x0C00u) {
                 opl2_add_args_t a = { car, env_c, inc_c, 0u };
+#ifdef __arm__
                 opl2_op_add16_m0(&a, mix, k_exprom_inv);
+#else
+                opl2_op_add16_c(&a, mix);
+#endif
             } else {
-                car->phase += inc_c * OPL2F_BLOCK_SAMPLES;
+                car->phase += inc_c << 4;
             }
         } else if (env_c < 0x0C00u) {
             opl2_fm_args_t args = {
@@ -610,10 +792,16 @@ void opl2_fast_render16(opl2_fast_t *chip, int16_t out[OPL2F_BLOCK_SAMPLES]) {
                 .inc_c = inc_c,
                 .fb_sh = ch->fb ? (9u - ch->fb) : 0u
             };
+#ifdef __arm__
             opl2_fm_ch16_m0(&args, mix, k_exprom_inv);
+#elif defined(__riscv) && defined(OPL2_COMPACT_TABLES)
+            opl2_fm_ch16_rv32(&args, mix, k_logsin_q, k_exprom_inv);
+#else
+            opl2_fm_ch16_c(&args, mix);
+#endif
         } else {
-            mod->phase += inc_m * OPL2F_BLOCK_SAMPLES;
-            car->phase += inc_c * OPL2F_BLOCK_SAMPLES;
+            mod->phase += inc_m << 4;
+            car->phase += inc_c << 4;
         }
     }
 
