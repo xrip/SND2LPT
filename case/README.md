@@ -20,7 +20,7 @@ Both MCU variants use the same tray and lid. The case fits the 41.5 × 39 × 1.6
 
 1. Disconnect all cables.
 2. Use a plastic pick to press the two tabs through the windows on one side.
-3. Lift that edge slightly. Release the other two tabs and remove the tray.
+3. Lift that edge slightly. Release the other two tabs. Remove the tray.
 
 The plastic body measures 43.3 × 46.5 × 17.15 mm. The DB25 flange and audio jack extend beyond the body. The [mechanical checks](../pcb/README.md#layout-and-checks) use nominal dimensions. Check the printed parts with your actual connectors.
 

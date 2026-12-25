@@ -11,7 +11,7 @@ SND2LPT STATUS | UNLOAD | LIST | HELP
 SND2LPT [LPT1|LPT2|LPT3|ADDRxxx] FLASH <FILE.BIN>
 ```
 
-LPT1 is the default. Use `LPT2` or `LPT3` for another BIOS port. Use `ADDR378` to specify the physical LPT address in hexadecimal. `PORTxxx` sets the emulated sound card address. A bare hexadecimal number also works.
+LPT1 is the default. Use `LPT2` or `LPT3` for another BIOS port. Use `ADDR378` to specify the physical LPT address in hexadecimal. `PORTxxx` sets the I/O address of the emulated sound card. A bare hexadecimal number also works.
 
 ```bat
 SND2LPT LPT1 OPL2
@@ -66,7 +66,7 @@ BUSY and PE share PA14. DIAG cannot detect a swap between these two wires. A mis
 
 ## MT-32 program mapping
 
-MIDI starts in General MIDI mode. The prefix `F0 41 xx 16 12` selects approximate GM instruments for subsequent MT-32 Program Change messages. The default pitch bend range changes from 2 to 12 semitones. The parser ignores custom timbre data and checksums.
+MIDI starts in General MIDI mode. The prefix `F0 41 xx 16 12` selects approximate GM instruments for later MT-32 Program Change messages. The default pitch-bend range changes from 2 to 12 semitones. The parser ignores custom timbre data and checksums.
 
 GS (`F0 41 xx 42 12`), GM On (`F0 7E xx 09 01`), GM2 On (`F0 7E xx 09 03`) and the MPU reset command restore GM mapping. Here `xx` is the device ID.
 
@@ -74,7 +74,7 @@ GS (`F0 41 xx 42 12`), GM On (`F0 7E xx 09 01`), GM2 On (`F0 7E xx 09 03`) and t
 
 Use this command only on a board that already has a compatible LPT loader. For a blank chip, use [PY32 UART](../README.md#install-py32-firmware) or [CH32 SWIO](../README.md#install-ch32-firmware). See the [DOS update procedure](../README.md#update-firmware-from-dos) for files, commands and recovery.
 
-The command uses the eight data lines, INIT and ACK. The MCU reports the target and page size. The loader checks each page after writing it. PY32 uses 128-byte pages. CH32 uses 64-byte pages.
+The command uses the eight data lines, INIT and ACK. The MCU reports the target and page size. The loader checks each written page. PY32 uses 128-byte pages. CH32 uses 64-byte pages.
 
 | Message | Action |
 | --- | --- |

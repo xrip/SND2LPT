@@ -18,6 +18,6 @@ The DIAG test runs the DOS utility and the PY32 firmware with a simulated cable.
 
 The FLASH test runs SND2LPT.COM against a simulated loader. It checks the four application images, page checksums, image rejection and the final restart reply. It does not write to a physical device.
 
-Build all CH32 presets separately. The Arm tests do not execute RISC-V instructions. For measured workloads, see the [PY32 results](../docs/LPT_STRESS.md) and [CH32 results](../ch32/README.md#measurements).
+Build all CH32 presets separately. The Arm tests do not execute RISC-V instructions. For measured workloads, see [Performance](../README.md#performance) and [LPT load measurements](../docs/LPT_STRESS.md).
 
-For hardware checks, follow the [PCB instructions](../pcb/README.md). The [bench branch](https://github.com/xrip/SND2LPT/tree/bench) contains the separate PY32 diagnostic build. Disconnect the DB25 before running a bench test.
+For hardware checks, follow the [PCB instructions](../pcb/README.md). The [bench branch](https://github.com/xrip/SND2LPT/tree/bench) contains the separate PY32 diagnostic build. Disconnect the DB25 before you run a bench test.

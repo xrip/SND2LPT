@@ -16,11 +16,11 @@ To edit the design, extract [SND2LPT-KiCad.zip](https://github.com/xrip/SND2LPT/
 
 | KiCad variant | PY32 | CH32 |
 | --- | --- | --- |
-| Fit | U1, PY32F003F18P6TU on front | U2, CH32V003F4P6 on back |
+| Install | U1, PY32F003F18P6TU on front | U2, CH32V003F4P6 on back |
 | Leave empty | U2 | U1, R3, R4 |
 | Status | Install R3 and R4 for BUSY and PE | ACK only. Select Stereo and FTL manually. |
 | MCU side | [Front](../docs/renders/top.png) | [Back](../docs/renders/bottom.png) |
-| Software | [PY32 firmware](../README.md#install-py32-firmware) | [CH32 firmware editions](../ch32/README.md) |
+| Software | [PY32 firmware](../README.md#install-py32-firmware) | [CH32 firmware editions](../README.md#install-ch32-firmware) |
 
 The [shared BOM](../docs/bom.csv) lists the quantity for each variant. A zero means leave the footprint empty. The [interactive BOM](https://xrip.github.io/SND2LPT/docs/ibom.html) shows one variant at a time.
 
@@ -44,7 +44,7 @@ Disconnect all cables before you solder. Use the [parts list](../docs/bom.csv) f
 
 ### Capacitor dimensions
 
-C5, C6 and C7 use the same hybrid footprint. For through-hole assembly, use radial capacitors with a body diameter of 5 mm or less. The two 0.8 mm holes have a center spacing of **5.08 mm**. For capacitors with 2.50 mm lead spacing, form the leads before soldering. Support the leads during bending to protect the seal.
+C5, C6 and C7 use the same hybrid footprint. For through-hole assembly, use radial capacitors with a body diameter of 5 mm or less. The two 0.8 mm holes have a center spacing of **5.08 mm**. For capacitors with 2.50 mm lead spacing, form the leads before you solder them. Support the leads when you bend them to protect the seal.
 
 The [STEP model](SND2LPT.3dshapes/CP_Radial_D5.0mm_P5.08mm.step) shows a 6.5 mm body with 2 mm below it for the bends. The total height above the PCB is 8.5 mm. The lid allows 9.35 mm nominally. Check the assembled height and tolerances of the actual part. The model represents a generic capacitor. To regenerate it, run `python pcb/capacitor.py` with CadQuery 2.8.0.
 
@@ -56,7 +56,7 @@ A 47 µF capacitor can cause a current surge when you connect USB power. The [US
 
 ## Programming and recovery
 
-The square pad marks J4 pin 1. **Disconnect the DB25 before you connect a programmer.** Supply the board through J2. Leave the programmer power lead disconnected. Never supply power through BOOT or a signal pin.
+The square pad marks J4 pin 1. **Disconnect the DB25 before you connect a programmer.** Supply 5 V through J2. Leave the programmer power lead disconnected. Never supply power through BOOT or a signal pin.
 
 | J4 | Mark | PY32 | CH32 |
 | --- | --- | --- | --- |
@@ -67,7 +67,7 @@ The square pad marks J4 pin 1. **Disconnect the DB25 before you connect a progra
 | 5 | SWIO | Leave open | PD1 to WCH-LinkE |
 | 6 | BOOT | PF4, active high | PA2, active low in the VOXF loader |
 
-Use [UART for PY32](../README.md#install-py32-firmware) or [SWIO for CH32](../README.md#install-ch32-firmware). J4 has no reset pin. Disconnect the programmer and leave BOOT open for normal operation.
+Use [UART for PY32](../README.md#install-py32-firmware) or [SWIO for CH32](../README.md#install-ch32-firmware). J4 has no reset pin. Disconnect the programmer. Leave BOOT open for normal operation.
 
 For [updates from DOS](../README.md#update-firmware-from-dos), connect only the LPT cable and the J2 supply.
 
