@@ -1,10 +1,10 @@
 # SND2LPT PCB
 
-[KiCad project](SND2LPT.kicad_pro) · [Schematic](SND2LPT.kicad_sch) · [PCB](SND2LPT.kicad_pcb) · [Circuit PDF](../docs/universal/universal.pdf) · [Pin map](../docs/universal/pinout.svg) · [Case](../case/print.3mf)
+[KiCad project](SND2LPT.kicad_pro) · [Schematic](SND2LPT.kicad_sch) · [PCB](SND2LPT.kicad_pcb) · [Circuit PDF](../docs/schematic.pdf) · [Pin map](../docs/pinout.svg) · [Case](../case/print.3mf)
 
 Both variants use the same 41.5 × 39.0 mm board. Use two copper layers and 1.6 mm FR-4. Keep the project libraries next to the KiCad files.
 
-**Install one MCU only.** U1 and U2 share the data bus, control signals, supply, reset, boot contact and PWM outputs. If you fit both chips, their outputs can drive the same wire to opposite levels.
+**Install one MCU only.** U1 and U2 share signal lines. If you install both chips, their outputs can drive the same line to opposite levels.
 
 ## Select the assembly
 
@@ -12,25 +12,29 @@ Both variants use the same 41.5 × 39.0 mm board. Use two copper layers and 1.6 
 | --- | --- | --- |
 | Fit | U1, PY32F003F18P6TU on front | U2, CH32V003F4P6 on back |
 | Leave empty | U2 | U1, R3, R4 |
-| Status | Fit R3 and R4, 330 Ω each, for automatic detection | ACK only. Select Stereo and FTL manually. |
-| Front | [![PY32 front](../docs/universal/py32/top.png)](../docs/universal/py32/top.png) | [![CH32 front](../docs/universal/ch32/top.png)](../docs/universal/ch32/top.png) |
-| Back | [![PY32 back](../docs/universal/py32/bottom.png)](../docs/universal/py32/bottom.png) | [![CH32 back](../docs/universal/ch32/bottom.png)](../docs/universal/ch32/bottom.png) |
-| Parts | [CSV](../docs/universal/py32/bom.csv) · [Interactive BOM](../docs/universal/py32/ibom.html) | [CSV](../docs/universal/ch32/bom.csv) · [Interactive BOM](../docs/universal/ch32/ibom.html) |
+| Status | Install R3 and R4 for BUSY and PE | ACK only. Select Stereo and FTL manually. |
+| MCU side | [Front](../docs/renders/top.png) | [Back](../docs/renders/bottom.png) |
 | Software | [PY32 firmware](../README.md#install-py32-firmware) | [CH32 firmware editions](../ch32/README.md) |
+
+The [shared BOM](../docs/bom.csv) lists the quantity for each variant. A zero means leave the footprint empty. The [interactive BOM](https://xrip.github.io/SND2LPT/docs/ibom.html) shows one variant at a time.
 
 Select PY32 or CH32 in KiCad 10 before you export the bill of materials (BOM). Use the same variant for the placement file and assembly model. Exclude parts marked DNP (do not populate). The default population matches PY32. Both variants use the same copper and drill files.
 
 ## Assemble the board
 
-1. Check the chip marking against the table. Locate the correct footprint on the board.
-2. Align the dot on the chip with the pin 1 triangle. Solder the MCU to that footprint.
-3. Fit C7 (47 µF) beside J2. Align its positive lead with the plus mark. See the [USB supply check](#usb-supply-check).
-4. Fit a 100 nF capacitor at C1 for MCU supply decoupling. Fit another at C2 for reset.
-5. Fit 1 kΩ resistors at R1 and R2. For automatic detection on PY32, fit 330 Ω resistors at R3 and R4.
-6. Fit 10 nF capacitors at C3 and C4. Fit 10 µF capacitors at C5 and C6. Align the positive leads with the plus marks.
-7. Fit J1 across the PCB edge. Pins 1–13 go on the front. Pins 14–25 go on the back.
-8. Fit one USB power connector at J2. Fit the stereo jack at J3.
-9. Fit a 2.54 mm header at J4 or use temporary contacts. Check for shorts between +5 V and ground before you apply power.
+Disconnect all cables before you solder. Use the [parts list](../docs/bom.csv) for your MCU.
+
+1. Check the MCU marking and the side of the board against the table.
+2. Align the pin 1 dot with the triangle. Solder the MCU. Check adjacent pins for solder bridges.
+3. Install R1 and R2 (1 kΩ each).
+4. For PY32 only, install R3 and R4 (330 Ω each). Without them, automatic detection and the full diagnostic test cannot work.
+5. Install C1 and C2 (100 nF each). Install C3 and C4 (10 nF each).
+6. Install C5 and C6 (10 µF each). Install C7 (47 µF) beside J2. Align each positive lead with the plus mark.
+7. Install the male DB25 at J1 across the board edge. Solder pins 1–13 on the front and pins 14–25 on the back.
+8. Install the USB-C power module at J2 and the stereo jack at J3.
+9. Install a six-pin 2.54 mm header at J4 or use temporary contacts.
+10. Check for a short between +5 V and ground. Correct any short before you apply power.
+11. Program the MCU. Use the [J4 pin table](#programming-and-recovery) and the instructions for your MCU.
 
 ### Capacitor dimensions
 
@@ -57,20 +61,9 @@ The square pad marks J4 pin 1. **Disconnect the DB25 before you connect a progra
 | 5 | SWIO | Leave open | PD1 to WCH-LinkE |
 | 6 | BOOT | PF4, active high | PA2, active low in the VOXF loader |
 
-### PY32 UART programming
+Use [UART for PY32](../README.md#install-py32-firmware) or [SWIO for CH32](../ch32/README.md#initial-programming-with-wch-linke). J4 has no reset pin. Disconnect the programmer and leave BOOT open for normal operation.
 
-1. Connect a UART adapter with compatible signal levels. Use the TX, RX and ground connections in the table.
-2. Connect J4 pin 6 to pin 3 before you apply power.
-3. Apply power to reset the MCU. The universal header has no NRST pin.
-4. Disconnect the link after reset. Follow the [UART flashing instructions](../README.md#install-py32-firmware).
-
-### CH32 programming
-
-Use SWIO for initial programming and recovery. The VOXF bootloader checks PA2 only when it runs. Connect J4 pin 6 to pin 4 to request recovery when the loader starts. This link alone cannot start the bootloader. Use SWIO if the application cannot start it.
-
-### Normal operation
-
-Disconnect the programmer before you connect the LPT host. Leave pin 6 open. Use the DOS utility to select the mode. Use [SND2LPT FLASH](../README.md#update-firmware-from-dos) for LPT updates with compatible firmware.
+For [updates from DOS](../README.md#update-firmware-from-dos), connect only the LPT cable and the J2 supply.
 
 ### Manual entry for PY32 diagnostics
 
@@ -103,19 +96,18 @@ These distances do not predict the analog noise floor.
 
 KiCad 10.0.9 reported no ERC violations, DRC violations, unconnected pads or schematic mismatches. The two STEP assemblies clear the case. The nominal gap below U2 is 1.215 mm. J4 has 0.815 mm above the modeled pins. Check the physical parts before a production run.
 
-The universal prototype still needs physical tests. Check power, reset, programming and the DB25 connection first. Compare both audio channels at idle and during heavy LPT traffic.
+The prototype still needs physical tests. Check power, reset, programming and the DB25 connection first. Compare both audio channels at idle and during heavy LPT traffic.
 
 ## Regenerate the files
 
-Create the `build` directory first. Run KiCad 10 from the repository root. Use the project libraries in this directory. Do not export an unfiltered assembly with both chips installed.
+Create the `build` directory first. Run KiCad 10 from the repository root. The shared viewer needs all footprints, including DNP parts. Export its model without a variant filter.
 
 ```sh
 kicad-cli sch erc --exit-code-violations -o build/erc.txt pcb/SND2LPT.kicad_sch
 kicad-cli pcb drc --refill-zones --schematic-parity --exit-code-violations -o build/drc.txt pcb/SND2LPT.kicad_pcb
-kicad-cli sch export bom --variant PY32 --exclude-dnp -o docs/universal/py32/bom.csv pcb/SND2LPT.kicad_sch
-kicad-cli sch export bom --variant CH32 --exclude-dnp -o docs/universal/ch32/bom.csv pcb/SND2LPT.kicad_sch
+kicad-cli pcb export glb --force --include-tracks --include-pads --include-zones --include-silkscreen --include-soldermask -o build/SND2LPT.glb pcb/SND2LPT.kicad_pcb
 ```
 
-Use `--variant PY32` or `--variant CH32` for the KiCad renders. For STEP and GLB, use `--no-dnp` and check the references against the corresponding CSV. Include tracks, pads, zones, silkscreen and solder mask in each GLB. Keep the default origin. Save each model as `board.glb` in the same directory as its CSV.
+Export one InteractiveHtmlBom file to `docs/ibom.html` with all 17 components. Include tracks and zones. Keep the default origin. Check the two quantity columns in `docs/bom.csv` against the named KiCad variants.
 
-For InteractiveHtmlBom, select the matching KiCad variant. Exclude U2 for PY32 or U1, R3 and R4 for CH32. The viewer packer adds the script that sends row selections to the 3D viewer. Regenerate the [case renders](../case/README.md) after you change the models. Then run `python tools/pack_viewer.py`.
+Follow the [render and export instructions](../case/README.md#regenerate-the-case) to update the images, interactive BOM and viewer.

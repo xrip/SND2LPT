@@ -23,7 +23,7 @@ SND2LPT UNLOAD
 
 ## Firmware updates
 
-Use [the DOS update procedure](../README.md#update-firmware-from-dos). For example, `SND2LPT FLASH CH32OPL2.BIN` installs the CH32 OPL2 edition through LPT1. Use an application image for the installed chip. The DOS command cannot install the CH32 bootloader.
+Follow the [DOS update procedure](../README.md#update-firmware-from-dos) for image files, commands and recovery.
 
 The command uses the eight data lines, INIT and ACK. The MCU reports the target and page size. The loader checks each page after writing it. PY32 uses 128-byte pages. CH32 uses 64-byte pages.
 
@@ -61,7 +61,7 @@ SOFTMPU.EXE /MPU:330 /OUTPUT:LPT1
 
 Stop playback. Reduce the volume. Disconnect the programmer before you connect the LPT port.
 
-- **Both chips**. Run `SND2LPT PINS` to drive one output high at a time. Measure the DB25 pin relative to ground. Press a key to advance. Press Esc to finish. On CH32, use the [pin map](../docs/universal/pinout.svg) instead of the PY32 GPIO labels.
+- **Both chips**. Run `SND2LPT PINS` to drive one output high at a time. Measure the DB25 pin relative to ground. Press a key to advance. Press Esc to finish. On CH32, use the [pin map](../docs/pinout.svg) instead of the PY32 GPIO labels.
 - **PY32 only**. Run `SND2LPT DIAG` to check the 12 inputs and three status connections. The test interrupts playback. After the test, DOS requests the resident driver mode or OPL2 if the port has no driver.
 
 | Result | Meaning |
@@ -74,7 +74,7 @@ Stop playback. Reduce the volume. Disconnect the programmer before you connect t
 | Lost echo | The board stopped responding. Check the connections. |
 | No echo | DOS tries basic checks with Stereo, Tandy and FTL. These checks return error level 1 even if all three respond. |
 
-If a wiring fault blocks entry, use [manual entry on the PY32 PCB](../pcb/README.md#manual-entry-for-py32-diagnostics). On the PY32 perfboard, hold MODE for two seconds after startup. Release MODE. Run `SND2LPT DIAG` within ten seconds.
+If a wiring fault blocks entry, use [manual entry on the PY32 PCB](../pcb/README.md#manual-entry-for-py32-diagnostics).
 
 BUSY and PE share PA14. DIAG cannot detect a swap between these two wires. A missing R3 or R4 causes a missing return path. The test cannot check individual ground wires, audio quality or timing under load.
 

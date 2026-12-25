@@ -138,28 +138,6 @@
   #shellRows, #pcbRows { grid-template-columns: 1fr; }
 }
 
-.diy {
-  --bar: #171e26;
-  --border: #2a3441;
-  margin: 0;
-  height: 100dvh;
-  display: flex;
-  flex-direction: column;
-  background: #0f1419;
-  color: #e6edf3;
-  font: 14px system-ui, sans-serif;
-}
-.diy * { box-sizing: border-box; }
-.diy main { flex: 1; min-height: 0; }
-.diy #view3d { height: 100%; }
-.diy header, .diy nav { display: flex; align-items: center; gap: 18px; }
-.diy header { background: var(--bar); padding: 13px 18px; border-bottom: 1px solid var(--border); }
-.diy strong { font-size: 17px; color: #79dfa1; }
-.diy strong span { color: #f4f7fc; font-weight: 500; }
-.diy nav { margin-left: auto; }
-.diy header small { color: #a7b8c9; }
-.diy header a { color: #ced9e6; text-decoration: none; font-size: 13px; }
-.diy header a:hover { color: #79dfa1; }
 .sideTabs {
   position: sticky; top: -16px; background: var(--bar); z-index: 1;
   display: flex; padding: 6px 0; margin-bottom: 5px; gap: 4px;
@@ -171,7 +149,6 @@
   white-space: normal; padding: 8px 6px;
 }
 #bomList b { width: 34px; color: #79dfa1; font: bold 13px monospace; }
-#bomList small { display: block; font: 11px monospace; color: #9eafc5; margin-top: 3px; }
 #view3d #picked, #view3d #bomList button[aria-pressed="true"] { background: #563919; color: #ffdaa4; }
 #view3d #picked {
   position: absolute; left: 50%; transform: translateX(-50%); bottom: 76px;
@@ -179,10 +156,6 @@
 }
 #bomList [aria-pressed="true"] b { color: #ffb251; }
 @media (max-width:760px) {
-  .diy header { padding: 9px; }
-  .diy header small { display: none; }
-  .diy nav { gap: 10px; }
-  .diy header a { font-size: 12px; }
   .sideTabs { top: -6px; }
   #bomList:not([hidden]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #view3d #bomList button { padding: 6px 3px; gap: 2px; font-size: 11px; }
@@ -193,10 +166,6 @@
   #bomList:not([hidden]) { grid-template-columns: 1fr; }
 }
 #parts { scroll-padding-top: 50px; }
-@media (max-width: 360px) {
-  .diy header, .diy nav { gap: 8px; }
-  .diy strong { font-size: 14px; white-space: nowrap; }
-}
 
 #chip {
   color: #79dfa1;
@@ -210,10 +179,6 @@
 #chip:focus-visible { outline: 2px solid #79dfa1; }
 @media (max-width: 760px) {
   #chip { padding: 4px; font-size: 12px; }
-  header #otherBoard { display: inline; margin-left: auto; font-size: 12px; }
-  .diy header { flex-wrap: wrap; gap: 6px; }
-  .diy nav { flex-wrap: wrap; gap: 8px; }
-  .diy header strong { font-size: 14px; }
 }
 
 #parts .drawings { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -221,15 +186,14 @@
 #schematic img + img { margin-top: 20px; }
 
 @media (max-width: 760px) {
-  body:not(.diy) header { gap: 5px; }
-  body:not(.diy) header .brand { margin-right: auto; font-size: 13px; }
-  body:not(.diy) header #otherBoard { display: none; }
+  header { gap: 5px; }
+  header .brand { margin-right: auto; font-size: 13px; }
 }
 @media (min-width:761px) and (max-width:1150px) {
-  header .repo:not(#otherBoard) { display: none; }
+  header .repo { display: none; }
 }
 @media (min-width:761px) and (max-width:925px) {
-  header #otherBoard, header .brand svg { display: none; }
-  body:not(.diy) header { gap: 5px; padding-inline: 8px; }
+  header .brand svg { display: none; }
+  header { gap: 5px; padding-inline: 8px; }
   button.tab { padding-inline: 6px; }
 }

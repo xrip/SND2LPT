@@ -158,7 +158,6 @@
       <button class="tab" data-tab="renders">3D Renders</button>
     </nav>
     <div class="spacer"></div>
-    <a id="otherBoard" class="repo" href="../diy/viewer.html">DIY viewer</a>
     <a class="repo" href="../">README</a>
     <a class="repo" data-asset="ibom.html" target="_blank" rel="noopener">Open iBOM Fullscreen</a>
     <a class="repo" href="https://github.com/xrip/SND2LPT" target="_blank" rel="noopener">GitHub</a>
@@ -196,7 +195,7 @@
         <div class="group-title">Electronics</div>
         <div id="pcbRows"></div>
         <p class="hint">Drag to orbit · Scroll to zoom<br>Right-drag to pan</p>
-        <a data-asset="../case/print.3mf" download="universal.3mf">Download print plate ↓</a>
+        <a data-asset="../case/print.3mf" download="SND2LPT.3mf">Download print plate ↓</a>
       </aside>
     </section>
 
@@ -205,33 +204,37 @@
     </section>
 
     <section id="schematic" class="panel scroll-panel">
-      <a class="sublink" data-asset="universal/universal.svg" target="_blank" rel="noopener">Open schematic</a> &nbsp; · &nbsp; <a class="sublink" data-asset="universal/pinout.svg" target="_blank" rel="noopener">Pin map</a>
+      <a class="sublink" data-asset="schematic.svg" target="_blank" rel="noopener">Open schematic</a> &nbsp; · &nbsp; <a class="sublink" data-asset="pinout.svg" target="_blank" rel="noopener">Pin map</a>
       <div class="sch-wrap">
-        <img data-asset="universal/universal.svg" alt="KiCad schematic">
-        <img data-asset="universal/pinout.svg" alt="Pin map" loading="lazy">
+        <img data-asset="schematic.svg" alt="KiCad schematic">
+        <img data-asset="pinout.svg" alt="Pin map" loading="lazy">
       </div>
     </section>
 
     <section id="renders" class="panel scroll-panel">
       <div class="renders">
         <div class="card">
-          <img data-asset="hero.jpg" alt="Assembled board">
-          <p>Snap-fit enclosure</p>
+          <img data-asset="renders/hero.jpg" alt="Assembled board">
+          <p>Snap-fit enclosure · <span id="mcuLabel"></span></p>
+        </div>
+        <div class="card" data-chip="py32">
+          <img data-asset="renders/front.jpg" alt="Exploded assembly from the front">
+          <p>Front assembly · PY32</p>
+        </div>
+        <div class="card" data-chip="ch32">
+          <img data-asset="renders/back.jpg" alt="Exploded assembly from the back">
+          <p>Back assembly · CH32</p>
+        </div>
+        <div class="card" data-chip="py32">
+          <img data-asset="renders/top.png" alt="U1 and both status resistors">
+          <p>Front · U1 and R3/R4</p>
+        </div>
+        <div class="card" data-chip="ch32">
+          <img data-asset="renders/bottom.png" alt="U2 on the back">
+          <p>Back · U2</p>
         </div>
         <div class="card">
-          <img data-asset="exploded.jpg" alt="Exploded assembly">
-          <p>Exploded assembly</p>
-        </div>
-        <div class="card">
-          <img data-asset="top.png" alt="PCB top 3D render">
-          <p>Top view · DB25 pins 1–13 · <span id="mcuLabel"></span></p>
-        </div>
-        <div class="card">
-          <img data-asset="bottom.png" alt="PCB bottom 3D render">
-          <p>Bottom view · DB25 pins 14–25</p>
-        </div>
-        <div class="card">
-          <img data-asset="ports.jpg" alt="Audio jack and power connector">
+          <img data-asset="renders/ports.jpg" alt="Audio jack and power connector">
           <p>Connector side</p>
         </div>
       </div>
@@ -251,6 +254,7 @@
         tabs.forEach(b => b.classList.toggle('active', b === btn));
         panels.forEach(p => p.classList.toggle('active', p.id === target));
         if (target === 'ibom' && !ibomLoaded) {
+          ibomFrame.onload = () => ibomFrame.contentWindow.postMessage({snd2lptChip: chip.value}, '*');
           ibomFrame.src = boardAsset('ibom.html');
           ibomLoaded = true;
         }

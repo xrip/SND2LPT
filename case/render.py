@@ -1,5 +1,6 @@
 """Render the selected KiCad board with the shared enclosure in Blender 4.5."""
 
+import csv
 import json
 import math
 import sys
@@ -11,8 +12,10 @@ from mathutils import Vector
 ch32 = "--ch32" in sys.argv
 case = Path(__file__).resolve().parent
 docs = case.parent / "docs"
-out = docs / "universal" / ("ch32" if ch32 else "py32")
-model = out / "board.glb"
+out = docs / "renders"
+model = case.parent / "build" / "SND2LPT.glb"
+with (docs / "bom.csv").open() as src:
+    omitted = {row["Reference"] for row in csv.DictReader(src) if row["CH32" if ch32 else "PY32"] == "0"}
 placement = json.loads((case / "placement.json").read_text())
 b.ops.wm.read_factory_settings(use_empty=True)
 scene = b.context.scene
@@ -61,6 +64,9 @@ plane = b.context.object
 plane.data.materials.append(mat("surface", (0.093, 0.12, 0.16)))
 b.ops.import_scene.gltf(filepath=str(model))
 for o in b.context.selected_objects:
+    if o.name in omitted:
+        for child in [o, *o.children_recursive]:
+            child.hide_render = True
     if not o.parent:
         o.location *= 1000
         o.scale *= 1000
@@ -99,8 +105,9 @@ def shoot(name, offset, target, scale):
     b.ops.render.render(write_still=True)
 
 
-shoot("hero", (46, -80, 91), (16, -19.5, 3), 88)
-shoot("ports", (95, -36, 49), (16, -19.5, 3), 86)
+if not ch32:
+    shoot("hero", (46, -80, 91), (16, -19.5, 3), 88)
+    shoot("ports", (95, -36, 49), (16, -19.5, 3), 86)
 lid.location.z += 36
 base.location.z -= 15
 plane.location.z -= 15
@@ -108,6 +115,6 @@ if ch32:
     light((0, -62, -60), 45, 57000)
     plane.location.z = 60
     base.location.z -= 12
-    shoot("exploded", (55, -100, -47), (16, -19.5, 8), 128)
+    shoot("back", (55, -100, -47), (16, -19.5, 8), 128)
 else:
-    shoot("exploded", (59, -92, 49), (16, -19.5, 15), 114)
+    shoot("front", (59, -92, 49), (16, -19.5, 15), 114)

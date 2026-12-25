@@ -1,15 +1,17 @@
 # SND2LPT for CH32V003F4P6
 
-Fit U2 on the back of the [shared PCB](../pcb/README.md). Leave U1, R3 and R4 empty. The CH32 has 16 KiB of application flash and 2 KiB of SRAM. Choose one [application edition](../README.md#sound-modes). All three editions support the four DAC modes. None includes SID.
+The CH32 has 16 KiB of application flash and 2 KiB of SRAM. Choose one [application edition](../README.md#sound-modes). All three editions support the four DAC modes. None includes SID.
 
 ## Initial programming with WCH-LinkE
 
-1. Disconnect the DB25. Supply 5 V through J2. Leave the programmer power lead open.
-2. Connect programmer ground to J4 pin 4. Connect SWIO to J4 pin 5 (PD1). Leave BOOT open. The [perfboard](../diy/README.md) uses different contacts.
-3. Select RISC-V mode on WCH-LinkE. Check that the programmer detects CH32V003F4P6.
-4. For DOS updates, save the original system loader first. Install [CH32BOOT.BIN](../docs/firmware/CH32BOOT.BIN) in the 1,920-byte boot region at `0x1FFFF000`. This replaces the original loader. Skip this step if you only use SWIO.
-5. Write **one** application to user flash at `0x08000000`. Check the programming result. Reset the board.
-6. Disconnect the programmer before you connect the LPT host.
+1. Disconnect the DB25 and power. Leave the programmer power lead open.
+2. Connect programmer ground to [J4](../pcb/README.md#programming-and-recovery) pin 4. Connect SWIO to pin 5 (PD1). Leave BOOT open.
+3. Supply 5 V through J2. Select RISC-V mode on WCH-LinkE.
+4. Check that the programmer detects CH32V003F4P6.
+5. For DOS updates, back up the original loader. Stop if the backup fails.
+6. For DOS updates, write [CH32BOOT.BIN](../docs/firmware/CH32BOOT.BIN) to the 1,920-byte boot region at `0x1FFFF000`. This replaces the original loader.
+7. Write **one** application to user flash at `0x08000000`. Check the result.
+8. Reset the board. Disconnect the programmer before you connect the LPT host.
 
 The following [minichlink](https://github.com/cnlohr/ch32fun/tree/master/minichlink) example saves the loader, installs VOXF and selects OPL2. Use a programmer that supports the CH32V003 boot region. Keep the backup in a separate location. Stop if the backup or a write fails.
 
@@ -25,11 +27,11 @@ For another edition, use `CH32PSG.BIN` or `CH32MIDI.BIN` in the last command. Bu
 
 Use [SND2LPT FLASH](../README.md#update-firmware-from-dos) with a CH32 application image. The running application requests a software reset into the VOXF loader. The loader receives bytes on PC0–PC7 and uses INIT and ACK for timing. It checks each 64-byte page.
 
-If the loader starts, a low level on PA2 requests recovery. J4 pin 6 connects to PA2. Grounding PA2 alone cannot force a faulty application into the loader. Use SWIO if the application or loader stops responding.
+When the loader starts, a low level on PA2 requests recovery. Link J4 pin 6 to pin 4 for this purpose. This link alone cannot start the loader. Use SWIO if the application or loader stops responding.
 
 ## Wiring and checks
 
-Use the [pin map](../docs/universal/pinout.svg) and the [WCH package drawing](https://akizukidenshi.com/goodsaffix/CH32V003.pdf#page=12). VSS is pin 7, STROBE is pin 8 and VDD is pin 9. Data bits D0 through D7 use pins 10 through 17.
+Use the [pin map](../docs/pinout.svg) and the [WCH package drawing](https://akizukidenshi.com/goodsaffix/CH32V003.pdf#page=12). VSS is pin 7, STROBE is pin 8 and VDD is pin 9. Data bits D0 through D7 use pins 10 through 17.
 
 CH32 uses ACK on PA1. It does not drive BUSY or PE. Select Stereo-On-1 and FTL manually. Use `SND2LPT PINS` with a meter. Follow the DB25 numbers and the CH32 pin map. The GPIO labels on the DOS screen apply to PY32. Full `DIAG` echo requires PY32 firmware.
 

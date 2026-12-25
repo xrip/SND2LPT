@@ -6,18 +6,19 @@ SND2LPT connects a DOS parallel port to a stereo line input. One PCB accepts eit
 
 | PY32F003F18P6TU · U1 on the front | CH32V003F4P6 · U2 on the back |
 | --- | --- |
-| [![Front with U1](docs/universal/py32/top.png)](https://xrip.github.io/SND2LPT/docs/viewer.html?chip=py32) | [![Back with U2](docs/universal/ch32/bottom.png)](https://xrip.github.io/SND2LPT/docs/viewer.html?chip=ch32) |
-| [PY32 parts](docs/universal/py32/bom.csv) · [First installation](#install-py32-firmware) | [CH32 parts](docs/universal/ch32/bom.csv) · [First installation](ch32/README.md) |
+| [![Front with U1](docs/renders/top.png)](https://xrip.github.io/SND2LPT/docs/viewer.html?chip=py32) | [![Back with U2](docs/renders/bottom.png)](https://xrip.github.io/SND2LPT/docs/viewer.html?chip=ch32) |
+| [First installation](#install-py32-firmware) | [First installation](ch32/README.md) |
 
-[3D viewer and interactive BOM](https://xrip.github.io/SND2LPT/docs/viewer.html) · [PCB assembly](pcb/README.md) · [Schematic](docs/universal/universal.pdf) · [Pin map](docs/universal/pinout.svg) · [Case](case/README.md) · [Perfboard](diy/README.md)
+[3D viewer and interactive BOM](https://xrip.github.io/SND2LPT/docs/viewer.html) · [Parts list](docs/bom.csv) · [PCB assembly](pcb/README.md) · [Schematic](docs/schematic.pdf) · [Pin map](docs/pinout.svg) · [Case](case/README.md)
 
 ## Start here
 
-1. Assemble the [41.5 × 39 mm PCB](pcb/SND2LPT.kicad_pro) or use the [perfboard guide](diy/README.md). The two builds use different programming headers.
+1. Assemble the [41.5 × 39 mm PCB](pcb/README.md).
 2. Install the firmware for your MCU. Use [UART for PY32](#install-py32-firmware) or [SWIO for CH32](ch32/README.md).
 3. Disconnect the programmer. Connect the DB25 to a compatible LPT port. Supply 5 V through J2.
 4. Connect J3 to powered speakers or a line input. Start at low volume.
-5. Copy [SND2LPT.COM](dos/SND2LPT.COM) to the DOS PC. Run `SND2LPT LIST`. Select a mode that your firmware supports.
+5. Copy [SND2LPT.COM](dos/SND2LPT.COM) to the DOS PC. Run `SND2LPT LIST`.
+6. Select a [sound mode](#sound-modes) that your firmware supports. For example, run `SND2LPT COVOX` for LPT1.
 
 If you used the previous DOS driver, unload it with the old utility or restart DOS first. The new utility uses a different resident driver ID.
 
@@ -72,12 +73,13 @@ See the [DOS guide](dos/README.md) for port trapping, diagnostics, MIDI mapping 
 
 Use the [web flasher](https://xrip.github.io/SND2LPT/docs/flasher.html) or Python 3 with pyserial. The flasher erases the application flash. Save any firmware you need to keep first.
 
-1. Disconnect the DB25. The UART shares D2 and D3 with the LPT port.
-2. Check the [J4 pin order](pcb/README.md#programming-and-recovery). Connect ground, MCU TX to adapter RX and MCU RX to adapter TX.
-3. Use one 5 V supply. Leave the adapter power lead open when J2 supplies power. The adapter RX must tolerate 5 V. Its TX must supply at least 3.5 V for a logic high.
-4. Link PCB header J4 pin 6 to pin 3. On the PY32 perfboard, hold MODE instead.
-5. Apply power. Disconnect the link or release MODE after reset.
-6. Use the web flasher or run the following command. Replace COM4 with your serial port.
+**Disconnect the DB25 first.** The UART uses LPT data lines D2 and D3. The adapter RX input must tolerate 5 V. Its TX output must supply at least 3.5 V for a logic high.
+
+1. Disconnect power. Leave the adapter power lead open.
+2. Connect the adapter to [J4](pcb/README.md#programming-and-recovery). Connect ground to pin 4, RX to pin 1 and TX to pin 2.
+3. Connect J4 pin 6 to pin 3. Supply 5 V through J2.
+4. After reset, disconnect the link.
+5. Use the web flasher or run this command. Replace COM4 with your port.
 
 ```sh
 python tools/py32_flash.py COM4 docs/firmware/SND2LPT.BIN
@@ -116,7 +118,7 @@ Run the [host tests](tests/README.md). See [PY32 measurements](docs/LPT_STRESS.m
 
 ## View the assembly
 
-Open [the PCB viewer](https://xrip.github.io/SND2LPT/docs/viewer.html) or [the perfboard viewer](https://xrip.github.io/SND2LPT/diy/viewer.html). For offline use, open `docs/viewer.html` or `diy/viewer.html` from a local copy. Select the MCU in the header.
+Open [the PCB viewer](https://xrip.github.io/SND2LPT/docs/viewer.html). For offline use, open `docs/viewer.html` from a local copy of the repository. Select the MCU in the header.
 
 Select **PCB only** to see the populated side. Select a part in the BOM to highlight it. Click a component in 3D to find its row. Press Escape to clear the selection.
 

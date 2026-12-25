@@ -17,105 +17,72 @@ const planCamera = new OrthographicCamera(-50, 50, 50, -50, 1, 600);
 let camera = orbitCamera;
 const center = new Vector3(17, 4, 19.5);
 const views = {
-  home: [0.62, 0.93, 1], top: [0, 1, 0.0001], bottom: [0, -1, 0.0001],
+  home: [0.62, 0.93, 1], top: [0, 1, 0.0001], bottom: [0, -1, -0.0001],
   left: [-1, 0, 0], right: [1, 0, 0]
 };
 let renderer, controls, motion, pending, lastTime;
 
-const diy = document.body.classList.contains('diy');
 const chip = byId('chip');
-const ch32 = new URL(location.href).searchParams.get('chip') === 'ch32';
-const chipKey = ch32 ? 'ch32' : 'py32';
-const prefix = diy ? (ch32 ? 'ch32/' : '') : 'universal/' + chipKey + '/';
-const boardFile = prefix + 'board.glb';
-const mcuRef = !diy && ch32 ? 'U2' : 'U1';
+let ch32 = new URL(location.href).searchParams.get('chip') === 'ch32';
+let mcuRef = ch32 ? 'U2' : 'U1';
+let pendingRefs, pinned;
 const bom = new Map();
 const descriptions = {
-  [mcuRef]: ch32 ? 'CH32V003F4P6' : 'PY32F003F18P6TU', J1: 'DB25 male',
-  J2: diy ? '5 V input' : 'USB-C power', J3: diy ? 'Stereo header' : '3.5 mm stereo',
+  U1: 'PY32F003F18P6TU', U2: 'CH32V003F4P6', J1: 'DB25 male',
+  J2: 'USB-C power', J3: '3.5 mm stereo',
   J4: 'TX RX 5V G SWIO BOOT', R1: '1 kΩ · Left', R2: '1 kΩ · Right',
   R3: '330 Ω · BUSY', R4: '330 Ω · PE', C1: '100 nF · Supply', C2: '100 nF · Reset',
-  C3: '10 nF · Left', C4: '10 nF · Right', C5: '10 µF · Left', C6: '10 µF · Right'
+  C3: '10 nF · Left', C4: '10 nF · Right', C5: '10 µF · Left', C6: '10 µF · Right',
+  C7: '47 µF · USB supply'
 };
-if (ch32) {
-  delete descriptions.R3;
-  delete descriptions.R4;
-}
-if (!diy) {
-  views.bottom = [0, -1, -0.0001];
-  descriptions.C7 = '47 µF · USB supply';
-} else {
-  descriptions.J4 = ch32 ? 'SWIO / NRST' : 'UART / ISP';
-  descriptions.SW1 = ch32 ? 'MODE · GND' : 'MODE / BOOT0';
-  Object.assign(descriptions, {adapter: 'SSOP20 adapter', core: 'Perfboard'});
-  Object.assign(views, {bottom: [0, -1, -0.0001], left: [0, 0, -1], right: [0, 0, 1]});
-  center.set(20, 1, 23);
-}
 
 function boardAsset(path) {
-  const url = path.includes('/') ? path : prefix + path;
-  return window.packedAssets?.[url] ?? url;
+  const url = window.packedAssets?.[path] ?? path;
+  return path === 'ibom.html' ? url + '#' + chip.value : url;
+}
+
+function applyPopulation() {
+  ch32 = chip.value === 'ch32';
+  mcuRef = ch32 ? 'U2' : 'U1';
+  document.title = descriptions[mcuRef] + ' · PCB | SND2LPT';
+  for (const node of document.querySelectorAll('[data-asset]')) {
+    const key = node.tagName === 'IMG' ? 'src' : 'href';
+    const url = boardAsset(node.dataset.asset);
+    if (node.getAttribute(key) !== url) node[key] = url;
+  }
+  byId('mcuLabel').textContent = descriptions[mcuRef] + (ch32 ? ' · bottom' : ' · top');
+  document.querySelectorAll('[data-chip]').forEach(card => card.hidden = card.dataset.chip !== chip.value);
+  if (!bom.size) return;
+  const omitted = window.omitted[chip.value];
+  for (const [ref, item] of bom) {
+    const fitted = !omitted.includes(ref);
+    for (const mesh of item.meshes) mesh.visible = fitted;
+    if (fitted) byId('bomList').append(item.row);
+    else item.row.remove();
+  }
+  pendingRefs = null;
+  pinned = false;
+  showRefs(selected.map(ref => ref === 'U1' || ref === 'U2' ? mcuRef : ref));
+  if (!selected.length && !parts.get('lid').group.visible && parts.get('components').group.visible) {
+    view(ch32 ? 'bottom' : 'top');
+  }
+  const frame = byId('ibomFrame');
+  if (frame.hasAttribute('src')) frame.contentWindow.postMessage({snd2lptChip: chip.value}, '*');
 }
 
 function setupVariant() {
-  chip.value = chipKey;
-  document.title = descriptions[mcuRef] + (diy ? ' · DIY' : ' · PCB') + ' | SND2LPT';
+  chip.value = ch32 ? 'ch32' : 'py32';
+  chip.disabled = true;
   chip.onchange = () => {
     const url = new URL(location.href);
     url.searchParams.set('chip', chip.value);
-    if (byId('bomList')) {
-      const state = {
-        hidden: [...parts].filter(([, p]) => !p.input.checked).map(([key]) => key),
-        spread: spread.value,
-        bom: !byId('bomList').hidden,
-        selected,
-        plan: camera === planCamera,
-        direction: camera.position.clone().sub(controls.target).normalize().toArray(),
-        zoom: camera.zoom
-      };
-      // File URLs can disable storage. The variant URL works in either case.
-      try { sessionStorage.setItem(url.href, JSON.stringify(state)); } catch {}
-    }
-    location.assign(url);
+    // Some browsers restrict history changes for local files.
+    try { history.replaceState(null, '', url); } catch {}
+    applyPopulation();
   };
-  const other = byId('otherBoard');
-  if (ch32) other.href += '?chip=ch32';
-  for (const node of document.querySelectorAll('[data-asset]')) {
-    node[node.tagName === 'IMG' ? 'src' : 'href'] = boardAsset(node.dataset.asset);
-  }
-  if (!diy) {
-    byId('mcuLabel').textContent = descriptions[mcuRef] + (mcuRef === 'U2' ? ' on bottom' : ' on top');
-    const tab = [...document.querySelectorAll('[data-tab]')].find(btn => '#' + btn.dataset.tab === location.hash);
-    if (tab) tab.click();
-  }
-}
-
-async function loadPerfboard() {
-  const {scene: model} = await new GLTFLoader().loadAsync(modelURL('perfboard.glb'));
-  const layers = {
-    core: ['Perfboard', '#178c58', 0],
-    components: ['Components', '#adc2da', 14],
-    adapter: ['SSOP20 adapter', '#66bd89', 14],
-    U1: ['MCU', '#536476', 24],
-    J1: ['DB25', '#d3d8dd', 0],
-    solder: ['Solder joints', '#abb4be', 0],
-    links: ['DB25 links', '#f5c030', -5],
-    supply: ['Power & ground', '#e75042', -10],
-    data: [ch32 ? 'Data & SWIO' : 'Data & ISP', '#488ee8', -15],
-    control: ['Control', '#b486f3', -20],
-    audio: ['Stereo', '#35d7c6', -25]
-  };
-  for (const [name, args] of Object.entries(layers)) addPart(name, ...args);
-  for (const node of [...model.children]) {
-    const ref = node.name;
-    const layer = parts.get(ref) ?? parts.get('components');
-    node.traverse(mesh => {
-      if (!mesh.isMesh) return;
-      mesh.castShadow = mesh.receiveShadow = true;
-      if (descriptions[ref]) registerMesh(ref, mesh, layer);
-    });
-    layer.group.add(node);
-  }
+  applyPopulation();
+  const tab = [...document.querySelectorAll('[data-tab]')].find(btn => '#' + btn.dataset.tab === location.hash);
+  if (tab) tab.click();
 }
 
 function registerMesh(ref, mesh, layer) {
@@ -128,7 +95,7 @@ function registerMesh(ref, mesh, layer) {
 let selected = [];
 const highlight = new THREE.MeshStandardMaterial({color: 0xffc154, emissive: 0xff7608, emissiveIntensity: 0.95});
 function showRefs(refs) {
-  const next = refs.filter(ref => bom.has(ref));
+  const next = refs.filter(ref => bom.get(ref)?.row.isConnected);
   let changed = false;
   for (const [ref, item] of bom) {
     const on = next.includes(ref);
@@ -145,7 +112,7 @@ function showRefs(refs) {
   badge.textContent = next.join(' · ') + '   ×';
   if (next.length) {
     spin(false);
-    if (!diy && parts.get('lid').input.checked && Number(spread.value) < 15) {
+    if (parts.get('lid').input.checked && Number(spread.value) < 15) {
       for (const item of parts.values()) if (item.distance) item.input.checked = false;
       changed = true;
     }
@@ -185,17 +152,14 @@ function setupBom(canvas) {
     const item = bom.get(ref);
     if (!item) throw new Error('Missing part ' + ref);
     const row = document.createElement('button');
-    const holes = window.perfboard?.[ref];
-    const location = holes?.length > 4 ? (ref === 'U1' ? 'Pin 1 · ' + holes[0] : 'Rows A + B') : holes?.join('  ');
-    row.innerHTML = '<b>' + (ref === 'core' ? 'PCB' : ref === 'adapter' ? 'DIP' : ref) + '</b><span>' + value +
-      (location ? '<small>' + location + '</small>' : '') + '</span>';
+    row.innerHTML = '<b>' + ref + '</b><span>' + value + '</span>';
     row.dataset.ref = ref;
     row.setAttribute('aria-pressed', false);
     row.onclick = () => showRefs(selected.length === 1 && selected[0] === ref ? [] : [ref]);
     item.row = row;
     byId('bomList').append(row);
   }
-  openBom(diy);
+  openBom(false);
   const ray = new THREE.Raycaster();
   let start;
   canvas.addEventListener('pointerdown', e => {
@@ -207,7 +171,7 @@ function setupBom(canvas) {
     ray.setFromCamera({x: 2 * (e.clientX - box.left) / box.width - 1,
       y: 1 - 2 * (e.clientY - box.top) / box.height}, camera);
     const visible = [...parts.values()].filter(p => p.group.visible).map(p => p.group);
-    const hit = ray.intersectObjects(visible)[0];
+    const hit = ray.intersectObjects(visible).find(hit => hit.object.visible);
     const ref = hit?.object.userData.ref;
     showRefs(ref ? [ref] : []);
   });
@@ -226,7 +190,7 @@ function addPart(name, label, swatch, distance = 0) {
   input.id = 'show-' + name;
   input.onchange = updateVisibility;
   row.append(label, input);
-  byId((diy ? distance < 0 : distance) ? 'shellRows' : 'pcbRows').append(row);
+  byId(distance ? 'shellRows' : 'pcbRows').append(row);
   parts.set(name, {group, input, distance});
   return group;
 }
@@ -237,13 +201,12 @@ async function loadOfflineModels() {
     await new Promise((resolve, reject) => {
       const script = document.createElement('script');
       script.onload = resolve;
-      script.src = prefix + (diy ? 'model.js' : 'offline.js');
+      script.src = 'board.js';
       script.onerror = () => reject(new Error('Missing ' + script.src));
       document.head.append(script);
     });
   }
   for (const [path, data] of Object.entries(window.offlineModels)) {
-    if (!diy && path.endsWith('.glb') && path !== boardFile) continue;
     const bytes = Uint8Array.from(atob(data), c => c.charCodeAt(0));
     const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
     const blob = await new Response(stream).blob();
@@ -274,7 +237,7 @@ async function loadCase() {
 }
 
 async function loadBoard() {
-  const gltf = await new GLTFLoader().loadAsync(modelURL(boardFile));
+  const gltf = await new GLTFLoader().loadAsync(modelURL('board.glb'));
   const components = addPart('components', 'Components', '#9cabbe');
   const core = addPart('core', 'PCB core', '#a8ae76');
   const copper = addPart('traces', 'Tracks & pours', '#da883e');
@@ -394,8 +357,7 @@ function view(name) {
 function updateVisibility() {
   for (const {group, input} of parts.values()) group.visible = input.checked;
   const shown = [...parts.values()].some(p => p.distance && p.group.visible);
-  const wires = [...parts.values()].some(p => p.distance < 0 && p.group.visible);
-  byId('caseToggle').textContent = diy ? (wires ? 'Hide wires' : 'Show wires') : (shown ? 'Hide case' : 'Show case');
+  byId('caseToggle').textContent = shown ? 'Hide case' : 'Show case';
   if (selected.some(ref => !bom.get(ref).layer.group.visible)) showRefs([]);
   spread.disabled = !shown;
   message.textContent = 'Select a part to show it.';
@@ -407,29 +369,20 @@ function preset(name) {
   motion = null;
   showRefs([]);
   for (const [key, part] of parts) {
-    if (diy) {
-      part.input.checked = name === 'full' || (name === 'board' ? part.distance >= 0 :
-        part.distance <= 0);
-      continue;
-    }
     part.input.checked = name === 'full' || (!part.distance &&
       (name === 'board' || ['core', 'traces', 'pads'].includes(key)));
   }
   updateVisibility();
   pose(0);
-  if (name === 'copper') view(diy ? 'bottom' : 'top');
+  if (name === 'copper') view('top');
   else view(name === 'board' && mcuRef === 'U2' ? 'bottom' : 'home');
 }
 
 function animate(to) {
   if (spread.disabled) preset('full');
   const elevation = Math.abs(camera.position.clone().sub(controls.target).normalize().y);
-  if (to && elevation > (diy ? 0.4 : 0.9)) {
+  if (to && elevation > 0.9) {
     view('home');
-    if (diy) {
-      camera.position.sub(controls.target).setY(35).add(controls.target);
-      controls.update();
-    }
   }
   camera.zoom = 1;
   motion = {from: Number(spread.value), to, start: performance.now()};
@@ -476,7 +429,7 @@ async function init() {
   const room = new RoomEnvironment();
   const pmrem = new PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(room, 0.04).texture;
-  scene.environmentIntensity = diy ? 0.7 : 0.37;
+  scene.environmentIntensity = 0.37;
   room.dispose();
   pmrem.dispose();
   const key = new DirectionalLight(0xfff4e3, 1.45);
@@ -490,9 +443,8 @@ async function init() {
   key.shadow.camera.updateProjectionMatrix();
   scene.add(key, key.target, new HemisphereLight(0xe4f1ff, 0xf1f3ff, 0.48));
 
-  if (diy || location.protocol === 'file:' || window.offlineModels) await loadOfflineModels();
-  if (diy) await loadPerfboard();
-  else await Promise.all([loadBoard(), loadCase()]);
+  await loadOfflineModels();
+  await Promise.all([loadBoard(), loadCase()]);
   setupBom(canvas);
   for (const url of Object.values(window.offlineModels ?? {})) URL.revokeObjectURL(url);
   for (const part of parts.values()) part.bounds = new Box3().setFromObject(part.group);
@@ -503,7 +455,7 @@ async function init() {
   byId('explode').onclick = () => animate(100);
   spread.oninput = () => { motion = null; pose(Number(spread.value)); };
   byId('caseToggle').onclick = () => {
-    const items = [...parts.values()].filter(p => diy ? p.distance < 0 : p.distance);
+    const items = [...parts.values()].filter(p => p.distance);
     const show = !items.some(p => p.group.visible);
     for (const item of items) item.input.checked = show;
     updateVisibility();
@@ -514,47 +466,26 @@ async function init() {
     renderer.setSize(stage.clientWidth, stage.clientHeight, false);
     fit();
   }).observe(stage);
-  let state;
-  try {
-    state = JSON.parse(sessionStorage.getItem(location.href));
-    sessionStorage.removeItem(location.href);
-  } catch {}
-  if (state) {
-    for (const [key, part] of parts) {
-      part.input.checked = !state.hidden.includes(key);
-    }
-    openBom(state.bom);
-    camera = state.plan ? planCamera : orbitCamera;
-    controls.object = camera;
-    camera.position.fromArray(state.direction).multiplyScalar(200).add(controls.target);
-    camera.zoom = state.zoom;
-    controls.update();
-    spread.value = state.spread;
-  }
   updateVisibility();
   pose(Number(spread.value));
-  if (state?.selected.length) {
-    showRefs(state.selected.map(ref => ref === 'U1' || ref === 'U2' ? mcuRef : ref));
-  }
+  applyPopulation();
+  chip.disabled = false;
 }
 
-if (!diy) {
-  let pendingRefs, pinned;
-  window.addEventListener('message', event => {
-    if (event.source === byId('ibomFrame').contentWindow && event.data?.type === 'snd2lpt-bom' &&
-        Array.isArray(event.data.refs) && (!pinned || event.data.click)) {
-      pendingRefs = event.data.refs;
-      pinned = event.data.click;
-    }
-  });
-  document.querySelector('[data-tab="view3d"]').addEventListener('click', () => {
-    if (pendingRefs && byId('bomList')) {
-      showRefs(pendingRefs);
-      pendingRefs = null;
-      pinned = false;
-    }
-  });
-}
+window.addEventListener('message', event => {
+  if (event.source === byId('ibomFrame').contentWindow && event.data?.type === 'snd2lpt-bom' &&
+      Array.isArray(event.data.refs) && (!pinned || event.data.click)) {
+    pendingRefs = event.data.refs;
+    pinned = event.data.click;
+  }
+});
+document.querySelector('[data-tab="view3d"]').addEventListener('click', () => {
+  if (pendingRefs && byId('bomList')) {
+    showRefs(pendingRefs);
+    pendingRefs = null;
+    pinned = false;
+  }
+});
 
 setupVariant();
 init().catch(error => {
