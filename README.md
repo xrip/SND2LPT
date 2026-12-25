@@ -12,12 +12,13 @@ SND2LPT is a stereo sound card for the DOS parallel port. Use [SND2LPT.COM](dos/
 | --- | --- |
 | [![Front with U1](docs/renders/top.png)](https://xrip.github.io/SND2LPT/docs/viewer.html?chip=py32) | [![Back with U2](docs/renders/bottom.png)](https://xrip.github.io/SND2LPT/docs/viewer.html?chip=ch32) |
 | [Install PY32 firmware via UART](#install-py32-firmware) | [Install CH32 firmware via SWIO](#install-ch32-firmware) |
+| [PY32 to DB25 wiring diagram](docs/wiring-py32.svg) | [CH32 to DB25 wiring diagram](docs/wiring-ch32.svg) |
 
 [3D viewer and interactive BOM](https://xrip.github.io/SND2LPT/docs/viewer.html) · [Parts list](docs/bom.csv) · [PCB assembly](pcb/README.md) · [Schematic](docs/schematic.pdf) · [Pin map](docs/pinout.svg) · [Case](case/README.md)
 
 ## Start here
 
-1. Assemble the [41.5 × 39 mm PCB](pcb/README.md).
+1. Assemble the [41.5 × 39 mm PCB](pcb/README.md) or follow the [DIY wiring guide](pcb/README.md#diy-wiring).
 2. Install the firmware. Use a [UART adapter for PY32](#install-py32-firmware) or [WCH-LinkE for CH32](#install-ch32-firmware).
 3. Disconnect the programmer. Connect the DB25 to a compatible LPT port. Supply 5 V through J2.
 4. Connect J3 to powered speakers or a line input. Start at low volume.

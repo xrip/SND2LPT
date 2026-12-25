@@ -1,0 +1,392 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 1320" width="1120" height="1320" font-family="Segoe UI,Arial,sans-serif">
+<title>SND2LPT • CH32V003F4P6 • DB25 wiring</title>
+<desc>Male plug viewed from the solder cups. Look down at the marked face of the MCU. Match the numbered circles to the plug. NC means no connection.</desc>
+<rect x="0" y="0" width="1120" height="1320" rx="0" fill="#f2f6f9" stroke="none" stroke-width="1"/>
+<rect x="0" y="0" width="1120" height="76" rx="0" fill="#142d43" stroke="none" stroke-width="1"/>
+<text x="35" y="50" font-size="34" font-weight="800" text-anchor="start" fill="#7de4c6">SND2LPT</text>
+<text x="1084" y="49" font-size="30" font-weight="700" text-anchor="end" fill="#fff">CH32V003F4P6   /   U2</text>
+<rect x="20" y="92" width="1080" height="253" rx="16" fill="#fff" stroke="none" stroke-width="1"/>
+<text x="44" y="129" font-size="26" font-weight="700" text-anchor="start" fill="#142d43">DB25   /   Male plug   ·   Solder side</text>
+<text x="1077" y="128" font-size="20" font-weight="600" text-anchor="end" fill="#41596e">NC   =   Leave open</text>
+<rect x="48" y="175" width="1024" height="128" rx="22" fill="#dae4ea" stroke="#8fa4b4" stroke-width="2"/>
+<circle cx="92" cy="239" r="22" fill="#90a4b2"/>
+<circle cx="92" cy="239" r="17" fill="#fff"/>
+<circle cx="1028" cy="239" r="22" fill="#90a4b2"/>
+<circle cx="1028" cy="239" r="17" fill="#fff"/>
+<path d="M164 180 H956 Q982 180 975 205 L956 276 Q951 298 931 298 H189 Q169 298 164 276 L145 205 Q138 180 164 180 Z" fill="#fff" stroke="#869bab" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<g id="J1-1">
+<circle cx="932" cy="210" r="22" fill="#6147ae"/>
+<text x="932" y="218" font-size="23" font-weight="700" text-anchor="middle" fill="#fff">1</text>
+<text x="932" y="165" font-size="17" font-weight="700" text-anchor="middle" fill="#6147ae">STB</text>
+</g>
+<g id="J1-2">
+<circle cx="870" cy="210" r="22" fill="#006aa5"/>
+<text x="870" y="218" font-size="23" font-weight="700" text-anchor="middle" fill="#fff">2</text>
+<text x="870" y="165" font-size="17" font-weight="700" text-anchor="middle" fill="#006aa5">D0</text>
+</g>
+<g id="J1-3">
+<circle cx="808" cy="210" r="22" fill="#006aa5"/>
+<text x="808" y="218" font-size="23" font-weight="700" text-anchor="middle" fill="#fff">3</text>
+<text x="808" y="165" font-size="17" font-weight="700" text-anchor="middle" fill="#006aa5">D1</text>
+</g>
+<g id="J1-4">
+<circle cx="746" cy="210" r="22" fill="#006aa5"/>
+<text x="746" y="218" font-size="23" font-weight="700" text-anchor="middle" fill="#fff">4</text>
+<text x="746" y="165" font-size="17" font-weight="700" text-anchor="middle" fill="#006aa5">D2</text>
+</g>
+<g id="J1-5">
+<circle cx="684" cy="210" r="22" fill="#006aa5"/>
+<text x="684" y="218" font-size="23" font-weight="700" text-anchor="middle" fill="#fff">5</text>
+<text x="684" y="165" font-size="17" font-weight="700" text-anchor="middle" fill="#006aa5">D3</text>
+</g>
+<g id="J1-6">
+<circle cx="622" cy="210" r="22" fill="#006aa5"/>
+<text x="622" y="218" font-size="23" font-weight="700" text-anchor="middle" fill="#fff">6</text>
+<text x="622" y="165" font-size="17" font-weight="700" text-anchor="middle" fill="#006aa5">D4</text>
+</g>
+<g id="J1-7">
+<circle cx="560" cy="210" r="22" fill="#006aa5"/>
+<text x="560" y="218" font-size="23" font-weight="700" text-anchor="middle" fill="#fff">7</text>
+<text x="560" y="165" font-size="17" font-weight="700" text-anchor="middle" fill="#006aa5">D5</text>
+</g>
+<g id="J1-8">
+<circle cx="498" cy="210" r="22" fill="#006aa5"/>
+<text x="498" y="218" font-size="23" font-weight="700" text-anchor="middle" fill="#fff">8</text>
+<text x="498" y="165" font-size="17" font-weight="700" text-anchor="middle" fill="#006aa5">D6</text>
+</g>
+<g id="J1-9">
+<circle cx="436" cy="210" r="22" fill="#006aa5"/>
+<text x="436" y="218" font-size="23" font-weight="700" text-anchor="middle" fill="#fff">9</text>
+<text x="436" y="165" font-size="17" font-weight="700" text-anchor="middle" fill="#006aa5">D7</text>
+</g>
+<g id="J1-10">
+<circle cx="374" cy="210" r="22" fill="#a04808"/>
+<text x="374" y="218" font-size="23" font-weight="700" text-anchor="middle" fill="#fff">10</text>
+<text x="374" y="165" font-size="17" font-weight="700" text-anchor="middle" fill="#a04808">ACK</text>
+</g>
+<g id="J1-11">
+<circle cx="312" cy="210" r="22" fill="#f2f5f8"/>
+<text x="312" y="218" font-size="23" font-weight="600" text-anchor="middle" fill="#66758a">11</text>
+<text x="312" y="165" font-size="17" font-weight="700" text-anchor="middle" fill="#66758a">NC</text>
+</g>
+<g id="J1-12">
+<circle cx="250" cy="210" r="22" fill="#f2f5f8"/>
+<text x="250" y="218" font-size="23" font-weight="600" text-anchor="middle" fill="#66758a">12</text>
+<text x="250" y="165" font-size="17" font-weight="700" text-anchor="middle" fill="#66758a">NC</text>
+</g>
+<g id="J1-13">
+<circle cx="188" cy="210" r="22" fill="#f2f5f8"/>
+<text x="188" y="218" font-size="23" font-weight="600" text-anchor="middle" fill="#66758a">13</text>
+<text x="188" y="165" font-size="17" font-weight="700" text-anchor="middle" fill="#66758a">NC</text>
+</g>
+<g id="J1-14">
+<circle cx="901.0" cy="268" r="22" fill="#6147ae"/>
+<text x="901.0" y="276" font-size="23" font-weight="700" text-anchor="middle" fill="#fff">14</text>
+<text x="901.0" y="327" font-size="17" font-weight="700" text-anchor="middle" fill="#6147ae">AFD</text>
+</g>
+<g id="J1-15">
+<circle cx="839.0" cy="268" r="22" fill="#f2f5f8"/>
+<text x="839.0" y="276" font-size="23" font-weight="600" text-anchor="middle" fill="#66758a">15</text>
+<text x="839.0" y="327" font-size="17" font-weight="700" text-anchor="middle" fill="#66758a">NC</text>
+</g>
+<g id="J1-16">
+<circle cx="777.0" cy="268" r="22" fill="#6147ae"/>
+<text x="777.0" y="276" font-size="23" font-weight="700" text-anchor="middle" fill="#fff">16</text>
+<text x="777.0" y="327" font-size="17" font-weight="700" text-anchor="middle" fill="#6147ae">INIT</text>
+</g>
+<g id="J1-17">
+<circle cx="715.0" cy="268" r="22" fill="#6147ae"/>
+<text x="715.0" y="276" font-size="23" font-weight="700" text-anchor="middle" fill="#fff">17</text>
+<text x="715.0" y="327" font-size="17" font-weight="700" text-anchor="middle" fill="#6147ae">SELIN</text>
+</g>
+<g id="J1-18">
+<circle cx="653.0" cy="268" r="22" fill="#415567"/>
+<text x="653.0" y="276" font-size="23" font-weight="700" text-anchor="middle" fill="#fff">18</text>
+<text x="653.0" y="327" font-size="17" font-weight="700" text-anchor="middle" fill="#415567">GND</text>
+</g>
+<g id="J1-19">
+<circle cx="591.0" cy="268" r="22" fill="#415567"/>
+<text x="591.0" y="276" font-size="23" font-weight="700" text-anchor="middle" fill="#fff">19</text>
+<text x="591.0" y="327" font-size="17" font-weight="700" text-anchor="middle" fill="#415567">GND</text>
+</g>
+<g id="J1-20">
+<circle cx="529.0" cy="268" r="22" fill="#415567"/>
+<text x="529.0" y="276" font-size="23" font-weight="700" text-anchor="middle" fill="#fff">20</text>
+<text x="529.0" y="327" font-size="17" font-weight="700" text-anchor="middle" fill="#415567">GND</text>
+</g>
+<g id="J1-21">
+<circle cx="467.0" cy="268" r="22" fill="#415567"/>
+<text x="467.0" y="276" font-size="23" font-weight="700" text-anchor="middle" fill="#fff">21</text>
+<text x="467.0" y="327" font-size="17" font-weight="700" text-anchor="middle" fill="#415567">GND</text>
+</g>
+<g id="J1-22">
+<circle cx="405.0" cy="268" r="22" fill="#415567"/>
+<text x="405.0" y="276" font-size="23" font-weight="700" text-anchor="middle" fill="#fff">22</text>
+<text x="405.0" y="327" font-size="17" font-weight="700" text-anchor="middle" fill="#415567">GND</text>
+</g>
+<g id="J1-23">
+<circle cx="343.0" cy="268" r="22" fill="#415567"/>
+<text x="343.0" y="276" font-size="23" font-weight="700" text-anchor="middle" fill="#fff">23</text>
+<text x="343.0" y="327" font-size="17" font-weight="700" text-anchor="middle" fill="#415567">GND</text>
+</g>
+<g id="J1-24">
+<circle cx="281.0" cy="268" r="22" fill="#415567"/>
+<text x="281.0" y="276" font-size="23" font-weight="700" text-anchor="middle" fill="#fff">24</text>
+<text x="281.0" y="327" font-size="17" font-weight="700" text-anchor="middle" fill="#415567">GND</text>
+</g>
+<g id="J1-25">
+<circle cx="219.0" cy="268" r="22" fill="#415567"/>
+<text x="219.0" y="276" font-size="23" font-weight="700" text-anchor="middle" fill="#fff">25</text>
+<text x="219.0" y="327" font-size="17" font-weight="700" text-anchor="middle" fill="#415567">GND</text>
+</g>
+<rect x="20" y="360" width="1080" height="652" rx="16" fill="#fff" stroke="none" stroke-width="1"/>
+<text x="44" y="401" font-size="26" font-weight="700" text-anchor="start" fill="#142d43">TSSOP-20   /   Top view</text>
+<text x="1077" y="400" font-size="20" font-weight="600" text-anchor="end" fill="#41596e">Match each circle to a DB25 pin.</text>
+<rect x="426" y="430" width="268" height="548" rx="16" fill="#142d43" stroke="none" stroke-width="1"/>
+<path d="M534 431 a26 26 0 0 0 52 0" fill="#fff" stroke="#142d43" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="448" cy="448" r="7" fill="#7de4c6"/>
+<text x="560" y="686" font-size="33" font-weight="700" text-anchor="middle" fill="#9eb6c8">U2</text>
+<text x="560" y="722" font-size="22" font-weight="700" text-anchor="middle" fill="#fff">CH32</text>
+<g id="U2-1">
+<rect x="376" y="453" width="48" height="34" rx="4" fill="#cddbe4" stroke="none" stroke-width="1"/>
+<text x="400" y="478" font-size="22" font-weight="700" text-anchor="middle" fill="#142d43">1</text>
+<text x="467" y="477" font-size="20" font-weight="600" text-anchor="middle" fill="#fff">PD4</text>
+<path d="M376 470H76" fill="none" stroke="#6147ae" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="179.5" y="453" width="91" height="34" rx="0" fill="#fff" stroke="none" stroke-width="1"/>
+<text x="225" y="477" font-size="21" font-weight="700" text-anchor="middle" fill="#6147ae">SELIN</text>
+<circle cx="76" cy="470" r="22" fill="#6147ae"/>
+<text x="76" y="478" font-size="23" font-weight="700" text-anchor="middle" fill="#fff">17</text>
+</g>
+<g id="U2-2">
+<rect x="376" y="505" width="48" height="34" rx="4" fill="#cddbe4" stroke="none" stroke-width="1"/>
+<text x="400" y="530" font-size="22" font-weight="700" text-anchor="middle" fill="#142d43">2</text>
+<text x="467" y="529" font-size="20" font-weight="600" text-anchor="middle" fill="#fff">PD5</text>
+<path d="M376 522H320" fill="none" stroke="#007564" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="320" cy="522" r="5" fill="#007564"/>
+<text x="305" y="529" font-size="21" font-weight="700" text-anchor="end" fill="#007564">PWM R   ·   R2</text>
+</g>
+<g id="U2-3">
+<rect x="376" y="557" width="48" height="34" rx="4" fill="#cddbe4" stroke="none" stroke-width="1"/>
+<text x="400" y="582" font-size="22" font-weight="700" text-anchor="middle" fill="#142d43">3</text>
+<text x="467" y="581" font-size="20" font-weight="600" text-anchor="middle" fill="#fff">PD6</text>
+<path d="M376 574H320" fill="none" stroke="#007564" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="320" cy="574" r="5" fill="#007564"/>
+<text x="305" y="581" font-size="21" font-weight="700" text-anchor="end" fill="#007564">PWM L   ·   R1</text>
+</g>
+<g id="U2-4">
+<rect x="376" y="609" width="48" height="34" rx="4" fill="#cddbe4" stroke="none" stroke-width="1"/>
+<text x="400" y="634" font-size="22" font-weight="700" text-anchor="middle" fill="#142d43">4</text>
+<text x="467" y="633" font-size="20" font-weight="600" text-anchor="middle" fill="#fff">PD7</text>
+<path d="M376 626H320" fill="none" stroke="#41596e" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="320" cy="626" r="5" fill="#41596e"/>
+<text x="305" y="633" font-size="21" font-weight="700" text-anchor="end" fill="#41596e">NRST   ·   C2</text>
+</g>
+<g id="U2-5">
+<rect x="376" y="661" width="48" height="34" rx="4" fill="#cddbe4" stroke="none" stroke-width="1"/>
+<text x="400" y="686" font-size="22" font-weight="700" text-anchor="middle" fill="#142d43">5</text>
+<text x="467" y="685" font-size="20" font-weight="600" text-anchor="middle" fill="#fff">PA1</text>
+<path d="M376 678H76" fill="none" stroke="#a04808" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="194.5" y="661" width="61" height="34" rx="0" fill="#fff" stroke="none" stroke-width="1"/>
+<text x="225" y="685" font-size="21" font-weight="700" text-anchor="middle" fill="#a04808">ACK</text>
+<circle cx="76" cy="678" r="22" fill="#a04808"/>
+<text x="76" y="686" font-size="23" font-weight="700" text-anchor="middle" fill="#fff">10</text>
+</g>
+<g id="U2-6">
+<rect x="376" y="713" width="48" height="34" rx="4" fill="#cddbe4" stroke="none" stroke-width="1"/>
+<text x="400" y="738" font-size="22" font-weight="700" text-anchor="middle" fill="#142d43">6</text>
+<text x="467" y="737" font-size="20" font-weight="600" text-anchor="middle" fill="#fff">PA2</text>
+<path d="M376 730H320" fill="none" stroke="#41596e" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="320" cy="730" r="5" fill="#41596e"/>
+<text x="305" y="737" font-size="21" font-weight="700" text-anchor="end" fill="#41596e">BOOT</text>
+</g>
+<g id="U2-7">
+<rect x="376" y="765" width="48" height="34" rx="4" fill="#cddbe4" stroke="none" stroke-width="1"/>
+<text x="400" y="790" font-size="22" font-weight="700" text-anchor="middle" fill="#142d43">7</text>
+<text x="467" y="789" font-size="20" font-weight="600" text-anchor="middle" fill="#fff">VSS</text>
+<path d="M376 782H82" fill="none" stroke="#415567" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="174" y="764" width="86" height="36" rx="0" fill="#fff" stroke="none" stroke-width="1"/>
+<text x="217" y="789" font-size="21" font-weight="700" text-anchor="middle" fill="#415567">GND</text>
+<rect x="48" y="763" width="103" height="38" rx="19" fill="#415567" stroke="none" stroke-width="1"/>
+<text x="99" y="789" font-size="21" font-weight="700" text-anchor="middle" fill="#fff">18–25</text>
+</g>
+<g id="U2-8">
+<rect x="376" y="817" width="48" height="34" rx="4" fill="#cddbe4" stroke="none" stroke-width="1"/>
+<text x="400" y="842" font-size="22" font-weight="700" text-anchor="middle" fill="#142d43">8</text>
+<text x="467" y="841" font-size="20" font-weight="600" text-anchor="middle" fill="#fff">PD0</text>
+<path d="M376 834H76" fill="none" stroke="#6147ae" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="172.0" y="817" width="106" height="34" rx="0" fill="#fff" stroke="none" stroke-width="1"/>
+<text x="225" y="841" font-size="21" font-weight="700" text-anchor="middle" fill="#6147ae">STROBE</text>
+<circle cx="76" cy="834" r="22" fill="#6147ae"/>
+<text x="76" y="842" font-size="23" font-weight="700" text-anchor="middle" fill="#fff">1</text>
+</g>
+<g id="U2-9">
+<rect x="376" y="869" width="48" height="34" rx="4" fill="#cddbe4" stroke="none" stroke-width="1"/>
+<text x="400" y="894" font-size="22" font-weight="700" text-anchor="middle" fill="#142d43">9</text>
+<text x="467" y="893" font-size="20" font-weight="600" text-anchor="middle" fill="#fff">VDD</text>
+<path d="M376 886H320" fill="none" stroke="#c22c44" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="320" cy="886" r="5" fill="#c22c44"/>
+<text x="305" y="893" font-size="21" font-weight="700" text-anchor="end" fill="#c22c44">+5 V   ·   C1</text>
+</g>
+<g id="U2-10">
+<rect x="376" y="921" width="48" height="34" rx="4" fill="#cddbe4" stroke="none" stroke-width="1"/>
+<text x="400" y="946" font-size="22" font-weight="700" text-anchor="middle" fill="#142d43">10</text>
+<text x="467" y="945" font-size="20" font-weight="600" text-anchor="middle" fill="#fff">PC0</text>
+<path d="M376 938H76" fill="none" stroke="#006aa5" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="195.0" y="921" width="60" height="34" rx="0" fill="#fff" stroke="none" stroke-width="1"/>
+<text x="225" y="945" font-size="21" font-weight="700" text-anchor="middle" fill="#006aa5">D0</text>
+<circle cx="76" cy="938" r="22" fill="#006aa5"/>
+<text x="76" y="946" font-size="23" font-weight="700" text-anchor="middle" fill="#fff">2</text>
+</g>
+<g id="U2-11">
+<rect x="696" y="921" width="48" height="34" rx="4" fill="#cddbe4" stroke="none" stroke-width="1"/>
+<text x="720" y="946" font-size="22" font-weight="700" text-anchor="middle" fill="#142d43">11</text>
+<text x="653" y="945" font-size="20" font-weight="600" text-anchor="middle" fill="#fff">PC1</text>
+<path d="M744 938H1044" fill="none" stroke="#006aa5" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="865.0" y="921" width="60" height="34" rx="0" fill="#fff" stroke="none" stroke-width="1"/>
+<text x="895" y="945" font-size="21" font-weight="700" text-anchor="middle" fill="#006aa5">D1</text>
+<circle cx="1044" cy="938" r="22" fill="#006aa5"/>
+<text x="1044" y="946" font-size="23" font-weight="700" text-anchor="middle" fill="#fff">3</text>
+</g>
+<g id="U2-12">
+<rect x="696" y="869" width="48" height="34" rx="4" fill="#cddbe4" stroke="none" stroke-width="1"/>
+<text x="720" y="894" font-size="22" font-weight="700" text-anchor="middle" fill="#142d43">12</text>
+<text x="653" y="893" font-size="20" font-weight="600" text-anchor="middle" fill="#fff">PC2</text>
+<path d="M744 886H1044" fill="none" stroke="#006aa5" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="865.0" y="869" width="60" height="34" rx="0" fill="#fff" stroke="none" stroke-width="1"/>
+<text x="895" y="893" font-size="21" font-weight="700" text-anchor="middle" fill="#006aa5">D2</text>
+<circle cx="1044" cy="886" r="22" fill="#006aa5"/>
+<text x="1044" y="894" font-size="23" font-weight="700" text-anchor="middle" fill="#fff">4</text>
+</g>
+<g id="U2-13">
+<rect x="696" y="817" width="48" height="34" rx="4" fill="#cddbe4" stroke="none" stroke-width="1"/>
+<text x="720" y="842" font-size="22" font-weight="700" text-anchor="middle" fill="#142d43">13</text>
+<text x="653" y="841" font-size="20" font-weight="600" text-anchor="middle" fill="#fff">PC3</text>
+<path d="M744 834H1044" fill="none" stroke="#006aa5" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="865.0" y="817" width="60" height="34" rx="0" fill="#fff" stroke="none" stroke-width="1"/>
+<text x="895" y="841" font-size="21" font-weight="700" text-anchor="middle" fill="#006aa5">D3</text>
+<circle cx="1044" cy="834" r="22" fill="#006aa5"/>
+<text x="1044" y="842" font-size="23" font-weight="700" text-anchor="middle" fill="#fff">5</text>
+</g>
+<g id="U2-14">
+<rect x="696" y="765" width="48" height="34" rx="4" fill="#cddbe4" stroke="none" stroke-width="1"/>
+<text x="720" y="790" font-size="22" font-weight="700" text-anchor="middle" fill="#142d43">14</text>
+<text x="653" y="789" font-size="20" font-weight="600" text-anchor="middle" fill="#fff">PC4</text>
+<path d="M744 782H1044" fill="none" stroke="#006aa5" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="865.0" y="765" width="60" height="34" rx="0" fill="#fff" stroke="none" stroke-width="1"/>
+<text x="895" y="789" font-size="21" font-weight="700" text-anchor="middle" fill="#006aa5">D4</text>
+<circle cx="1044" cy="782" r="22" fill="#006aa5"/>
+<text x="1044" y="790" font-size="23" font-weight="700" text-anchor="middle" fill="#fff">6</text>
+</g>
+<g id="U2-15">
+<rect x="696" y="713" width="48" height="34" rx="4" fill="#cddbe4" stroke="none" stroke-width="1"/>
+<text x="720" y="738" font-size="22" font-weight="700" text-anchor="middle" fill="#142d43">15</text>
+<text x="653" y="737" font-size="20" font-weight="600" text-anchor="middle" fill="#fff">PC5</text>
+<path d="M744 730H1044" fill="none" stroke="#006aa5" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="865.0" y="713" width="60" height="34" rx="0" fill="#fff" stroke="none" stroke-width="1"/>
+<text x="895" y="737" font-size="21" font-weight="700" text-anchor="middle" fill="#006aa5">D5</text>
+<circle cx="1044" cy="730" r="22" fill="#006aa5"/>
+<text x="1044" y="738" font-size="23" font-weight="700" text-anchor="middle" fill="#fff">7</text>
+</g>
+<g id="U2-16">
+<rect x="696" y="661" width="48" height="34" rx="4" fill="#cddbe4" stroke="none" stroke-width="1"/>
+<text x="720" y="686" font-size="22" font-weight="700" text-anchor="middle" fill="#142d43">16</text>
+<text x="653" y="685" font-size="20" font-weight="600" text-anchor="middle" fill="#fff">PC6</text>
+<path d="M744 678H1044" fill="none" stroke="#006aa5" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="865.0" y="661" width="60" height="34" rx="0" fill="#fff" stroke="none" stroke-width="1"/>
+<text x="895" y="685" font-size="21" font-weight="700" text-anchor="middle" fill="#006aa5">D6</text>
+<circle cx="1044" cy="678" r="22" fill="#006aa5"/>
+<text x="1044" y="686" font-size="23" font-weight="700" text-anchor="middle" fill="#fff">8</text>
+</g>
+<g id="U2-17">
+<rect x="696" y="609" width="48" height="34" rx="4" fill="#cddbe4" stroke="none" stroke-width="1"/>
+<text x="720" y="634" font-size="22" font-weight="700" text-anchor="middle" fill="#142d43">17</text>
+<text x="653" y="633" font-size="20" font-weight="600" text-anchor="middle" fill="#fff">PC7</text>
+<path d="M744 626H1044" fill="none" stroke="#006aa5" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="865.0" y="609" width="60" height="34" rx="0" fill="#fff" stroke="none" stroke-width="1"/>
+<text x="895" y="633" font-size="21" font-weight="700" text-anchor="middle" fill="#006aa5">D7</text>
+<circle cx="1044" cy="626" r="22" fill="#006aa5"/>
+<text x="1044" y="634" font-size="23" font-weight="700" text-anchor="middle" fill="#fff">9</text>
+</g>
+<g id="U2-18">
+<rect x="696" y="557" width="48" height="34" rx="4" fill="#cddbe4" stroke="none" stroke-width="1"/>
+<text x="720" y="582" font-size="22" font-weight="700" text-anchor="middle" fill="#142d43">18</text>
+<text x="653" y="581" font-size="20" font-weight="600" text-anchor="middle" fill="#fff">PD1</text>
+<path d="M744 574H800" fill="none" stroke="#41596e" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="800" cy="574" r="5" fill="#41596e"/>
+<text x="815" y="581" font-size="21" font-weight="700" text-anchor="start" fill="#41596e">SWIO</text>
+</g>
+<g id="U2-19">
+<rect x="696" y="505" width="48" height="34" rx="4" fill="#cddbe4" stroke="none" stroke-width="1"/>
+<text x="720" y="530" font-size="22" font-weight="700" text-anchor="middle" fill="#142d43">19</text>
+<text x="653" y="529" font-size="20" font-weight="600" text-anchor="middle" fill="#fff">PD2</text>
+<path d="M744 522H1044" fill="none" stroke="#6147ae" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="827.0" y="505" width="136" height="34" rx="0" fill="#fff" stroke="none" stroke-width="1"/>
+<text x="895" y="529" font-size="21" font-weight="700" text-anchor="middle" fill="#6147ae">AUTOFEED</text>
+<circle cx="1044" cy="522" r="22" fill="#6147ae"/>
+<text x="1044" y="530" font-size="23" font-weight="700" text-anchor="middle" fill="#fff">14</text>
+</g>
+<g id="U2-20">
+<rect x="696" y="453" width="48" height="34" rx="4" fill="#cddbe4" stroke="none" stroke-width="1"/>
+<text x="720" y="478" font-size="22" font-weight="700" text-anchor="middle" fill="#142d43">20</text>
+<text x="653" y="477" font-size="20" font-weight="600" text-anchor="middle" fill="#fff">PD3</text>
+<path d="M744 470H1044" fill="none" stroke="#6147ae" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="857.0" y="453" width="76" height="34" rx="0" fill="#fff" stroke="none" stroke-width="1"/>
+<text x="895" y="477" font-size="21" font-weight="700" text-anchor="middle" fill="#6147ae">INIT</text>
+<circle cx="1044" cy="470" r="22" fill="#6147ae"/>
+<text x="1044" y="478" font-size="23" font-weight="700" text-anchor="middle" fill="#fff">16</text>
+</g>
+<rect x="20" y="1028" width="1080" height="272" rx="16" fill="#fff" stroke="none" stroke-width="1"/>
+<text x="45" y="1070" font-size="25" font-weight="700" text-anchor="start" fill="#142d43">Power and reset</text>
+<path d="M462 1055V1275" fill="none" stroke="#d7e3eb" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="492" y="1070" font-size="25" font-weight="700" text-anchor="start" fill="#142d43">Stereo line output</text>
+<text x="48" y="1111" font-size="20" font-weight="700" text-anchor="start" fill="#c22c44">Pin 9   /   +5 V</text>
+<text x="310" y="1111" font-size="20" font-weight="700" text-anchor="start" fill="#41596e">NRST</text>
+<path d="M66 1130H215" fill="none" stroke="#c22c44" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="66" cy="1130" r="5" fill="#c22c44"/>
+<path d="M66 1130v30 m0 9v27" fill="none" stroke="#415567" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M51 1160h30 M51 1169h30" fill="none" stroke="#142d43" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M51 1196h30 M57 1202h18 M62 1208h8" fill="none" stroke="#415567" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="92" y="1159" font-size="18" font-weight="600" text-anchor="start" fill="#41596e">C1</text>
+<text x="92" y="1184" font-size="20" font-weight="700" text-anchor="start" fill="#142d43">100 nF</text>
+<circle cx="215" cy="1130" r="5" fill="#c22c44"/>
+<path d="M215 1130v30 m0 9v27" fill="none" stroke="#415567" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M200 1160h30 M200 1169h30" fill="none" stroke="#142d43" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M200 1196h30 M206 1202h18 M211 1208h8" fill="none" stroke="#415567" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="241" y="1159" font-size="18" font-weight="600" text-anchor="start" fill="#41596e">C7</text>
+<text x="241" y="1184" font-size="20" font-weight="700" text-anchor="start" fill="#142d43">47 µF</text>
+<text x="197" y="1152" font-size="21" font-weight="600" text-anchor="middle" fill="#c22c44">+</text>
+<circle cx="347" cy="1130" r="5" fill="#41596e"/>
+<path d="M347 1130v30 m0 9v27" fill="none" stroke="#415567" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M332 1160h30 M332 1169h30" fill="none" stroke="#142d43" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M332 1196h30 M338 1202h18 M343 1208h8" fill="none" stroke="#415567" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="373" y="1159" font-size="18" font-weight="600" text-anchor="start" fill="#41596e">C2</text>
+<text x="373" y="1184" font-size="20" font-weight="700" text-anchor="start" fill="#142d43">100 nF</text>
+<text x="48" y="1262" font-size="20" font-weight="700" text-anchor="start" fill="#415567">Pin 7   /   GND</text>
+<text x="490" y="1137" font-size="19" font-weight="700" text-anchor="start" fill="#007564">PWM L</text>
+<path d="M565 1130H864 M874 1130H981" fill="none" stroke="#007564" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="582" y="1114" width="136" height="32" rx="3" fill="#fff" stroke="#007564" stroke-width="2"/>
+<text x="650" y="1136" font-size="18" font-weight="700" text-anchor="middle" fill="#007564">R1  1 kΩ</text>
+<circle cx="738" cy="1130" r="5" fill="#007564"/>
+<path d="M738 1130v21 m0 8v13 M723 1151h30 M723 1159h30" fill="none" stroke="#415567" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M723 1172h30 M729 1178h18 M734 1184h8" fill="none" stroke="#415567" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="761" y="1165" font-size="18" font-weight="600" text-anchor="start" fill="#142d43">C3  10 nF</text>
+<path d="M864 1116v28 M874 1116v28" fill="none" stroke="#142d43" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="847" y="1124" font-size="20" font-weight="700" text-anchor="middle" fill="#c22c44">+</text>
+<text x="869" y="1106" font-size="18" font-weight="600" text-anchor="middle" fill="#142d43">C5  10 µF</text>
+<circle cx="981" cy="1130" r="5" fill="#007564"/>
+<text x="996" y="1137" font-size="20" font-weight="700" text-anchor="start" fill="#142d43">Tip</text>
+<text x="490" y="1235" font-size="19" font-weight="700" text-anchor="start" fill="#007564">PWM R</text>
+<path d="M565 1228H864 M874 1228H981" fill="none" stroke="#007564" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="582" y="1212" width="136" height="32" rx="3" fill="#fff" stroke="#007564" stroke-width="2"/>
+<text x="650" y="1234" font-size="18" font-weight="700" text-anchor="middle" fill="#007564">R2  1 kΩ</text>
+<circle cx="738" cy="1228" r="5" fill="#007564"/>
+<path d="M738 1228v21 m0 8v13 M723 1249h30 M723 1257h30" fill="none" stroke="#415567" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M723 1270h30 M729 1276h18 M734 1282h8" fill="none" stroke="#415567" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="761" y="1263" font-size="18" font-weight="600" text-anchor="start" fill="#142d43">C4  10 nF</text>
+<path d="M864 1214v28 M874 1214v28" fill="none" stroke="#142d43" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="847" y="1222" font-size="20" font-weight="700" text-anchor="middle" fill="#c22c44">+</text>
+<text x="869" y="1204" font-size="18" font-weight="600" text-anchor="middle" fill="#142d43">C6  10 µF</text>
+<circle cx="981" cy="1228" r="5" fill="#007564"/>
+<text x="996" y="1235" font-size="20" font-weight="700" text-anchor="start" fill="#142d43">Ring</text>
+<text x="1070" y="1281" font-size="18" font-weight="700" text-anchor="end" fill="#415567">Sleeve   /   GND</text>
+</svg>

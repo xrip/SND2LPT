@@ -82,6 +82,58 @@ If a wiring fault blocks the echo command, use this procedure with the LPT host 
 3. Disconnect the link.
 4. Run `SND2LPT DIAG` within ten seconds.
 
+## DIY wiring
+
+Use a male DB25 plug with solder cups. Disconnect power, the programmer and the LPT cable before you solder.
+
+1. Look at the **solder cups**. Put the row of 13 contacts at the top. Pin 1 is at the upper right. Check the numbers on the plug.
+2. Look at the **marked face of the MCU**. Put the pin 1 dot at the upper left. Check the adapter connections with a meter.
+3. Match each numbered circle to the same DB25 contact. The grey rectangles show the physical MCU pins. Leave **NC** contacts open.
+
+### PY32F003F18P6TU
+
+Connect PA14 to DB25 pin 11 through R3 and to pin 12 through R4. Use a separate 330 Ω resistor for each wire. Leave pins 13 and 15 open.
+
+![PY32 wiring from the solder cups to the MCU, power supply and stereo jack](../docs/wiring-py32.svg)
+
+### CH32V003F4P6
+
+Leave DB25 pins 11, 12, 13 and 15 open. Omit R3 and R4. Keep PD1 (MCU pin 18) available for SWIO.
+
+![CH32 wiring from the solder cups to the MCU, power supply and stereo jack](../docs/wiring-ch32.svg)
+
+### DB25 pin table
+
+| DB25 | Signal | PY32 pin · GPIO | CH32 pin · GPIO |
+| ---: | --- | --- | --- |
+| 1 | STROBE | **16** · PF0 | **8** · PD0 |
+| 2 | D0 | **19** · PA0 | **10** · PC0 |
+| 3 | D1 | **20** · PA1 | **11** · PC1 |
+| 4 | D2 | **1** · PA2 / TX | **12** · PC2 |
+| 5 | D3 | **2** · PA3 / RX | **13** · PC3 |
+| 6 | D4 | **3** · PA4 | **14** · PC4 |
+| 7 | D5 | **4** · PA5 | **15** · PC5 |
+| 8 | D6 | **5** · PA6 | **16** · PC6 |
+| 9 | D7 | **6** · PA7 | **17** · PC7 |
+| 10 | ACK | **10** · PA13 | **5** · PA1 |
+| 11 | BUSY | **11** · PA14 via R3 (330 Ω) | NC |
+| 12 | PE | **11** · PA14 via R4 (330 Ω) | NC |
+| 13 | SELECT | NC | NC |
+| 14 | AUTOFEED | **17** · PF1 | **19** · PD2 |
+| 15 | ERROR | NC | NC |
+| 16 | INIT | **8** · PA12 | **20** · PD3 |
+| 17 | SELIN | **14** · PB7 | **1** · PD4 |
+| 18–25 | GND | **7** · VSS | **7** · VSS |
+
+### Power and audio
+
+1. Connect all eight DB25 ground contacts (18–25) to MCU pin 7, supply ground and the jack sleeve.
+2. Connect the +5 V wire to MCU pin 9. Keep the supply off. Do not connect +5 V to the DB25.
+3. Install C1 (100 nF) close to pins 9 and 7. Install C7 at the supply input. Connect C2 from NRST to ground.
+4. Assemble both audio filters as shown. Connect the positive leads of C5 and C6 to the filter nodes. Keep the audio wires away from the LPT and supply wires.
+5. Check each connection with a meter. Check for a short between +5 V and ground before you apply power.
+6. Disconnect the DB25 before [programming](#programming-and-recovery). Disconnect the programmer before the [DOS connection test](../dos/README.md#check-the-connection).
+
 ## Layout and checks
 
 U1 uses 45° on F.Cu. U2 uses 135° on B.Cu in KiCad coordinates. Both footprints feed the same two filters. The left PWM connection uses one via. The right channel uses the plated R2 pad. The filtered and AC-coupled signals use no signal vias.
