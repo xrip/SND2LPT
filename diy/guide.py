@@ -1,7 +1,22 @@
 from itertools import pairwise
 
 import pymupdf
-from layout import cup, edge, groups, holes, length, nets, out, parts, pt, wires
+from layout import (
+    board,
+    ch32,
+    chip,
+    cup,
+    edge,
+    groups,
+    holes,
+    length,
+    nets,
+    out,
+    parts,
+    pt,
+    unused,
+    wires,
+)
 from reportlab.lib.colors import HexColor
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.units import mm
@@ -9,7 +24,7 @@ from reportlab.pdfgen.canvas import Canvas
 
 pdf = out / "workshop.pdf"
 c = Canvas(str(pdf), pagesize=A4)
-c.setTitle("PY32VOX   /   40 x 60 mm perfboard")
+c.setTitle(f"{board.upper()}   /   40 x 60 mm perfboard")
 ink = "#13283A"
 teal = "#007967"
 orange = "#C44D15"
@@ -48,7 +63,7 @@ def page(title, sub):
     label(
         13,
         15,
-        "PY32VOX    /    PERFBOARD                                         PY32F003F18P6TU",
+        f"{board.upper()}    /    PERFBOARD                                         {chip}",
         9,
         teal,
         True,
@@ -121,6 +136,8 @@ def assembly():
                     {
                         "+5V": "+",
                         "GND": "G",
+                        "SWIO": "S",
+                        "NRST": "R",
                         "LPT_D2_TX": "T",
                         "LPT_D3_RX": "R",
                         "AUD_R_OUT": "R",
@@ -141,6 +158,8 @@ def assembly():
             if ref in ("C3", "C4"):
                 X = pos("A1" if ref == "C4" else "A10")[0]
                 Y += 0.34 * scale
+            if ch32 and ref == "C2":
+                X = pos("A3")[0]
             if ref == "SW1":
                 Y -= scale * 1.75
             box(X - 2.96, Y - 1.74, 5.92, 3.48, pale, 0.55)
@@ -151,13 +170,15 @@ def assembly():
         tag(h, i, orange if i == "1" else ink)
     X, Y = pos((20, 26.19))
     label(X, Y - 3, "U1    /    0.65 mm", 11, white, True, True)
-    label(X, Y + 3, "Pin 1 at F12", 9, white, False, True)
+    label(X, Y + 3, "Pin 1 at " + parts["U1"]["1"], 9, white, False, True)
     for i in range(1, 13):
         h = parts["J1"][str(i)]
+        if i in unused:
+            continue
         route(edge(i), h, teal)
         tag(h, i)
     for i in range(14, 26):
-        tag(parts["J1"][str(i)], i, muted if i != 15 else "#B8C4C5")
+        tag(parts["J1"][str(i)], i, muted if i not in unused else "#B8C4C5")
 
 
 page(
@@ -169,17 +190,23 @@ assembly()
 label(74, 49, "J1    /    DB25 MALE    /    PIN 1 ON RIGHT", 9, teal, True, True)
 for i, (a, b) in enumerate(
     [
-        ("U1    /    SSOP20 adapter", "F12 to F3, L3 to L12"),
-        ("C1    /    100 nF ceramic", "E4 to E6    /    supply"),
-        ("C2    /    100 nF ceramic", "N10 to N11    /    reset"),
-        ("R3 / R4    /    330 ohm", "D4 to D1  /  C4 to C1"),
+        ("U1    /    SSOP20 adapter", "L3 to L12, F12 to F3" if ch32 else "F12 to F3, L3 to L12"),
+        ("C1    /    100 nF ceramic", "M11 to M9    /    supply" if ch32 else "E4 to E6    /    supply"),
+        ("C2    /    100 nF ceramic", "N6 to N5    /    reset" if ch32 else "N10 to N11    /    reset"),
+        ("VDD and VSS", "L11 +5 V    /    L9 GND")
+        if ch32
+        else ("R3 / R4    /    330 ohm", "D4 to D1  /  C4 to C1"),
         ("R1 / R2    /    1 k ohm", "N7 to Q7  /  N4 to Q4"),
         ("C3 / C4    /    10 nF", "Q8 to Q9  /  Q3 to Q2"),
         ("C5 / C6    /    10 uF", "S9+ to T9-  /  S2+ to T2-"),
         ("J2    /    5 V input", "I1 +5 V   /   J1 GND"),
         ("J3    /    TRS pigtail", "T4 R   /   T5 GND   /   T6 L"),
-        ("J4    /    ISP header", "F14 +5 V   /   G14 GND"),
-        ("MCU serial pins", "H14 TX   /   I14 RX"),
+        ("J4    /    WCH-LinkE", "D1 +5 V   /   E1 GND")
+        if ch32
+        else ("J4    /    ISP header", "F14 +5 V   /   G14 GND"),
+        ("Programming pins", "F1 SWIO   /   G1 NRST")
+        if ch32
+        else ("MCU serial pins", "H14 TX   /   I14 RX"),
         ("SW1    /    normally open", "R11 to R13    /    5.08 mm"),
     ]
 ):
@@ -202,9 +229,9 @@ page(
 )
 frame(19, 65, 1, axis=False)
 
-for h in set(holes) - {"B11"}:
+for h in set(holes) & nets.keys():
     dot(*pos(h), 0.55, teal)
-for h in ("F12", "S2", "S9"):
+for h in (parts["U1"]["1"], "S2", "S9"):
     dot(*pos(h), 0.64, orange)
 for i in range(1, 14):
     dot(*pos(cup(i)), 0.51, ink)
@@ -258,7 +285,7 @@ label(
 label(
     13,
     263,
-    "If a finger connects to the wrong hole or a common rail, skip all fingers. Wire pins 1 to 12 directly to row A.",
+    "If a finger connects to the wrong hole or a common rail, skip all fingers. Wire the upper signal cups to row A.",
     9.2,
 )
 c.showPage()
@@ -294,9 +321,9 @@ for j in range(2):
     for i in range(1, 13):
         box(pos(edge(i))[0] - 3.9, y + 2.5, 7.8, 11.4, "#A9BCBD", 0.7)
     for i in range(14, 26) if j else range(1, 14):
-        color = orange if i in (13, 15) else ink if i >= 18 else teal
+        color = orange if i in unused else ink if i >= 18 else teal
         h = parts["J1"].get(str(i))
-        if i not in (13, 15):
+        if i not in unused:
             if j:
                 route(cup(i), h, color)
             else:
@@ -308,7 +335,9 @@ for j in range(2):
         13,
         y + 64,
         [
-            "Use 12 short links to the fingers and 12 to row A. Skip a link if the pad already connects to its hole.",
+            "Connect pins 1 to 10 to the fingers above A13 through A4. Connect each finger to its hole."
+            if ch32
+            else "Use 12 short links to the fingers and 12 to row A. Skip a link if the pad already connects to its hole.",
             "Insulate each link over row A. Pin 14 goes to B12. Skip B11. Join B1 through B8 for the ground return.",
         ][j],
         9.3,
@@ -317,7 +346,9 @@ for j in range(2):
         13,
         y + 70,
         [
-            "Pin 1 goes to A13. Pin 12 goes to A2. Leave A1 and A14 free. Insulate the unused cup 13.",
+            "Pin 1 goes to A13. Pin 10 goes to A4. Insulate cups 11, 12, 13 and 15."
+            if ch32
+            else "Pin 1 goes to A13. Pin 12 goes to A2. Leave A1 and A14 free. Insulate the unused cup 13.",
             "Turn the board left to right with the connector at the top. Column 1 is now on the right.",
         ][j],
         9.3,
@@ -373,15 +404,25 @@ for g, (title, _) in enumerate(groups):
     notes = [
         [
             "For links 1 to 7, cut one 30 mm ground wire. Solder B1 through B8. Use R5 for the audio return.",
-            "Keep E4 to F4 and E6 to F6 short. Keep the audio return separate from the DB25 return up to F6.",
+            "Keep the leads from M11 to L11 and M9 to L9 short. R11 connects MODE to ground."
+            if ch32
+            else "Keep E4 to F4 and E6 to F6 short. Keep the audio return separate from the DB25 return up to F6.",
         ],
         [
-            "H14 is MCU TX and I14 is MCU RX. Cross TX and RX at the serial adapter. Disconnect DB25 for programming.",
-            "Check each data line to its U1 pin. Route D0 and D1 along the side of the adapter.",
+            "F1 connects to PD1 on F5. G1 connects to reset on L6. Use one power supply."
+            if ch32
+            else "H14 is MCU TX and I14 is MCU RX. Cross TX and RX at the serial adapter. Disconnect DB25 for programming.",
+            "Check D0 at L12. Check D1 through D7 at F12 through F6."
+            if ch32
+            else "Check each data line to its U1 pin. Route D0 and D1 along the side of the adapter.",
         ],
         [
-            "Before fitting U1, check for 330 ohms from L3 to A3 and from L3 to A2.",
-            "SW1 connects R13 to +5 V at R11 only when pressed. C2 connects N10 to ground at N11.",
+            "Connect ACK to L7. Leave BUSY and PE open. Omit R3 and R4."
+            if ch32
+            else "Before fitting U1, check for 330 ohms from L3 to A3 and from L3 to A2.",
+            "SW1 connects PA2 to ground when you press MODE. C2 connects N6 to ground at N5."
+            if ch32
+            else "SW1 connects R13 to +5 V at R11 only when pressed. C2 connects N10 to ground at N11.",
         ],
         [
             "T4 is the right channel. T6 is the left channel. Connect T5 to the jack sleeve. Keep the cable short.",

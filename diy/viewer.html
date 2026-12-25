@@ -5,19 +5,22 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>py32vox DIY · 3D assembly and parts</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="../docs/assembly.css?v=b031">
-  <script defer src="../docs/three.min.js?v=b031"></script>
-  <script defer src="model.js?v=b031"></script>
-  <script defer src="../docs/assembly.js?v=b031"></script>
+  <link rel="stylesheet" href="../docs/assembly.css?v=c320">
+  <script defer src="../docs/three.min.js?v=c320"></script>
+  <script defer src="../docs/assembly.js?v=c320"></script>
 </head>
 <body class="diy">
   <header>
     <strong>py32vox <span>DIY</span></strong>
     <small>40 × 60 mm  /  14 × 20</small>
+    <select id="chip" aria-label="Board variant">
+      <option value="py32">PY32F003</option>
+      <option value="ch32">CH32V003</option>
+    </select>
     <nav>
-      <a href="workshop.pdf" target="_blank">Guide</a>
-      <a href="cuts.csv" download>Wire list</a>
-      <a href="../docs/viewer.html">PCB viewer</a>
+      <a data-asset="workshop.pdf" target="_blank">Guide</a>
+      <a data-asset="cuts.csv" download>Wire list</a>
+      <a id="otherBoard" href="../docs/viewer.html">PCB viewer</a>
     </nav>
   </header>
   <main>
@@ -52,7 +55,18 @@
         <div class="group-title">Assembly</div>
         <div id="pcbRows"></div>
         <p class="hint">Drag to orbit · Scroll to zoom<br>Right-drag to pan</p>
-        <a href="workshop.pdf" download>Assembly guide ↓</a>
+        <a data-asset="workshop.pdf" download>Assembly guide ↓</a>
+        <div class="group-title">Build drawings</div>
+        <div class="drawings">
+          <a data-asset="placement.png" target="_blank">Placement</a>
+          <a data-asset="connector.png" target="_blank">DB25</a>
+          <a data-asset="supply.png" target="_blank">Power</a>
+          <a data-asset="data.png" target="_blank">Data</a>
+          <a data-asset="control.png" target="_blank">Control</a>
+          <a data-asset="audio.png" target="_blank">Audio</a>
+          <a data-asset="assembly.png" target="_blank">Top render</a>
+          <a data-asset="underside.png" target="_blank">Bottom render</a>
+        </div>
       </aside>
     </section>
 

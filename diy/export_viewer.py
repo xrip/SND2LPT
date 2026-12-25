@@ -28,7 +28,7 @@ def export():
         if len(group) > 1:
             b.ops.object.join()
         first.name = name
-    glb = Path("build/perfboard.glb").resolve()
+    glb = (Path("build") / (out.name + ".glb")).resolve()
     glb.parent.mkdir(exist_ok=True)
     b.ops.export_scene.gltf(
         filepath=str(glb), export_format="GLB", export_cameras=False, export_animations=False

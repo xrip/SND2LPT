@@ -197,3 +197,39 @@
   .diy header, .diy nav { gap: 8px; }
   .diy strong { font-size: 14px; white-space: nowrap; }
 }
+
+#chip, #design {
+  color: #79dfa1;
+  background: #101820;
+  border: 1px solid #416455;
+  border-radius: 6px;
+  padding: 6px 8px;
+  font: 600 13px system-ui, sans-serif;
+  cursor: pointer;
+}
+#chip:focus-visible, #design:focus-visible { outline: 2px solid #79dfa1; }
+@media (max-width: 760px) {
+  #chip, #design { padding: 4px; font-size: 12px; }
+  header #otherBoard { display: inline; margin-left: auto; font-size: 12px; }
+  .diy header { flex-wrap: wrap; gap: 6px; }
+  .diy nav { flex-wrap: wrap; gap: 8px; }
+  .diy header strong { font-size: 14px; }
+}
+
+#parts .drawings { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+#parts .drawings a { display: inline; }
+#schematic img + img { margin-top: 20px; }
+
+@media (max-width: 760px) {
+  body:not(.diy) header { gap: 5px; }
+  body:not(.diy) header .brand { margin-right: auto; font-size: 13px; }
+  body:not(.diy) header #otherBoard { display: none; }
+}
+@media (min-width:761px) and (max-width:1150px) {
+  header .repo:not(#otherBoard) { display: none; }
+}
+@media (min-width:761px) and (max-width:925px) {
+  header #otherBoard, header .brand svg { display: none; }
+  body:not(.diy) header { gap: 5px; padding-inline: 8px; }
+  button.tab { padding-inline: 6px; }
+}

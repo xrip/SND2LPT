@@ -6,8 +6,8 @@
 
 /*
  * CH32V003F4P6 (TSSOP20, 48 MHz RV32EC, 16 KB Flash, 2 KB SRAM) LPT + Stereo PWM Pinout.
- * - PC0..PC7 (Pins 9..16): LPT D0..D7 (low byte of GPIOC->INDR).
- * - PD0 (Pin 17): LPT STROBE   (EXTI0, DB25 pin 1).
+ * - PC0..PC7 (Pins 10..17): LPT D0..D7 (low byte of GPIOC->INDR).
+ * - PD0 (Pin 8): LPT STROBE   (EXTI0, DB25 pin 1).
  * - PD2 (Pin 19): LPT AUTOFEED (EXTI2, DB25 pin 14).
  * - PD3 (Pin 20): LPT INIT     (EXTI3, DB25 pin 16).
  * - PD4 (Pin 1) : LPT SELIN    (EXTI4, DB25 pin 17).
@@ -15,7 +15,7 @@
  * - PD5 (Pin 2) : Audio PWM Right (TIM2_CH4 full remap, 96 kHz PWM to RC filter).
  * - PA1 (Pin 5) : LPT ACK output  (DSS full / TND ready, DB25 pin 10).
  * - PA2 (Pin 6) : Mode button to GND (internal pull-up, tap = next mode).
- * - PD7 (Pin 4) : NRST.
+ * - PD7 (Pin 4) : NRST. VSS = pin 7. VDD = pin 9.
  * - PD1 (Pin 18): SWIO (kept active for WCH-LinkE).
  */
 

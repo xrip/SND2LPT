@@ -7,7 +7,11 @@ from pathlib import Path
 import cadquery as cq
 import trimesh
 
+universal = "--universal" in sys.argv
 OUT = Path(__file__).resolve().parent
+if universal:
+    OUT = OUT / "universal"
+    OUT.mkdir(exist_ok=True)
 # The board top is at Z=1.6. KiCad Y increases towards the audio jack.
 FLOOR, SEAM, CEILING, TOP = -4.4, -2.5, 10.95, 12.75
 LEFT, RIGHT = 0.35, 43.65
@@ -54,8 +58,8 @@ def tray():
     for x, length in [(3, 3), (14.5, 10), (33.5, 7.1)]:
         side = side.union(box(x, -0.5, SEAM, length, 1.7, -SEAM))
     base = base.union(side).union(opposite(side))
-    # Keep solder joints clear of the floor. Support SW1 between its leads.
-    base = base.union(box(34.5, 17, SEAM, 2.7, 2.5, -SEAM))
+    if not universal:
+        base = base.union(box(34.5, 17, SEAM, 2.7, 2.5, -SEAM))
     base = base.union(box(LEFT, 0, SEAM, 1.65, 39, 0.95))
     base = base.union(box(42, 0, SEAM, 1.65, 13.5, 1.4))
     return base.union(box(42, 25.4, SEAM, 1.65, 12.0, 2.9))
@@ -89,12 +93,13 @@ def lid():
             shell = shell.union(opposite(rib))
     # The jack body registers the board along X without extra PCB holes.
     shell = shell.union(box(28.5, 28.3, 2.1, 1.55, 1.8, CEILING - 2.1))
-    guide = SW_HEIGHT + 1.8
-    shell = shell.union(cylinder(5.1, guide, CEILING - guide))
-    shell = shell.cut(cylinder(3.2 + PLAY, guide - 0.1, TOP - guide + 1))
-    # Flare the hole at the build plate to clear first-layer expansion.
-    entry = cq.Solid.makeCone(3.2 + PLAY, 4.6, 1.1, (*BUTTON, TOP - 1.1))
-    shell = shell.cut(entry)
+    if not universal:
+        guide = SW_HEIGHT + 1.8
+        shell = shell.union(cylinder(5.1, guide, CEILING - guide))
+        shell = shell.cut(cylinder(3.2 + PLAY, guide - 0.1, TOP - guide + 1))
+        # Flare the hole at the build plate to clear first-layer expansion.
+        entry = cq.Solid.makeCone(3.2 + PLAY, 4.6, 1.1, (*BUTTON, TOP - 1.1))
+        shell = shell.cut(entry)
     for i, h in enumerate([4, 8, 13, 7, 17, 21, 11, 5, 9, 14, 6]):
         vent = box(
             5.1 + i * 2.4, 19.5 - h / 2, CEILING - 0.1, 1.2, h, TOP - CEILING + 0.2
@@ -120,18 +125,21 @@ def verify(parts, checks):
 
 
 def main():
-    parts = {"base": tray(), "lid": lid(), "mode": plunger()}
+    parts = {"base": tray(), "lid": lid()}
+    if not universal:
+        parts["mode"] = plunger()
     # These are clearance envelopes, not a particular cable or breakout model.
     checks = {
         "USB cable grip": box(41.55, 0.3, -0.8, 12, 13, 8).val(),
         "USB breakout": box(27.7, 0.8, 1.6, 14, 12, 8).val(),
     }
-    if len(sys.argv) > 1:
+    boards = [arg for arg in sys.argv[1:] if arg != "--universal"]
+    if boards:
         checks.update(
             {
                 f"PCB solid {i}": s
                 for i, s in enumerate(
-                    cq.importers.importStep(sys.argv[1]).solids().vals()
+                    cq.importers.importStep(boards[0]).solids().vals()
                 )
             }
         )

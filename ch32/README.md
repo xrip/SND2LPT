@@ -1,8 +1,37 @@
 # ch32vox — CH32V003F4P6 Editions
 
-This branch adds a simplified bare-metal port of `py32vox` for the **WCH CH32V003F4P6** (TSSOP20, 48 MHz QingKe V2A RV32EC, 16 KB Flash, 2 KB SRAM).
+Use this guide for the **WCH CH32V003F4P6** (TSSOP20, 48 MHz QingKe V2A RV32EC, 16 KB Flash, 2 KB SRAM).
 
-Because CH32V003 has 4x less Flash and SRAM than PY32F003 and no hardware multiplier, the firmware splits into three standalone editions. All three keep the exact `PY32VOX.COM` / `PCVX.COM` mode IDs, so existing DOS drivers work without change.
+Choose one of three firmware editions. Each edition uses the same board and the original DOS mode numbers. For the other board, see the [PY32F003 instructions](../README.md#pcb-kicad-10).
+
+## Universal CH32 assembly
+
+Use the [universal PCB guide](../pcb/README.md) for the six-pin J4 board. Fit U2 on the back. Omit U1, R3 and R4. J4 pin 5 connects to PD1. J4 pin 6 connects to PA2. There is no NRST header pin or MODE switch. The firmware editions below work with either CH32 layout.
+
+## CH32V003 board
+
+The following pictures and four-pin J4 instructions describe the earlier dedicated board.
+
+| Component side | Solder side |
+| --- | --- |
+| ![CH32V003 with SWIO header](../docs/ch32/ch32vox_3d_top.png) | ![CH32V003 ground pour and control lines](../docs/ch32/ch32vox_3d_bottom.png) |
+
+[KiCad project](../pcb/ch32vox.kicad_pro) · [Schematic](../docs/ch32/ch32vox.svg) · [Board](../pcb/ch32vox.kicad_pcb) · [Interactive BOM](../docs/ch32/ibom.html) · [DIY guide](../diy/ch32/workshop.pdf)
+
+Open `docs/viewer.html` from a local checkout. Select **CH32V003**. Use **PCB only** to inspect the component placement. Select **Copper** to inspect the tracks.
+
+**Check the board marking before soldering U1.** The CH32 and PY32 use different pin assignments. The CH32 board has a triangular pin 1 mark at the lower right with J1 on the left. Use the 0.65 mm TSSOP20 footprint. Connect VDD to pin 9 and VSS to pin 7. Pin 8 carries STROBE. See the [WCH package drawing, section 2.1](https://akizukidenshi.com/goodsaffix/CH32V003.pdf#page=12).
+
+- Use the same 41.5 × 39 × 1.6 mm outline, USB power input, audio jack and [snap-fit case](../case/README.md).
+- Fit R1 and R2 (1 kΩ), C1 and C2 (100 nF), C3 and C4 (10 nF), and C5 and C6 (10 µF). The positive leads of C5 and C6 face the filters.
+- Leave DB25 pins 11, 12, 13 and 15 open. This board has no R3 or R4. Pin 10 provides ACK.
+- SW1 connects PA2 to ground. PA2 has an internal pull-up.
+- Read J4 from the square pad. Pin 1 is +5 V, pin 2 is GND, pin 3 is SWIO and pin 4 is NRST. Use WCH-LinkE for initial programming. Disconnect the DB25 first. Use one power supply at a time. The PY32 UART flasher cannot program this board.
+- Check the host logic levels before connection. The board connects the LPT lines directly to the MCU.
+
+The [MCU pin map](../docs/ch32/pinout.svg) shows both sides of the package. Use the separate CH32 wiring plan for perfboard.
+
+![CH32V003 pin map](../docs/ch32/pinout.svg)
 
 ## Editions
 
@@ -28,14 +57,14 @@ Because CH32V003 has 4x less Flash and SRAM than PY32F003 and no hardware multip
 | 5 | `PA1` | LPT `ACK` output | DB25 pin 10 |
 | 6 | `PA2` | Mode button (internal pull-up) | Momentary button to `GND` |
 | 7 | `VSS` | Ground | DB25 pins 18–25 (`GND`), audio jack sleeve |
-| 8 | `VDD` | Power (`+5 V`) | `+5 V` supply + `100 nF` decoupling to `GND` |
-| 9–16 | `PC0`–`PC7` | LPT `D0`–`D7` (single 8-bit `GPIOC->INDR` read) | DB25 pins 2–9 |
-| 17 | `PD0` | LPT `STROBE` (`EXTI0`, pull-up) | DB25 pin 1 |
+| 8 | `PD0` | LPT `STROBE` (`EXTI0`, pull-up) | DB25 pin 1 |
+| 9 | `VDD` | Power (`+5 V`) | `+5 V` supply + `100 nF` decoupling to `GND` |
+| 10–17 | `PC0`–`PC7` | LPT `D0`–`D7` (single 8-bit `GPIOC->INDR` read) | DB25 pins 2–9 |
 | 18 | `PD1` | `SWIO` (WCH-LinkE programming) | Keep free for WCH-LinkE |
 | 19 | `PD2` | LPT `AUTOFEED` (`EXTI2`, pull-up) | DB25 pin 14 |
 | 20 | `PD3` | LPT `INIT` (`EXTI3`, pull-up) | DB25 pin 16 |
 
-`PD1` stays configured as `SWIO` so the board remains programmable at any time. Because this pinout omits `BUSY`/`PE`, select Stereo-On-1 or FTL manually in DOS software. All synth modes and Covox/DSS work without `BUSY`/`PE`.
+`PD1` stays configured as `SWIO` so the board remains programmable at any time. Because this pinout omits `BUSY`/`PE`, select Stereo-On-1 or FTL manually in DOS software. The available synth modes and Covox/DSS work without `BUSY`/`PE`. The full `PY32VOX DIAG` echo protocol is specific to the PY32 firmware. Use `PY32VOX PINS` with a meter and the CH32 table above. Follow the DB25 numbers. Ignore the PY32 pin numbers on the DOS screen.
 
 ## Measured Silicon Performance (48 MHz CH32V003F4P6, 1-WS Flash + 0-WS `.ramfunc`)
 
@@ -113,9 +142,13 @@ PY32VOX FLASH CH32MIDI.BIN
 PY32VOX FLASH PY32VOX.BIN
 ```
 
-`PY32VOX.COM FLASH` autodetects CH32V003 (`64 B` pages, `16 KB` max) and PY32F003 (`128 B` pages, `64 KB` max) over standard SPP LPT (`D0..D7`, `INIT`, `ACK`). It rejects mismatched architectures before erasing Flash. On CH32V003, hold the MODE button (`PA2`) at power-on to force recovery entry into the `0x1FFFF000` bootloader.
+`PY32VOX.COM FLASH` autodetects CH32V003 (`64 B` pages, `16 KB` max) and PY32F003 (`128 B` pages, `64 KB` max) over standard SPP LPT (`D0..D7`, `INIT`, `ACK`). It rejects mismatched architectures before erasing Flash. The VOXF loader checks PA2 when it starts. A low level requests recovery. PA2 cannot force a broken application to start that loader. Keep SWIO accessible.
+
+## Board checks
+
+KiCad 10.0.9 reported zero ERC and DRC violations and no differences between the schematic and the PCB nets. A STEP check found no solid overlap with the tray, button or lid. Check the connector fit, LPT levels and audio quality on the first physical build.
 
 ## Notes and Current Status
 
-- Static RV32EC disassembly shows `0` `__mulsi3` calls in all three binaries and `0` `__udivsi3` calls in `ch32-opl2`, `ch32-midi`, and all PSG audio loops. Host tests verify `tests/ay_synth_test.c`, 100,000 compact OPL2 samples, `opl2_fm_ch16_rv32` and `midi_melodic16_rv32` bit-exactness, MIDI waveform accuracy, and CMS/Tandy output.
-- On-chip SWIO self-tests verified 48 MHz PLL lock (`480` TIM1 IRQs in 10 ms at 48 kHz, `4,800` in 200 ms at 24 kHz). They also verified `EXTI7_0` dispatch, `TIM2` CH1 compare IRQs, stack watermarks, and live audio streaming for all three binaries. External LPT cable timing and analog output remain untested.
+- Static RV32EC disassembly shows `0` `__mulsi3` calls in all three binaries and `0` `__udivsi3` calls in `ch32-opl2`, `ch32-midi`, and all PSG audio loops. Host tests check `tests/ay_synth_test.c`, 100,000 compact OPL2 samples, `opl2_fm_ch16_rv32` and `midi_melodic16_rv32` bit-exactness, MIDI waveform accuracy, and CMS/Tandy output.
+- On-chip SWIO self-tests checked 48 MHz PLL lock (`480` TIM1 IRQs in 10 ms at 48 kHz, `4,800` in 200 ms at 24 kHz). They also checked `EXTI7_0` dispatch, `TIM2` CH1 compare IRQs, stack watermarks, and live audio streaming for all three binaries. External LPT cable timing and analog output remain untested.

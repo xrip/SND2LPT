@@ -23,18 +23,90 @@ const views = {
 let renderer, controls, motion, pending, lastTime;
 
 const diy = document.body.classList.contains('diy');
+const chip = byId('chip');
+const design = byId('design');
+const query = new URL(location.href).searchParams;
+const universal = !diy && query.get('board') !== 'dedicated';
+const ch32 = query.get('chip') === 'ch32';
+const chipKey = ch32 ? 'ch32' : 'py32';
+const prefix = universal ? 'universal/' + chipKey + '/' : (ch32 ? 'ch32/' : '');
+const casePath = universal ? '../case/universal/' : '../case/';
+const boardName = ch32 ? 'ch32vox' : 'py32vox';
+const boardFile = prefix + (universal ? 'board' : boardName) + '.glb';
+const mcuRef = universal && ch32 ? 'U2' : 'U1';
 const bom = new Map();
 const descriptions = {
-  U1: 'PY32F003F18P6TU', SW1: 'MODE / BOOT0', J1: 'DB25 male',
+  [mcuRef]: ch32 ? 'CH32V003F4P6' : 'PY32F003F18P6TU', SW1: 'MODE / BOOT0', J1: 'DB25 male',
   J2: diy ? '5 V input' : 'USB-C power', J3: diy ? 'Stereo header' : '3.5 mm stereo',
   J4: 'UART / ISP', R1: '1 kΩ · Left', R2: '1 kΩ · Right',
   R3: '330 Ω · BUSY', R4: '330 Ω · PE', C1: '100 nF · Supply', C2: '100 nF · Reset',
   C3: '10 nF · Left', C4: '10 nF · Right', C5: '10 µF · Left', C6: '10 µF · Right'
 };
+if (ch32) {
+  Object.assign(descriptions, {J4: 'SWIO / NRST', SW1: 'MODE · GND'});
+  delete descriptions.R3;
+  delete descriptions.R4;
+}
+if (universal) {
+  views.bottom = [0, -1, -0.0001];
+  delete descriptions.SW1;
+  descriptions.J4 = 'TX RX 5V G SWIO BOOT';
+}
 if (diy) {
   Object.assign(descriptions, {adapter: 'SSOP20 adapter', core: 'Perfboard'});
   Object.assign(views, {bottom: [0, -1, -0.0001], left: [0, 0, -1], right: [0, 0, 1]});
   center.set(20, 1, 23);
+}
+
+function boardAsset(path) {
+  if (universal) {
+    if (path === 'pinout') path = 'universal/pinout.svg';
+    else if (path === 'py32vox.svg') path = 'universal/universal.svg';
+    else if (path === '../case/print.3mf') path = casePath + 'print.3mf';
+    else path = prefix + path.replace('../case/', '').replace('py32vox_3d_', '');
+  } else if (path === 'pinout') {
+    path = ch32 ? 'ch32/pinout.svg' : '../PY32F003F18P6TU.png';
+  } else if (ch32 && path !== '../case/print.3mf') {
+    path = prefix + path.replace('../case/', '').replace('py32vox', boardName);
+  }
+  return window.packedAssets?.[path] ?? path;
+}
+
+function setupVariant() {
+  chip.value = chipKey;
+  if (design) design.value = universal ? 'universal' : 'dedicated';
+  document.title = descriptions[mcuRef] + (diy ? ' · DIY' : ' · PCB') + ' | py32vox';
+  chip.onchange = () => {
+    const url = new URL(location.href);
+    url.searchParams.set('chip', chip.value);
+    if (design) url.searchParams.set('board', design.value);
+    if (byId('bomList')) {
+      const state = {
+        hidden: [...parts].filter(([, p]) => !p.input.checked).map(([key]) => key),
+        spread: spread.value,
+        bom: !byId('bomList').hidden,
+        selected,
+        plan: camera === planCamera,
+        direction: camera.position.clone().sub(controls.target).normalize().toArray(),
+        zoom: camera.zoom
+      };
+      // File URLs can disable storage. The variant URL works in either case.
+      try { sessionStorage.setItem(url.href, JSON.stringify(state)); } catch {}
+    }
+    location.assign(url);
+  };
+  if (design) design.onchange = chip.onchange;
+  const other = byId('otherBoard');
+  if (ch32) other.href += '?chip=ch32';
+  for (const node of document.querySelectorAll('[data-asset]')) {
+    node[node.tagName === 'IMG' ? 'src' : 'href'] = boardAsset(node.dataset.asset);
+  }
+  if (!diy) {
+    byId('mcuLabel').textContent = descriptions[mcuRef] + (mcuRef === 'U2' ? ' on bottom' : ' on top');
+    if (universal) byId('parts').querySelector('a[download]').download = 'universal.3mf';
+    const tab = [...document.querySelectorAll('[data-tab]')].find(btn => '#' + btn.dataset.tab === location.hash);
+    if (tab) tab.click();
+  }
 }
 
 async function loadPerfboard() {
@@ -48,7 +120,7 @@ async function loadPerfboard() {
     solder: ['Solder joints', '#abb4be', 0],
     links: ['DB25 links', '#f5c030', -5],
     supply: ['Power & ground', '#e75042', -10],
-    data: ['Data & ISP', '#488ee8', -15],
+    data: [ch32 ? 'Data & SWIO' : 'Data & ISP', '#488ee8', -15],
     control: ['Control', '#b486f3', -20],
     audio: ['Stereo', '#35d7c6', -25]
   };
@@ -96,7 +168,8 @@ function showRefs(refs) {
       for (const item of parts.values()) if (item.distance) item.input.checked = false;
       changed = true;
     }
-    if (camera.position.y < controls.target.y) view('top');
+    const bottom = next.includes('U2');
+    if (bottom !== (camera.position.y < controls.target.y)) view(bottom ? 'bottom' : 'top');
     openBom(true);
     bom.get(next[0]).row.scrollIntoView({block:'nearest'});
   }
@@ -132,7 +205,7 @@ function setupBom(canvas) {
     if (!item) throw new Error('Missing part ' + ref);
     const row = document.createElement('button');
     const holes = window.perfboard?.[ref];
-    const location = holes?.length > 4 ? (ref === 'U1' ? 'Pin 1 · F12' : 'Rows A + B') : holes?.join('  ');
+    const location = holes?.length > 4 ? (ref === 'U1' ? 'Pin 1 · ' + holes[0] : 'Rows A + B') : holes?.join('  ');
     row.innerHTML = '<b>' + (ref === 'core' ? 'PCB' : ref === 'adapter' ? 'DIP' : ref) + '</b><span>' + value +
       (location ? '<small>' + location + '</small>' : '') + '</span>';
     row.dataset.ref = ref;
@@ -183,12 +256,13 @@ async function loadOfflineModels() {
     await new Promise((resolve, reject) => {
       const script = document.createElement('script');
       script.onload = resolve;
-      script.onerror = () => reject(new Error('Missing offline.js'));
-      script.src = 'offline.js';
+      script.src = diy ? prefix + 'model.js' : prefix + 'offline.js';
+      script.onerror = () => reject(new Error('Missing ' + script.src));
       document.head.append(script);
     });
   }
   for (const [path, data] of Object.entries(window.offlineModels)) {
+    if (!diy && path.endsWith('.glb') && path !== boardFile) continue;
     const bytes = Uint8Array.from(atob(data), c => c.charCodeAt(0));
     const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
     const blob = await new Response(stream).blob();
@@ -201,12 +275,12 @@ function modelURL(path) {
 }
 
 async function loadCase() {
-  const res = await fetch(modelURL('../case/placement.json'));
+  const res = await fetch(modelURL(casePath + 'placement.json'));
   if (!res.ok) throw new Error('Missing case placement');
   const info = await res.json();
   const loader = new STLLoader();
-  const items = [['lid', 'Lid', 56], ['mode', 'MODE', 22], ['base', 'Tray', -41]];
-  const meshes = await Promise.all(items.map(([name]) => loader.loadAsync(modelURL('../case/' + name + '.stl'))));
+  const items = [['lid', 'Lid', 56], ['mode', 'MODE', 22], ['base', 'Tray', -41]].filter(([key]) => info[key]);
+  const meshes = await Promise.all(items.map(([name]) => loader.loadAsync(modelURL(casePath + name + '.stl'))));
   items.forEach(([name, label, distance], i) => {
     const {offset, angle, color} = info[name];
     // Undo the CAD print transform, then convert STEP Z-up to glTF Y-up.
@@ -219,7 +293,7 @@ async function loadCase() {
 }
 
 async function loadBoard() {
-  const gltf = await new GLTFLoader().loadAsync(modelURL('py32vox.glb'));
+  const gltf = await new GLTFLoader().loadAsync(modelURL(boardFile));
   const components = addPart('components', 'Components', '#9cabbe');
   const core = addPart('core', 'PCB core', '#a8ae76');
   const copper = addPart('traces', 'Tracks & pours', '#da883e');
@@ -361,7 +435,8 @@ function preset(name) {
   }
   updateVisibility();
   pose(0);
-  view(name === 'copper' ? (diy ? 'bottom' : 'top') : 'home');
+  if (name === 'copper') view(diy ? 'bottom' : 'top');
+  else view(name === 'board' && mcuRef === 'U2' ? 'bottom' : 'home');
 }
 
 function animate(to) {
@@ -433,8 +508,7 @@ async function init() {
   key.shadow.camera.updateProjectionMatrix();
   scene.add(key, key.target, new HemisphereLight(0xe4f1ff, 0xf1f3ff, 0.48));
 
-  if (diy && !window.perfboard) throw new Error('Missing perfboard model.js');
-  if (location.protocol === 'file:' || window.offlineModels) await loadOfflineModels();
+  if (diy || location.protocol === 'file:' || window.offlineModels) await loadOfflineModels();
   if (diy) await loadPerfboard();
   else await Promise.all([loadBoard(), loadCase()]);
   setupBom(canvas);
@@ -458,8 +532,28 @@ async function init() {
     renderer.setSize(stage.clientWidth, stage.clientHeight, false);
     fit();
   }).observe(stage);
+  let state;
+  try {
+    state = JSON.parse(sessionStorage.getItem(location.href));
+    sessionStorage.removeItem(location.href);
+  } catch {}
+  if (state) {
+    for (const [key, part] of parts) {
+      part.input.checked = !state.hidden.includes(key) && !(key === 'mode' && state.hidden.includes('lid'));
+    }
+    openBom(state.bom);
+    camera = state.plan ? planCamera : orbitCamera;
+    controls.object = camera;
+    camera.position.fromArray(state.direction).multiplyScalar(200).add(controls.target);
+    camera.zoom = state.zoom;
+    controls.update();
+    spread.value = state.spread;
+  }
   updateVisibility();
   pose(Number(spread.value));
+  if (state?.selected.length) {
+    showRefs(state.selected.map(ref => ref === 'U1' || ref === 'U2' ? mcuRef : ref));
+  }
 }
 
 if (!diy) {
@@ -480,6 +574,7 @@ if (!diy) {
   });
 }
 
+setupVariant();
 init().catch(error => {
   console.error(error);
   message.hidden = false;

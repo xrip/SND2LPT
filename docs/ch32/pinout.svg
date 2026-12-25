@@ -1,0 +1,184 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 808" width="1200" height="808" font-family="Segoe UI,Arial,sans-serif">
+<title>CH32V003F4P6 wiring, top view with pin 1 at the upper left</title>
+<rect x="0" y="0" width="1200" height="808" rx="20" fill="#f1f5f9"/>
+<text x="43" y="52" text-anchor="start" font-weight="700" font-size="34" fill="#19314b">CH32V003F4P6</text>
+<text x="1155" y="50" text-anchor="end" font-weight="700" font-size="20" fill="#007562">TSSOP20    /    0.65 mm    /    TOP VIEW</text>
+<text x="44" y="90" text-anchor="start" font-weight="500" font-size="18" fill="#19314b">Read the package from above. Align the pin 1 dots before soldering. Rotate this diagram 180° for the PCB with J1 on the left.</text>
+<rect x="422" y="125" width="356" height="488" rx="18" fill="#006954"/>
+<rect x="523" y="207" width="154" height="324" rx="12" fill="#172737"/>
+<rect x="495" y="220" width="28" height="13" rx="2" fill="#a9c3d2"/>
+<rect x="677" y="220" width="28" height="13" rx="2" fill="#a9c3d2"/>
+<rect x="495" y="252" width="28" height="13" rx="2" fill="#a9c3d2"/>
+<rect x="677" y="252" width="28" height="13" rx="2" fill="#a9c3d2"/>
+<rect x="495" y="284" width="28" height="13" rx="2" fill="#a9c3d2"/>
+<rect x="677" y="284" width="28" height="13" rx="2" fill="#a9c3d2"/>
+<rect x="495" y="316" width="28" height="13" rx="2" fill="#a9c3d2"/>
+<rect x="677" y="316" width="28" height="13" rx="2" fill="#a9c3d2"/>
+<rect x="495" y="348" width="28" height="13" rx="2" fill="#a9c3d2"/>
+<rect x="677" y="348" width="28" height="13" rx="2" fill="#a9c3d2"/>
+<rect x="495" y="380" width="28" height="13" rx="2" fill="#a9c3d2"/>
+<rect x="677" y="380" width="28" height="13" rx="2" fill="#a9c3d2"/>
+<rect x="495" y="412" width="28" height="13" rx="2" fill="#a9c3d2"/>
+<rect x="677" y="412" width="28" height="13" rx="2" fill="#a9c3d2"/>
+<rect x="495" y="444" width="28" height="13" rx="2" fill="#a9c3d2"/>
+<rect x="677" y="444" width="28" height="13" rx="2" fill="#a9c3d2"/>
+<rect x="495" y="476" width="28" height="13" rx="2" fill="#a9c3d2"/>
+<rect x="677" y="476" width="28" height="13" rx="2" fill="#a9c3d2"/>
+<rect x="495" y="508" width="28" height="13" rx="2" fill="#a9c3d2"/>
+<rect x="677" y="508" width="28" height="13" rx="2" fill="#a9c3d2"/>
+<text x="600" y="363" text-anchor="middle" font-weight="700" font-size="29" fill="#fff">CH32</text>
+<text x="600" y="395" text-anchor="middle" font-weight="700" font-size="29" fill="#fff">V003</text>
+<circle cx="544" cy="228" r="7" fill="white"/>
+<rect x="42" y="136" width="341" height="38" rx="8" fill="#fff"/>
+<path d="M383 155L450 155" stroke="#384e6c" stroke-width="3"/>
+<rect x="293" y="136" width="90" height="38" rx="8" fill="#384e6c"/>
+<text x="338" y="162" text-anchor="middle" font-weight="700" font-size="20" fill="white">PD4</text>
+<text x="56" y="161" text-anchor="start" font-weight="500" font-size="18" fill="#19314b">DB25 17   /   SELIN</text>
+<rect x="432" y="139" width="40" height="32" rx="8" fill="#ffbb57"/>
+<text x="452" y="162" text-anchor="middle" font-weight="700" font-size="20" fill="#14312c">1</text>
+<rect x="42" y="183" width="341" height="38" rx="8" fill="#fff"/>
+<path d="M383 202L450 202" stroke="#007562" stroke-width="3"/>
+<rect x="293" y="183" width="90" height="38" rx="8" fill="#007562"/>
+<text x="338" y="209" text-anchor="middle" font-weight="700" font-size="20" fill="white">PD5</text>
+<text x="56" y="208" text-anchor="start" font-weight="500" font-size="18" fill="#19314b">R2   /   Right PWM</text>
+<rect x="432" y="186" width="40" height="32" rx="8" fill="#dfeee5"/>
+<text x="452" y="209" text-anchor="middle" font-weight="700" font-size="20" fill="#14312c">2</text>
+<rect x="42" y="230" width="341" height="38" rx="8" fill="#fff"/>
+<path d="M383 249L450 249" stroke="#007562" stroke-width="3"/>
+<rect x="293" y="230" width="90" height="38" rx="8" fill="#007562"/>
+<text x="338" y="256" text-anchor="middle" font-weight="700" font-size="20" fill="white">PD6</text>
+<text x="56" y="255" text-anchor="start" font-weight="500" font-size="18" fill="#19314b">R1   /   Left PWM</text>
+<rect x="432" y="233" width="40" height="32" rx="8" fill="#dfeee5"/>
+<text x="452" y="256" text-anchor="middle" font-weight="700" font-size="20" fill="#14312c">3</text>
+<rect x="42" y="277" width="341" height="38" rx="8" fill="#fff"/>
+<path d="M383 296L450 296" stroke="#7242a5" stroke-width="3"/>
+<rect x="293" y="277" width="90" height="38" rx="8" fill="#7242a5"/>
+<text x="338" y="303" text-anchor="middle" font-weight="700" font-size="20" fill="white">PD7</text>
+<text x="56" y="302" text-anchor="start" font-weight="500" font-size="18" fill="#19314b">J4.4   /   NRST + C2</text>
+<rect x="432" y="280" width="40" height="32" rx="8" fill="#dfeee5"/>
+<text x="452" y="303" text-anchor="middle" font-weight="700" font-size="20" fill="#14312c">4</text>
+<rect x="42" y="324" width="341" height="38" rx="8" fill="#fff"/>
+<path d="M383 343L450 343" stroke="#384e6c" stroke-width="3"/>
+<rect x="293" y="324" width="90" height="38" rx="8" fill="#384e6c"/>
+<text x="338" y="350" text-anchor="middle" font-weight="700" font-size="20" fill="white">PA1</text>
+<text x="56" y="349" text-anchor="start" font-weight="500" font-size="18" fill="#19314b">DB25 10   /   ACK</text>
+<rect x="432" y="327" width="40" height="32" rx="8" fill="#dfeee5"/>
+<text x="452" y="350" text-anchor="middle" font-weight="700" font-size="20" fill="#14312c">5</text>
+<rect x="42" y="371" width="341" height="38" rx="8" fill="#fff"/>
+<path d="M383 390L450 390" stroke="#7242a5" stroke-width="3"/>
+<rect x="293" y="371" width="90" height="38" rx="8" fill="#7242a5"/>
+<text x="338" y="397" text-anchor="middle" font-weight="700" font-size="20" fill="white">PA2</text>
+<text x="56" y="396" text-anchor="start" font-weight="500" font-size="18" fill="#19314b">SW1   /   MODE to GND</text>
+<rect x="432" y="374" width="40" height="32" rx="8" fill="#dfeee5"/>
+<text x="452" y="397" text-anchor="middle" font-weight="700" font-size="20" fill="#14312c">6</text>
+<rect x="42" y="418" width="341" height="38" rx="8" fill="#fff"/>
+<path d="M383 437L450 437" stroke="#384e6c" stroke-width="3"/>
+<rect x="293" y="418" width="90" height="38" rx="8" fill="#384e6c"/>
+<text x="338" y="444" text-anchor="middle" font-weight="700" font-size="20" fill="white">VSS</text>
+<text x="56" y="443" text-anchor="start" font-weight="500" font-size="18" fill="#19314b">GND   /   DB25 18–25</text>
+<rect x="432" y="421" width="40" height="32" rx="8" fill="#dfeee5"/>
+<text x="452" y="444" text-anchor="middle" font-weight="700" font-size="20" fill="#14312c">7</text>
+<rect x="42" y="465" width="341" height="38" rx="8" fill="#fff"/>
+<path d="M383 484L450 484" stroke="#384e6c" stroke-width="3"/>
+<rect x="293" y="465" width="90" height="38" rx="8" fill="#384e6c"/>
+<text x="338" y="491" text-anchor="middle" font-weight="700" font-size="20" fill="white">PD0</text>
+<text x="56" y="490" text-anchor="start" font-weight="500" font-size="18" fill="#19314b">DB25 1   /   STROBE</text>
+<rect x="432" y="468" width="40" height="32" rx="8" fill="#dfeee5"/>
+<text x="452" y="491" text-anchor="middle" font-weight="700" font-size="20" fill="#14312c">8</text>
+<rect x="42" y="512" width="341" height="38" rx="8" fill="#fff"/>
+<path d="M383 531L450 531" stroke="#bc3a24" stroke-width="3"/>
+<rect x="293" y="512" width="90" height="38" rx="8" fill="#bc3a24"/>
+<text x="338" y="538" text-anchor="middle" font-weight="700" font-size="20" fill="white">VDD</text>
+<text x="56" y="537" text-anchor="start" font-weight="500" font-size="18" fill="#19314b">+5 V   /   C1 to GND</text>
+<rect x="432" y="515" width="40" height="32" rx="8" fill="#dfeee5"/>
+<text x="452" y="538" text-anchor="middle" font-weight="700" font-size="20" fill="#14312c">9</text>
+<rect x="42" y="559" width="341" height="38" rx="8" fill="#fff"/>
+<path d="M383 578L450 578" stroke="#1160a7" stroke-width="3"/>
+<rect x="293" y="559" width="90" height="38" rx="8" fill="#1160a7"/>
+<text x="338" y="585" text-anchor="middle" font-weight="700" font-size="20" fill="white">PC0</text>
+<text x="56" y="584" text-anchor="start" font-weight="500" font-size="18" fill="#19314b">DB25 2   /   D0</text>
+<rect x="432" y="562" width="40" height="32" rx="8" fill="#dfeee5"/>
+<text x="452" y="585" text-anchor="middle" font-weight="700" font-size="20" fill="#14312c">10</text>
+<rect x="817" y="559" width="341" height="38" rx="8" fill="#fff"/>
+<path d="M817 578L750 578" stroke="#1160a7" stroke-width="3"/>
+<rect x="817" y="559" width="90" height="38" rx="8" fill="#1160a7"/>
+<text x="862" y="585" text-anchor="middle" font-weight="700" font-size="20" fill="white">PC1</text>
+<text x="921" y="584" text-anchor="start" font-weight="500" font-size="18" fill="#19314b">DB25 3   /   D1</text>
+<rect x="728" y="562" width="40" height="32" rx="8" fill="#dfeee5"/>
+<text x="748" y="585" text-anchor="middle" font-weight="700" font-size="20" fill="#14312c">11</text>
+<rect x="817" y="512" width="341" height="38" rx="8" fill="#fff"/>
+<path d="M817 531L750 531" stroke="#1160a7" stroke-width="3"/>
+<rect x="817" y="512" width="90" height="38" rx="8" fill="#1160a7"/>
+<text x="862" y="538" text-anchor="middle" font-weight="700" font-size="20" fill="white">PC2</text>
+<text x="921" y="537" text-anchor="start" font-weight="500" font-size="18" fill="#19314b">DB25 4   /   D2</text>
+<rect x="728" y="515" width="40" height="32" rx="8" fill="#dfeee5"/>
+<text x="748" y="538" text-anchor="middle" font-weight="700" font-size="20" fill="#14312c">12</text>
+<rect x="817" y="465" width="341" height="38" rx="8" fill="#fff"/>
+<path d="M817 484L750 484" stroke="#1160a7" stroke-width="3"/>
+<rect x="817" y="465" width="90" height="38" rx="8" fill="#1160a7"/>
+<text x="862" y="491" text-anchor="middle" font-weight="700" font-size="20" fill="white">PC3</text>
+<text x="921" y="490" text-anchor="start" font-weight="500" font-size="18" fill="#19314b">DB25 5   /   D3</text>
+<rect x="728" y="468" width="40" height="32" rx="8" fill="#dfeee5"/>
+<text x="748" y="491" text-anchor="middle" font-weight="700" font-size="20" fill="#14312c">13</text>
+<rect x="817" y="418" width="341" height="38" rx="8" fill="#fff"/>
+<path d="M817 437L750 437" stroke="#1160a7" stroke-width="3"/>
+<rect x="817" y="418" width="90" height="38" rx="8" fill="#1160a7"/>
+<text x="862" y="444" text-anchor="middle" font-weight="700" font-size="20" fill="white">PC4</text>
+<text x="921" y="443" text-anchor="start" font-weight="500" font-size="18" fill="#19314b">DB25 6   /   D4</text>
+<rect x="728" y="421" width="40" height="32" rx="8" fill="#dfeee5"/>
+<text x="748" y="444" text-anchor="middle" font-weight="700" font-size="20" fill="#14312c">14</text>
+<rect x="817" y="371" width="341" height="38" rx="8" fill="#fff"/>
+<path d="M817 390L750 390" stroke="#1160a7" stroke-width="3"/>
+<rect x="817" y="371" width="90" height="38" rx="8" fill="#1160a7"/>
+<text x="862" y="397" text-anchor="middle" font-weight="700" font-size="20" fill="white">PC5</text>
+<text x="921" y="396" text-anchor="start" font-weight="500" font-size="18" fill="#19314b">DB25 7   /   D5</text>
+<rect x="728" y="374" width="40" height="32" rx="8" fill="#dfeee5"/>
+<text x="748" y="397" text-anchor="middle" font-weight="700" font-size="20" fill="#14312c">15</text>
+<rect x="817" y="324" width="341" height="38" rx="8" fill="#fff"/>
+<path d="M817 343L750 343" stroke="#1160a7" stroke-width="3"/>
+<rect x="817" y="324" width="90" height="38" rx="8" fill="#1160a7"/>
+<text x="862" y="350" text-anchor="middle" font-weight="700" font-size="20" fill="white">PC6</text>
+<text x="921" y="349" text-anchor="start" font-weight="500" font-size="18" fill="#19314b">DB25 8   /   D6</text>
+<rect x="728" y="327" width="40" height="32" rx="8" fill="#dfeee5"/>
+<text x="748" y="350" text-anchor="middle" font-weight="700" font-size="20" fill="#14312c">16</text>
+<rect x="817" y="277" width="341" height="38" rx="8" fill="#fff"/>
+<path d="M817 296L750 296" stroke="#1160a7" stroke-width="3"/>
+<rect x="817" y="277" width="90" height="38" rx="8" fill="#1160a7"/>
+<text x="862" y="303" text-anchor="middle" font-weight="700" font-size="20" fill="white">PC7</text>
+<text x="921" y="302" text-anchor="start" font-weight="500" font-size="18" fill="#19314b">DB25 9   /   D7</text>
+<rect x="728" y="280" width="40" height="32" rx="8" fill="#dfeee5"/>
+<text x="748" y="303" text-anchor="middle" font-weight="700" font-size="20" fill="#14312c">17</text>
+<rect x="817" y="230" width="341" height="38" rx="8" fill="#fff"/>
+<path d="M817 249L750 249" stroke="#7242a5" stroke-width="3"/>
+<rect x="817" y="230" width="90" height="38" rx="8" fill="#7242a5"/>
+<text x="862" y="256" text-anchor="middle" font-weight="700" font-size="20" fill="white">PD1</text>
+<text x="921" y="255" text-anchor="start" font-weight="500" font-size="18" fill="#19314b">J4.3   /   SWIO</text>
+<rect x="728" y="233" width="40" height="32" rx="8" fill="#dfeee5"/>
+<text x="748" y="256" text-anchor="middle" font-weight="700" font-size="20" fill="#14312c">18</text>
+<rect x="817" y="183" width="341" height="38" rx="8" fill="#fff"/>
+<path d="M817 202L750 202" stroke="#384e6c" stroke-width="3"/>
+<rect x="817" y="183" width="90" height="38" rx="8" fill="#384e6c"/>
+<text x="862" y="209" text-anchor="middle" font-weight="700" font-size="20" fill="white">PD2</text>
+<text x="921" y="208" text-anchor="start" font-weight="500" font-size="18" fill="#19314b">DB25 14   /   AUTOFEED</text>
+<rect x="728" y="186" width="40" height="32" rx="8" fill="#dfeee5"/>
+<text x="748" y="209" text-anchor="middle" font-weight="700" font-size="20" fill="#14312c">19</text>
+<rect x="817" y="136" width="341" height="38" rx="8" fill="#fff"/>
+<path d="M817 155L750 155" stroke="#384e6c" stroke-width="3"/>
+<rect x="817" y="136" width="90" height="38" rx="8" fill="#384e6c"/>
+<text x="862" y="162" text-anchor="middle" font-weight="700" font-size="20" fill="white">PD3</text>
+<text x="921" y="161" text-anchor="start" font-weight="500" font-size="18" fill="#19314b">DB25 16   /   INIT</text>
+<rect x="728" y="139" width="40" height="32" rx="8" fill="#dfeee5"/>
+<text x="748" y="162" text-anchor="middle" font-weight="700" font-size="20" fill="#14312c">20</text>
+<rect x="40" y="648" width="360" height="125" rx="8" fill="#fff"/>
+<text x="57" y="683" text-anchor="start" font-weight="700" font-size="21" fill="#006954">J4   /   WCH-LinkE</text>
+<text x="57" y="718" text-anchor="start" font-weight="500" font-size="16" fill="#19314b">1   +5 V     2   GND     3   SWIO     4   NRST</text>
+<text x="57" y="747" text-anchor="start" font-weight="500" font-size="16" fill="#19314b">Use only one supply.</text>
+<rect x="418" y="648" width="360" height="125" rx="8" fill="#fff"/>
+<text x="435" y="683" text-anchor="start" font-weight="700" font-size="21" fill="#006954">Stereo line output</text>
+<text x="435" y="718" text-anchor="start" font-weight="500" font-size="16" fill="#19314b">R1 / R2   1 kΩ     C3 / C4   10 nF</text>
+<text x="435" y="747" text-anchor="start" font-weight="500" font-size="16" fill="#19314b">C5 / C6   10 µF    + towards the filter</text>
+<rect x="796" y="648" width="360" height="125" rx="8" fill="#fff"/>
+<text x="813" y="683" text-anchor="start" font-weight="700" font-size="21" fill="#006954">DB25   /   Male</text>
+<text x="813" y="718" text-anchor="start" font-weight="500" font-size="16" fill="#19314b">Leave pins 11, 12, 13 and 15 open.</text>
+<text x="813" y="747" text-anchor="start" font-weight="500" font-size="16" fill="#19314b">Use manual Stereo or FTL selection.</text>
+</svg>

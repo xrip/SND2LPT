@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23171e26'/%3E%3Cpath d='M6 13v6m5-11v16m5-20v24m5-18v12m5-9v6' stroke='%2379dfa1' stroke-width='3'/%3E%3C/svg%3E">
   <title>py32vox — 3D Viewer &amp; Interactive BOM</title>
-  <script defer src="three.min.js?v=b031"></script>
-  <script defer src="assembly.js?v=b031"></script>
+  <script defer src="three.min.js?v=f110"></script>
+  <script defer src="assembly.js?v=f110"></script>
   <style>
     :root {
       --bg: #0f1419;
@@ -140,13 +140,21 @@
       text-decoration: none;
     }
   </style>
-  <link rel="stylesheet" href="assembly.css?v=b031">
+  <link rel="stylesheet" href="assembly.css?v=f110">
 </head>
 <body>
   <header>
     <div class="brand"><svg viewBox="0 0 32 32" width="23" height="23" aria-hidden="true">
       <path d="M6 13v6m5-11v16m5-20v24m5-18v12m5-9v6" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
     </svg><span>py32vox</span></div>
+    <select id="design" aria-label="PCB design">
+      <option value="universal">Universal</option>
+      <option value="dedicated">Dedicated</option>
+    </select>
+    <select id="chip" aria-label="Board variant">
+      <option value="py32">PY32F003</option>
+      <option value="ch32">CH32V003</option>
+    </select>
     <nav>
       <button class="tab active" data-tab="view3d">3D Assembly</button>
       <button class="tab" data-tab="ibom">Interactive BOM</button>
@@ -154,9 +162,9 @@
       <button class="tab" data-tab="renders">3D Renders</button>
     </nav>
     <div class="spacer"></div>
-    <a class="repo" href="../diy/viewer.html">DIY viewer</a>
+    <a id="otherBoard" class="repo" href="../diy/viewer.html">DIY viewer</a>
     <a class="repo" href="../">README</a>
-    <a class="repo" href="ibom.html" target="_blank" rel="noopener">Open iBOM Fullscreen</a>
+    <a class="repo" data-asset="ibom.html" target="_blank" rel="noopener">Open iBOM Fullscreen</a>
     <a class="repo" href="https://github.com/xrip/py32vox" target="_blank" rel="noopener">GitHub</a>
   </header>
 
@@ -192,7 +200,7 @@
         <div class="group-title">Electronics</div>
         <div id="pcbRows"></div>
         <p class="hint">Drag to orbit · Scroll to zoom<br>Right-drag to pan</p>
-        <a href="../case/print.3mf" download>Download print plate ↓</a>
+        <a data-asset="../case/print.3mf" download="py32vox.3mf">Download print plate ↓</a>
       </aside>
     </section>
 
@@ -201,29 +209,34 @@
     </section>
 
     <section id="schematic" class="panel scroll-panel">
-      <a class="sublink" href="py32vox.svg?v=4fb06f5" target="_blank" rel="noopener">Open schematic SVG in new tab</a>
+      <a class="sublink" data-asset="py32vox.svg" target="_blank" rel="noopener">Open schematic</a> &nbsp; · &nbsp; <a class="sublink" data-asset="pinout" target="_blank" rel="noopener">Pin map</a>
       <div class="sch-wrap">
-        <img src="py32vox.svg?v=4fb06f5" alt="py32vox KiCad schematic">
+        <img data-asset="py32vox.svg" alt="KiCad schematic">
+        <img data-asset="pinout" alt="Pin map" loading="lazy">
       </div>
     </section>
 
     <section id="renders" class="panel scroll-panel">
       <div class="renders">
         <div class="card">
-          <img src="../case/hero.jpg" alt="Assembled py32vox">
+          <img data-asset="../case/hero.jpg" alt="Assembled board">
           <p>Snap-fit enclosure</p>
         </div>
         <div class="card">
-          <img src="../case/exploded.jpg" alt="Exploded py32vox assembly">
-          <p>Lid, MODE button, PCB and tray</p>
+          <img data-asset="../case/exploded.jpg" alt="Exploded assembly">
+          <p>Exploded assembly</p>
         </div>
         <div class="card">
-          <img src="py32vox_3d_top.png?v=7884c70" alt="py32vox PCB top 3D render">
-          <p>Top view (F.Cu) — DB25 pins 1–13, PY32F003F18P6TU, hybrid THT/SMD 1206/0805 passives</p>
+          <img data-asset="py32vox_3d_top.png" alt="PCB top 3D render">
+          <p>Top view · DB25 pins 1–13 · <span id="mcuLabel"></span></p>
         </div>
         <div class="card">
-          <img src="py32vox_3d_bottom.png?v=7884c70" alt="py32vox PCB bottom 3D render">
-          <p>Bottom view (B.Cu) — DB25 pins 14–25 straddle mount, solid ground pour</p>
+          <img data-asset="py32vox_3d_bottom.png" alt="PCB bottom 3D render">
+          <p>Bottom view · DB25 pins 14–25</p>
+        </div>
+        <div class="card">
+          <img data-asset="../case/ports.jpg" alt="Audio jack and power connector">
+          <p>Connector side</p>
         </div>
       </div>
     </section>
@@ -238,10 +251,11 @@
     tabs.forEach(btn => {
       btn.addEventListener('click', () => {
         const target = btn.dataset.tab;
+        history.replaceState(null, '', target === 'view3d' ? location.href.split('#')[0] : '#' + target);
         tabs.forEach(b => b.classList.toggle('active', b === btn));
         panels.forEach(p => p.classList.toggle('active', p.id === target));
         if (target === 'ibom' && !ibomLoaded) {
-          ibomFrame.src = 'ibom.html?v=ace31';
+          ibomFrame.src = boardAsset('ibom.html');
           ibomLoaded = true;
         }
       });

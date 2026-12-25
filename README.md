@@ -1,14 +1,49 @@
 # py32vox
 
-`py32vox` is a bare-metal DOS LPT audio card emulator for the **PY32F003F18P6TU** (TSSOP20 Pinout1, Cortex-M0+, 64 KB Flash, 8 KB SRAM).
+The universal board connects a DOS parallel port to a stereo line output. The same two-layer PCB accepts either MCU.
 
-The board uses a 5 V supply and connects directly to compatible LPT ports. Two hardware timers generate `96 kHz` stereo PWM audio with 1st-order noise shaping.
+**Fit only one MCU.** Use the `PY32` variant for U1 on the front or the `CH32` variant for U2 on the back. The chips use different firmware.
+
+| [PY32F003F18P6TU · U1 on front](docs/universal/py32/bom.csv) | [CH32V003F4P6 · U2 on back](docs/universal/ch32/bom.csv) |
+| --- | --- |
+| [![Front with U1 and the two status resistors](docs/universal/py32/top.png)](docs/universal/py32/top.png) | [![Back with U2](docs/universal/ch32/bottom.png)](docs/universal/ch32/bottom.png) |
+| Fit R3 and R4 for BUSY and PE. Leave U2 empty. | Leave U1, R3 and R4 empty. Select Stereo and FTL manually. |
+
+[Universal assembly guide](pcb/README.md) · [KiCad 10 project](pcb/universal.kicad_pro) · [Schematic PDF](docs/universal/universal.pdf) · [Pin map](docs/universal/pinout.svg) · [Buttonless case](case/universal/print.3mf)
+
+Open `docs/viewer.html` locally. Select **Universal**. Choose an MCU. Select **PCB only** to see the populated side. The schematic shows both footprints. The 3D model and BOM show only the selected parts.
+
+**The universal board has a six-pin J4 header.** The square pad marks pin 1. The pin order is TX, RX, +5 V, GND, SWIO and BOOT. Leave BOOT open during normal operation. Use the DOS utility to select a sound mode. The universal board has no MODE switch.
+
+## Dedicated boards and perfboard
+
+The dedicated boards have a four-pin header and a MODE switch. Use the following table only for those designs. Select **Dedicated** in the 3D viewer.
+
+| | [PY32F003](#pcb-kicad-10) | [CH32V003](ch32/README.md#ch32v003-board) |
+| --- | --- | --- |
+| PCB | [![PY32 board](docs/py32vox_3d_top.png)](pcb/py32vox.kicad_pcb) | [![CH32 board](docs/ch32/ch32vox_3d_top.png)](pcb/ch32vox.kicad_pcb) |
+| MCU | PY32F003F18P6TU · Cortex-M0+ | CH32V003F4P6 · QingKe V2A |
+| Flash / SRAM | 64 KiB / 8 KiB | 16 KiB / 2 KiB |
+| KiCad 10 | [Project](pcb/py32vox.kicad_pro) · [Schematic](docs/py32vox.svg) | [Project](pcb/ch32vox.kicad_pro) · [Schematic](docs/ch32/ch32vox.svg) |
+| Assembly | [BOM](docs/ibom.html) · [Pin map](PY32F003F18P6TU.png) | [BOM](docs/ch32/ibom.html) · [Pin map](docs/ch32/pinout.svg) |
+| Perfboard | [PDF](diy/workshop.pdf) · [Wire cuts](diy/cuts.csv) | [PDF](diy/ch32/workshop.pdf) · [Wire cuts](diy/ch32/cuts.csv) |
+| J4 from pin 1 | +5 V, GND, TX, RX | +5 V, GND, SWIO, NRST |
+| MODE | PF4 to +5 V | PA2 to GND |
+| Firmware | [All ten modes](#emulated-devices) | [PSG, OPL2 or MIDI edition](ch32/README.md#editions) |
+
+**The two chips share a package but use different pins.** Check the board marking and the pin 1 triangle before soldering. The dedicated CH32 board omits R3 and R4. BUSY and PE stay open.
+
+## Select a board in the viewers
+
+Open `docs/viewer.html` for the PCB or `diy/viewer.html` for perfboard. Select **PY32F003** or **CH32V003** in the header. The PCB viewer changes the model, schematic, interactive BOM and renders together. The DIY viewer changes the model, hole coordinates, assembly guide and wire list.
+
+Use `?chip=ch32` or `?chip=py32` for the universal PCB or perfboard. Use `?board=dedicated&chip=ch32` or `?board=dedicated&chip=py32` for the earlier PCBs. Use the local files from this branch until the site publishes both variants.
 
 | Assembled | Exploded view |
 | :---: | :---: |
 | [![py32vox in its snap-fit case with the orange MODE button](case/hero.jpg)](https://xrip.github.io/py32vox/docs/viewer.html) | [![Lid, MODE button, populated PCB and tray](case/exploded.jpg)](https://xrip.github.io/py32vox/docs/viewer.html) |
 
-**[Open the 3D viewer](https://xrip.github.io/py32vox/docs/viewer.html)** · **[DIY perfboard viewer](https://xrip.github.io/py32vox/diy/viewer.html)** · **[Web Flasher](https://xrip.github.io/py32vox/docs/flasher.html)** · [Print the case](case/print.3mf) · [Assembly guide](case/README.md)
+**[Published PY32 viewer](https://xrip.github.io/py32vox/docs/viewer.html)** · **[Published PY32 DIY viewer](https://xrip.github.io/py32vox/diy/viewer.html)** · **[PY32 UART flasher](https://xrip.github.io/py32vox/docs/flasher.html)** · [Print the dedicated case](case/print.3mf) · [Assembly guide](case/README.md)
 
 Drag to rotate the model. Select **Explode** to separate the parts, or use the slider to stop at any point. Select **PCB only** to inspect the components or **Copper** to follow the traces on each side.
 
@@ -20,9 +55,11 @@ In either viewer, open **BOM** and select a row to highlight a part. Click a par
 
 Build the same circuit on a 40 × 60 mm perfboard with a 0.65 mm TSSOP20 adapter. Check your board against the full-size template before soldering. The layout passed a netlist check. It still needs a physical test.
 
-[DIY instructions](diy/README.md) · [Printable guide](diy/workshop.pdf) · [Wire cuts](diy/cuts.csv)
+[Both DIY layouts](diy/README.md) · [PY32 guide](diy/workshop.pdf) · [CH32 guide](diy/ch32/workshop.pdf)
 
 ## Emulated Devices
+
+The following mode table, PCB details, pin assignments, diagnostics and UART instructions apply to **PY32F003F18P6TU**. For **CH32V003F4P6**, use the [CH32 hardware and firmware guide](ch32/README.md).
 
 | Mode | Device | Output Rate | Notes |
 | :--- | :--- | :--- | :--- |
@@ -39,11 +76,13 @@ Build the same circuit on a 40 × 60 mm perfboard with a 0.65 mm TSSOP20 adapter
 
 ## PCB (KiCad 10)
 
+[PY32F003 wiring](#wiring-guide-py32f003f18p6tu-on-tssop20-to-dip20-adapter) · [CH32V003 board and connections](ch32/README.md#ch32v003-board)
+
 | Component side | Solder side |
 | :---: | :---: |
 | ![Top of the PCB with the DB25, USB-C socket, MODE switch and stereo jack](docs/py32vox_3d_top.png?v=7884c70) | ![Bottom of the PCB with the ground pour, routing and DB25 pads](docs/py32vox_3d_bottom.png?v=7884c70) |
 
-The [two-layer board](pcb/) measures **41.5 × 39.0 mm** and is **1.6 mm** thick. The [interactive BOM](https://xrip.github.io/py32vox/docs/ibom.html) highlights each part and its connections as you assemble the board.
+The [PY32 two-layer board](pcb/py32vox.kicad_pcb) measures **41.5 × 39.0 mm** and is **1.6 mm** thick. The [interactive BOM](https://xrip.github.io/py32vox/docs/ibom.html) highlights each part and its connections as you assemble the board.
 
 - **DB25 edge-straddle mount**: Slide a solder-cup male DB25 connector onto the left board edge. Solder pins `1–13` on top (`F.Cu`) and pins `14–25` on bottom (`B.Cu`). The `39.0 mm` width clears the `47.04 mm` DB25 mounting screws.
 - **Hybrid THT + SMD passives**: All resistors and capacitors (`R1–R4`, `C1–C6`) accept through-hole leads, SMD `1206`, or tight SMD `0805`, with single-line `Ref Value` silkscreen labels.
@@ -147,6 +186,8 @@ You can leave `PA14` unconnected, or hardwire it to `#11` (`BUSY`) or `#12` (`PE
 
 ## Mode Switching and Universal DOS Driver
 
+On the universal PCB, use the DOS utility. The button instructions below apply to the dedicated board. See [J4 and recovery](pcb/README.md#programming-and-recovery) for the temporary link.
+
 1. **Hardware button (`PF4`)**: Tap the button to `VCC` to cycle modes `0` through `9`. Hold `PF4` to `VCC` at power-on to enter the ROM UART bootloader.
 2. **All-in-one DOS utility ([dos/PY32VOX.COM](dos/PY32VOX.COM))**: Sends the mode command without waiting for confirmation from the board. For modes 4 through 9, the utility can also load a resident driver. This requires a 386 or later PC with a supported memory manager.
 
@@ -167,8 +208,8 @@ Use [PY32VOX.COM](dos/PY32VOX.COM) and the [matching firmware](docs/py32vox.bin)
 **Disconnect the UART adapter before you connect the DB25.** PA2 and PA3 carry both UART signals and LPT data bits D2 and D3. Supply the MCU through VCC (U1 pin 9) and GND (pin 7). Never use BOOT0 or a signal pin to supply power.
 
 1. Stop playback. Reduce the volume.
-2. Switch off the board. Release MODE/BOOT0.
-3. Connect the DB25 to the PC. Switch on the board.
+2. Disconnect board power. Leave BOOT open on the universal board. Release MODE on the dedicated board.
+3. Connect the DB25 to the PC. Apply board power.
 4. Run `PY32VOX DIAG` for LPT1. For LPT2, use `PY32VOX LPT2 DIAG`. To specify a hexadecimal address, use a command such as `PY32VOX ADDR378 DIAG`.
 
 The test interrupts playback. It leaves the TSR in memory. At the end, the utility requests the mode of the TSR on that port. If no TSR uses that port, it requests OPL2. A mode change resets the sound engine. `STATUS` shows the TSR configuration only.
@@ -196,7 +237,9 @@ The left column gives the DB25 pin that DOS drives. The numbers after the arrow 
 
 #### If the board does not respond
 
-A wiring fault can block the command that starts the echo test. Use manual entry with the current firmware.
+A wiring fault can block the command that starts the echo test. Use the [manual entry procedure for the universal PY32 board](pcb/README.md#manual-entry-for-py32-diagnostics).
+
+For the dedicated PY32 board, use the MODE button instead.
 
 1. Wait for the board to start. Holding MODE during reset starts the ROM loader.
 2. Hold MODE for two seconds.
@@ -317,6 +360,8 @@ nasm -f bin -I dos/ -Wall -Wno-reloc-abs-word -Werror -o dos/PY32VOX.COM dos/py3
 ```
 
 ### Flashing over UART ISP
+
+For the universal PY32 board, use [the six-pin J4 connections](pcb/README.md#programming-and-recovery). Only the dedicated PCB uses the four-pin UART header.
 
 Disconnect the DB25 first. J4 shares PA2 and PA3 with D2 and D3. Use one 5 V supply. If J2 supplies power, leave the adapter power lead disconnected. Connect the grounds, PA2 to the adapter RX and PA3 to the adapter TX. The adapter RX must tolerate 5 V and its TX must supply at least 3.5 V for a logic high.
 

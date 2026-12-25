@@ -4,7 +4,7 @@ import math
 import sys
 
 import bpy as b
-from layout import cup, edge, nets, out, parts, pt, wires
+from layout import board, ch32, chip, cup, edge, nets, out, parts, pt, unused, wires
 from mathutils import Vector
 
 viewer = "--viewer" in sys.argv
@@ -172,7 +172,7 @@ for i in range(1, 26):
     z = 0.62 if i <= 13 else -2.22
     cyl(x, -14.84, z, 0.94, 1.4, gold, 0.19).rotation_euler.x = math.pi / 2
     cyl(x, -2.5, z, 1.32, 2.9, gold, 0.1).rotation_euler.x = math.pi / 2
-    if i in (13, 15):
+    if i in unused:
         continue
     part = "links"
     a, c = pt(parts["J1"][str(i)])
@@ -190,7 +190,7 @@ for i, h in parts["U1"].items():
     shape((x, y, 1.65), (2.47, 2.45, 2.55), black, 0.14)
     shape((x, y, 2.6), (0.61, 0.61, 5.32), gold, 0.05)
     cyl(x, y, 4.53, 1.72, 0.53, tin, 0.22)
-    label(x, y + (1.8 if int(i) <= 10 else -1.8), 4.44, i, 0.96)
+    label(x, y + (1.8 if h.startswith("F") else -1.8), 4.44, i, 0.96)
 shape((X, Y, 3.65), (25.4, 18, 1.5), green, 0.32)
 for x, y in ((X - 8.8, Y - 4.65), (X + 8.8, Y + 4.65)):
     cyl(x, y, 4.42, 2.45, 0.08, black)
@@ -211,13 +211,14 @@ for i in range(10):
             0.14,
         )
         line([(x, Y + j * 3.5, 4.42), (X + (4.5 - i) * 2.54, Y + j * 7.6, 4.42)], pcb, 0.085)
-label(X, Y, 5.76, "PY32F003", 0.96)
-cyl(X + 2.66, Y - 1.6, 5.76, 0.5, 0.045, tin)
+label(X, Y, 5.76, chip[:8], 0.96)
+dot_side = -1 if ch32 else 1
+cyl(X + 2.66 * dot_side, Y - 1.6 * dot_side, 5.76, 0.5, 0.045, tin)
 part = "adapter"
 label(X - 8, Y, 4.45, "0.65 mm", 1.26)
 label(X + 8, Y, 4.45, "SSOP20", 1.26)
 part = "core"
-label(18, 40.1, 0.045, "PY32VOX", 1.34, white)
+label(18, 40.1, 0.045, board.upper(), 1.34, white)
 for ref, pins in parts.items():
     if ref in ("U1", "J1"):
         continue
