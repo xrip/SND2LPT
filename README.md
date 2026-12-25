@@ -140,14 +140,16 @@ You can leave `PA14` unconnected, or hardwire it to `#11` (`BUSY`) or `#12` (`PE
 ## Mode Switching and Universal DOS Driver
 
 1. **Hardware button (`PF4`)**: Tap the button to `VCC` to cycle modes `0` through `9`. Hold `PF4` to `VCC` at power-on to enter the ROM UART bootloader.
-2. **All-in-one DOS utility ([dos/PY32VOX.COM](dos/PY32VOX.COM))**: Sends the mode command without waiting for confirmation from the board. The utility can also load a resident driver for modes 4 through 9 on a 386 or later PC with a supported memory manager.
+2. **All-in-one DOS utility ([dos/PY32VOX.COM](dos/PY32VOX.COM))**: Sends the mode command without waiting for confirmation from the board. For modes 4 through 9, the utility can also load a resident driver. This requires a 386 or later PC with a supported memory manager.
 
 ```bat
 PY32VOX [LPT1|LPT2|LPT3|ADDRxxx] [SET] <DEVICE> [PORTxxx] [ENT] [NOTSR]
 PY32VOX STATUS | UNLOAD | LIST | HELP
 ```
 
-Aliases `TANDY`, `S2P`, `SSI`, `CSM`, and `SM` also work. Pass a custom card port as `PORTxxx` or bare hex (for example `PY32VOX SID 2A0 ENT` or `PY32VOX AY 240`). On 8086/286 PCs, `PY32VOX` switches hardware mode and skips TSR loading automatically for native `*2LPT` software. On 386+ PCs, add `NOTSR` to switch hardware mode without loading the TSR. Original `PCVX.COM` from [picovox/DOS](https://github.com/picovox/DOS/releases) still switches modes, but it reports a timeout because `py32vox` leaves `SLCT` and `ERR` unconnected.
+The aliases `TANDY`, `S2P`, `SSI`, `CSM` and `SM` also work. For a custom card port, use `PORTxxx` or a hexadecimal number. Examples include `PY32VOX SID 2A0 ENT` and `PY32VOX AY 240`.
+
+On 8086 and 286 PCs, the utility sends the mode command and skips the resident driver (TSR). On a 386 or later PC, use `NOTSR` for native `*2LPT` software. The original [PicoVox utility](https://github.com/picovox/DOS/blob/master/modes/set.c) reads SELECT and ERROR to check the result. PY32VOX leaves DB25 pins 13 and 15 open, so that check is unreliable.
 
 ## DOS Software and Setup
 
@@ -221,10 +223,10 @@ We measured isolated synthesis costs with TIM14 on the current diagnostic build 
 
 See the [on-chip LPT load test](docs/LPT_STRESS.md) for input rates, short bursts and the first failures under sustained load.
 
-### Release firmware footprint (GCC 15.2.1)
+### Release firmware footprint on this branch (GCC 15.2.1)
 
-- **Flash**: `43,484 B` (`66%` of 64 KB)
-- **SRAM**: `7,228 B` (`.data` + `.ramfunc` = `5,120 B`, `.bss` = `2,108 B`, leaving `964 B` free for stack)
+- **Flash**: `43,548 B` (`66%` of 64 KB)
+- **SRAM**: `7,308 B` (`.data` + `.ramfunc` = `5,192 B`, `.bss` = `2,116 B`, leaving `884 B` free for stack)
 
 ## Building and Flashing
 
@@ -255,12 +257,60 @@ nasm -f bin -I dos/ -Wall -Wno-reloc-abs-word -Werror -o dos/PY32VOX.COM dos/py3
 Disconnect the DB25 first. J4 shares PA2 and PA3 with D2 and D3. Use one 5 V supply. If J2 supplies power, leave the adapter power lead disconnected. Connect the grounds, PA2 to the adapter RX and PA3 to the adapter TX. The adapter RX must tolerate 5 V and its TX must supply at least 3.5 V for a logic high.
 
 1. Back up any firmware you need to keep. Both flashers erase the entire flash.
-2. Hold PF4 (BOOT0) high during reset, then release it.
+2. Hold PF4 (BOOT0) high during reset. Release it after reset.
 3. Open the [Web UART Flasher](https://xrip.github.io/py32vox/docs/flasher.html) in Chrome, Edge, or Opera to flash directly from the browser. Or run the Python CLI flasher below (replace `COM4` with your port).
 
 ```bash
 python tools/py32_flash.py COM4 build/release/py32vox.bin
 ```
+
+### UART echo test in SRAM
+
+**Disconnect the DB25 for the entire test.** Use the [echo firmware from main](https://github.com/xrip/py32vox/tree/main#check-the-cable-and-board). The separate `bench` firmware below uses a different test console.
+
+The probe calls functions in the release image on the chip. It needs the matching `py32vox.elf` and `py32vox.bin` from the same build. The script checks both files against flash before it loads the probe into SRAM. Flash stays unchanged.
+
+#### Start the probe
+
+1. Install Python, pyserial and Arm GNU tools.
+2. Supply the board through VCC and GND. Connect the UART adapter. Never supply power through BOOT0.
+3. Hold BOOT0 high during reset. Release BOOT0.
+4. Open the `bench` worktree. Replace the release directory and COM port in the command below.
+5. Run the first command once. Use the second command for each additional test.
+
+```sh
+python tools/uart_echo.py ../main/build/release COM4 --boot
+python tools/uart_echo.py ../main/build/release COM4
+```
+
+The probe stays in SRAM until reset or power loss. It uses TIM3 to change the weak input pulls and read the ACK and BUSY pads. The first sweep tries the normal command. If the input pattern differs from `0x5EB`, the probe calls the echo function directly. The second sweep requests a UART break to drive D3 low.
+
+| Result | Meaning |
+| --- | --- |
+| `PASS` | Both status pads returned all 48 samples. The inputs matched the requested levels. |
+| `PARTIAL` | Both pads returned all 48 samples. The UART pins or the command pattern prevented a complete test. |
+| `FAIL` | Check the reported input, return path or bridge. |
+
+#### Check for a bridge between D0 and D7
+
+1. Keep the DB25 disconnected. Start the probe without a jumper.
+2. Check the counts for both directions.
+3. Only while the SRAM probe runs, connect PA0 (U1 pin 19) to PA7 (U1 pin 6).
+4. Repeat the second command. Check for `BRIDGE`.
+5. Disconnect the jumper. Repeat the second command.
+6. Reset with BOOT0 low to start the release firmware. Disconnect the UART adapter before you connect the LPT host.
+
+Both pins stay in input mode. The probe checks whether each pin follows the other in 16 trials per direction.
+
+| Test on one PY32 at 48 MHz | D0 to D7 | D7 to D0 | ACK and BUSY, each |
+| --- | ---: | ---: | ---: |
+| Open pins | 0/16 | 0/16 | 48/48 |
+| Jumper between PA0 and PA7 | 16/16 | 16/16 | 48/48 |
+| Open pins after the test | 0/16 | 0/16 | 48/48 |
+
+D2 and D3 stayed high with the UART adapter connected. The chip read `0x5EF` instead of `0x5EB`. The probe called the echo function directly. The open-pin runs gave `PARTIAL`. The jumper caused the expected `FAIL`.
+
+The test cannot check external wiring, the status resistors, DOS timing or analog sound. Use the [DOS cable test](https://github.com/xrip/py32vox/tree/main#check-the-cable-and-board) for the physical connection.
 
 ### UART diagnostics
 
