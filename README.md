@@ -77,7 +77,7 @@ Use a **WCH-LinkE** programmer in RISC-V mode and [minichlink](https://github.co
 3. Disconnect the DB25 and power. Find the square pad at [J4](pcb/README.md#programming-and-recovery) pin 1.
 4. Connect WCH-LinkE **GND to J4 pin 4** and **SWIO to J4 pin 5**. Leave pins 1, 2, 3 and 6 open.
 5. Supply 5 V through J2. Run `minichlink -i`. Stop if the programmer does not detect a CH32V003.
-6. To enable later DOS updates, [install the VOXF loader once](#optional-voxf-loader). Skip this step if you always use WCH-LinkE.
+6. To enable later DOS updates, install the optional VOXF loader below. Skip this step if you always use WCH-LinkE.
 7. Run **one** command from the table. It replaces the application at `0x08000000` and restarts the MCU.
 
 | Sound modes in addition to the four DAC modes | WCH-LinkE command |
@@ -88,7 +88,10 @@ Use a **WCH-LinkE** programmer in RISC-V mode and [minichlink](https://github.co
 
 Check for `Image written.` and no errors. Disconnect power and WCH-LinkE. Connect the DB25. Supply 5 V through J2. Test playback in a [supported mode](#sound-modes).
 
-### Optional VOXF loader
+For CH32 pin numbers, use the [pin map](docs/pinout.svg) and the [WCH package drawing](https://akizukidenshi.com/goodsaffix/CH32V003.pdf#page=12). VSS is pin 7, STROBE is pin 8, VDD is pin 9 and ACK is PA1. Data bits D0 through D7 use pins 10 through 17. For wiring checks, run `SND2LPT PINS` in the [DOS guide](dos/README.md#check-the-connection).
+
+<details>
+<summary>Optional VOXF loader (for DOS updates on CH32)</summary>
 
 Install this loader only if you want to update the application from DOS. **This procedure replaces the factory loader** in the [1,920-byte boot region](https://github.com/cnlohr/ch32fun/blob/master/minichlink/chips.c#L2-L19) at `0x1FFFF000`.
 
@@ -117,16 +120,17 @@ fc.exe /b CH32BOOT.BIN check-boot.bin
 
 6. If the files match, return to [step 7](#install-ch32-firmware). Write one application to `flash`. The loader alone cannot play sound.
 
-### CH32 pins
-
-Use the [pin map](docs/pinout.svg) and the [WCH package drawing](https://akizukidenshi.com/goodsaffix/CH32V003.pdf#page=12). VSS is pin 7, STROBE is pin 8, VDD is pin 9 and ACK is PA1. Data bits D0 through D7 use pins 10 through 17. For wiring checks, run `SND2LPT PINS` in the [DOS guide](dos/README.md#check-the-connection).
+</details>
 
 ## Update firmware from DOS
 
-Use this option for an update or a retry **when you have no programmer**. A blank MCU needs [UART](#install-py32-firmware) or [SWIO](#install-ch32-firmware) first.
+Update an existing application over LPT **when you have no programmer**. A blank MCU needs [UART](#install-py32-firmware) or [SWIO](#install-ch32-firmware) first.
+
+<details>
+<summary>DOS update steps, commands and recovery</summary>
 
 - **PY32** requires an application with the LPT updater.
-- **CH32** requires the VOXF loader and an application that can start it. [Install VOXF via SWIO](#optional-voxf-loader) first.
+- **CH32** requires the VOXF loader and an application that can start it. Install VOXF via SWIO in [Install CH32 firmware](#install-ch32-firmware) first.
 
 1. Stop playback. Disconnect the programmer. Leave BOOT open.
 2. Connect the DB25. Supply 5 V through J2.
@@ -150,9 +154,16 @@ On CH32, the active application starts VOXF, and VOXF checks PA2 at startup. A l
 
 The DOS utility sent all four applications to a simulated loader. Updates through a physical parallel port on a DOS PC still need a test.
 
+</details>
+
 ## Build and test
 
-Use CMake 3.21 or later and Ninja. Install Arm GNU tools for PY32 or xPack RISC-V GCC for CH32. Run the commands from the repository root.
+Build firmware with CMake 3.21 or later, Ninja and Arm or RISC-V GCC. Build the DOS utility with NASM. Run the [host tests](tests/README.md).
+
+<details>
+<summary>Build commands and image sizes</summary>
+
+Install Arm GNU tools for PY32 or xPack RISC-V GCC for CH32. Run the commands from the repository root.
 
 ```sh
 cmake --preset release
@@ -177,11 +188,24 @@ Build the DOS utility with NASM.
 nasm -f bin -I dos/ -Wall -Wno-reloc-abs-word -Werror -o dos/SND2LPT.COM dos/snd2lpt.asm
 ```
 
-Run the [host tests](tests/README.md).
+</details>
 
 ## Performance
 
-The tables below show isolated synthesis cost per MCU. For sustained and burst LPT load sweeps on both MCUs, see [LPT load measurements](docs/LPT_STRESS.md).
+The table below compares synthesis load at 48 MHz on one test chip per MCU. PY32 figures exclude PWM interrupt overhead. CH32 figures include approximately 85 cycles per PWM interrupt. For sustained and burst LPT load sweeps on both MCUs, see [LPT load measurements](docs/LPT_STRESS.md).
+
+| Mode | Workload | PY32 (synth only) | CH32 (synth + PWM ISR) |
+| --- | --- | --- | --- |
+| Tandy (`TNDLPT`) | 4 voices / max | `19%` / `26%` @ 48 kHz | `19.4%` / `22.3%` @ 48 kHz |
+| Game Blaster (`CMSLPT`) | 12 voices + env / max | `50%` / `56%` @ 48 kHz | `65.4%` / `84.1%` @ 48 kHz |
+| AdLib (`OPL2`) | 9 FM channels | `56%` @ 32 kHz | `56.0%` / `69.3%` @ 24 kHz |
+| General MIDI (`S2P`) | 24 melodic, panned | `48%` @ 24 kHz | `84.1%` @ 24 kHz |
+| General MIDI (`S2P`) | Melodic + 4 drums | `50%` @ 24 kHz (16m+4d) | `68.1%` / `94.4%` @ 24 kHz (16v / 24v) |
+| Dual AY (`AY8930`) | 6 voices (compat / exp) | `43%` @ 32 kHz (all 6) | `58.8%` / `94.8%` @ 32 kHz |
+| SID (`SSI-2001`) | 3 voices + 2x SVF `Q=15` | `57%` @ 32 kHz | Unavailable |
+
+<details>
+<summary>Full synthesis tables (PY32 and CH32)</summary>
 
 ### PY32F003F18P6TU synthesis cost
 
@@ -220,6 +244,8 @@ These results came from one CH32V003F4P6 test device at 48 MHz with one flash wa
 | **MIDI 24ch melodic (center / panned)** | 24 kHz (`2,000` c) | `1,159.9` / `1,607.2` | `41.4` / `29.9 kHz` | `61.7%` / `84.1%` |
 | **MIDI 12ch mel + 4 drums (16v panned)** | 24 kHz (`2,000` c) | `1,286.4` | `37.3 kHz` | `68.1%` |
 | **MIDI 20ch mel + 4 drums (24v panned)** | 24 kHz (`2,000` c) | `1,812.3` | `26.5 kHz` | `94.4%` |
+
+</details>
 
 ## View the assembly
 
