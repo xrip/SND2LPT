@@ -24,12 +24,13 @@ Select PY32 or CH32 in KiCad 10 before you export the bill of materials (BOM). U
 
 1. Check the chip marking against the table. Locate the correct footprint on the board.
 2. Align the dot on the chip with the pin 1 triangle. Solder the MCU to that footprint.
-3. Fit a 100 nF capacitor at C1 for the supply. Fit another at C2 for reset.
-4. Fit 1 kΩ resistors at R1 and R2. For automatic detection on PY32, fit 330 Ω resistors at R3 and R4.
-5. Fit 10 nF capacitors at C3 and C4. Fit 10 µF capacitors at C5 and C6. Align the positive leads with the plus marks.
-6. Fit J1 across the PCB edge. Pins 1–13 go on the front. Pins 14–25 go on the back.
-7. Fit one USB power connector at J2. Fit the stereo jack at J3.
-8. Fit a 2.54 mm header at J4 or use temporary contacts. Check for shorts between +5 V and ground before you apply power.
+3. Fit a 47 µF capacitor at C7 for +5 V bulk decoupling beside J2. Align the positive lead of C7 with the plus mark.
+4. Fit a 100 nF capacitor at C1 for MCU supply decoupling. Fit another at C2 for reset.
+5. Fit 1 kΩ resistors at R1 and R2. For automatic detection on PY32, fit 330 Ω resistors at R3 and R4.
+6. Fit 10 nF capacitors at C3 and C4. Fit 10 µF capacitors at C5 and C6. Align the positive leads with the plus marks.
+7. Fit J1 across the PCB edge. Pins 1–13 go on the front. Pins 14–25 go on the back.
+8. Fit one USB power connector at J2. Fit the stereo jack at J3.
+9. Fit a 2.54 mm header at J4 or use temporary contacts. Check for shorts between +5 V and ground before you apply power.
 
 ## Programming and recovery
 
@@ -72,9 +73,9 @@ If a wiring fault blocks the echo command, use this procedure with the LPT host 
 
 U1 uses 45° on F.Cu. U2 uses 135° on B.Cu in KiCad coordinates. Both footprints feed the same two filters. The left PWM connection uses one via. The right channel uses the plated R2 pad. The filtered and AC-coupled signals use no signal vias.
 
-The supply enters from J2 at the upper right. Most of its route uses B.Cu. The data bus stays outside the filtered audio section. Both ground pours use the same net. Ground vias stitch the two layers along the audio section.
+The supply enters from J2 at the upper right with C7 (47 µF) placed beside J2 for bulk decoupling. The data bus stays outside the filtered audio section. Both filtered audio channels route on F.Cu in flow-through order (`R1 -> C3 -> C5 -> J3` and `R2 -> C4 -> C6 -> J3`) over an unbroken B.Cu ground plane, with no left-right crossings and 18 ground stitching vias around the audio area.
 
-A planar copper check included pads and both routing layers. The filtered audio nets have about 2.66 mm clearance to digital signals and 5.09 mm to +5 V. The minimum gap to the opposite PWM channel is 2.25 mm. These distances do not predict the analog noise floor.
+A planar copper check included pads and both routing layers. The filtered audio nets have at least 2.31 mm edge clearance to digital signals, 3.58 mm to +5 V, and 4.66 mm between left and right filtered channels. These distances do not predict the analog noise floor.
 
 KiCad 10.0.9 reported no ERC violations, DRC violations, unconnected pads or schematic mismatches. The two STEP assemblies clear the case. The nominal gap below U2 is 1.215 mm. J4 has 0.815 mm above the modeled pins. Check the physical parts before a production run.
 

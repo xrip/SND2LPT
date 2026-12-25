@@ -5135,16 +5135,6 @@
 		)
 		(uuid "10344509-a91d-459e-9924-ec3fc6099d78")
 	)
-	(label "FILT_R"
-		(at 218.44 116.84 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left bottom)
-		)
-		(uuid "128f8355-48dc-44ce-a88c-6e49683c70a1")
-	)
 	(label "LPT_ACK"
 		(at 135.89 106.68 180)
 		(effects
@@ -5685,16 +5675,6 @@
 		)
 		(uuid "9f05c41f-b640-4d10-8f72-d343e20ce57f")
 	)
-	(label "FILT_L"
-		(at 226.06 90.17 180)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right bottom)
-		)
-		(uuid "a1411126-e1dd-4623-a55e-437f728c63c0")
-	)
 	(label "GND"
 		(at 44.45 67.31 180)
 		(effects
@@ -5805,16 +5785,6 @@
 		)
 		(uuid "be4e7cad-8d5f-44e1-b02f-92e83616e54c")
 	)
-	(label "FILT_L"
-		(at 218.44 91.44 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left bottom)
-		)
-		(uuid "bea30082-0597-43ea-a165-3007265f0764")
-	)
 	(label "AUD_R_OUT"
 		(at 262.89 105.41 0)
 		(effects
@@ -5894,16 +5864,6 @@
 			(justify right bottom)
 		)
 		(uuid "d5ea0b08-74e9-4d40-adff-e6e8db6cb093")
-	)
-	(label "FILT_R"
-		(at 226.06 115.57 180)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right bottom)
-		)
-		(uuid "d6058b26-6352-44b1-8bd4-e579826b6363")
 	)
 	(label "GND"
 		(at 115.57 41.91 0)
@@ -7662,6 +7622,179 @@
 			(project "universal"
 				(path "/096d394c-009e-4896-961b-4552a3ab1a9f"
 					(reference "C6")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(junction
+		(at 218.44 90.17)
+		(diameter 0)
+		(color 0 0 0 0)
+		(uuid "74c3dfb6-b4fd-41bd-abb1-bc4713f567ef")
+	)
+	(junction
+		(at 218.44 115.57)
+		(diameter 0)
+		(color 0 0 0 0)
+		(uuid "b9cb9e9b-d7da-41ae-a70b-8560a5a10b48")
+	)
+	(wire
+		(pts
+			(xy 205.74 90.17) (xy 226.06 90.17)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "942b8125-1477-4b2c-98cc-1e9791aa4da8")
+	)
+	(wire
+		(pts
+			(xy 218.44 90.17) (xy 218.44 91.44)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "12d3d3e6-b05c-4e05-995c-06c7312630b7")
+	)
+	(wire
+		(pts
+			(xy 205.74 115.57) (xy 226.06 115.57)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "974d2cd1-c6c4-453b-b3c8-174020731c60")
+	)
+	(wire
+		(pts
+			(xy 218.44 115.57) (xy 218.44 116.84)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "574c5fd5-625b-4867-8f56-2f13f3ef1a3e")
+	)
+	(wire
+		(pts
+			(xy 185.42 40.64) (xy 185.42 38.1)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "10a8d092-ab14-4549-af39-130ff162e857")
+	)
+	(wire
+		(pts
+			(xy 185.42 48.26) (xy 185.42 50.8)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "a9fe3242-9d6f-42e7-abc7-0eaacadab79f")
+	)
+	(label "+5V"
+		(at 185.42 38.1 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "b68bc21f-3999-452e-8a89-d5e5131d7448")
+	)
+	(label "GND"
+		(at 185.42 50.8 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "387a9d4b-a688-4a6d-83f2-aa9e178d641c")
+	)
+	(symbol
+		(lib_id "Device:C_Polarized")
+		(at 185.42 44.45 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "52d3864c-993e-4c89-9f6d-7c668e3363cf")
+		(property "Reference" "C7"
+			(at 189.23 44.45 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "47uF"
+			(at 189.23 45.974 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Footprint" "py32vox:CP_Hybrid_THT_SMD_1206_0805"
+			(at 186.385 40.64 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 185.42 44.45 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Polarized capacitor"
+			(at 185.42 44.45 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "8e29ff7a-b834-4a17-8424-755774537f83")
+		)
+		(pin "2"
+			(uuid "61c06b3d-9a8b-4dd2-8cac-a1109032a547")
+		)
+		(instances
+			(project "universal"
+				(path "/096d394c-009e-4896-961b-4552a3ab1a9f"
+					(reference "C7")
 					(unit 1)
 				)
 			)
