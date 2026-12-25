@@ -6,51 +6,12 @@ parse_cmdline:
         mov cl, [0x0080]
         xor ch, ch
 .skip_ws:
-        test cx, cx
-        jnz .ws_ch
-        ret
-.ws_ch:
-        mov al, [si]
-        cmp al, ' '
-        je .next_ws
-        cmp al, 9
-        je .next_ws
-        cmp al, 13
-        jne .tok
-        ret
-.next_ws:
-        inc si
-        dec cx
-        jmp .skip_ws
-.tok:
         mov di, tok_buf
-        xor bx, bx
-.copy:
-        test cx, cx
-        jz .tok_end
-        mov al, [si]
-        cmp al, ' '
-        je .tok_end
-        cmp al, 9
-        je .tok_end
-        cmp al, 13
-        je .tok_end
-        cmp al, 'a'
-        jb .no_up
-        cmp al, 'z'
-        ja .no_up
-        sub al, 32
-.no_up:
-        cmp bx, 15
-        jae .skip_ch
-        mov [di + bx], al
-        inc bx
-.skip_ch:
-        inc si
-        dec cx
-        jmp .copy
+        mov dx, 15
+        call scan_token
+        jnc .tok_end
+        ret
 .tok_end:
-        mov byte [di + bx], 0
 
         mov dx, tok_set
         call streq
@@ -61,6 +22,9 @@ parse_cmdline:
         mov dx, tok_pins
         call streq
         je .set_pins
+        mov dx, tok_flash
+        call streq
+        je .set_flash
         mov dx, tok_list
         call streq
         je .set_list
@@ -88,11 +52,16 @@ parse_cmdline:
         mov dx, tok_lpt3
         call streq
         je .set_lpt3
-        jmp short .chk_addr
+        jmp .chk_addr
 
 .set_diag:   mov byte [req_mode], REQ_DIAG
              jmp .skip_ws
 .set_pins:   mov byte [req_mode], REQ_PINS
+             jmp .skip_ws
+.set_flash:  mov byte [req_mode], REQ_FLASH
+             mov di, flash_path
+             mov dx, 63
+             call scan_token
              jmp .skip_ws
 .set_lpt1:   mov byte [cfg_lpt_idx], 0
              jmp .skip_ws
@@ -170,6 +139,56 @@ parse_cmdline:
         jc .set_help
         mov [user_base_port], ax
         jmp .skip_ws
+
+; Scan next whitespace-delimited uppercase token from DS:SI (CX left) into DS:DI (max DX chars).
+; Returns CF=0 if token found, CF=1 if end of line reached.
+scan_token:
+.ws:
+        test cx, cx
+        jz .eof
+        mov al, [si]
+        cmp al, ' '
+        je .nws
+        cmp al, 9
+        je .nws
+        cmp al, 13
+        je .eof
+        xor bx, bx
+.cp:
+        test cx, cx
+        jz .end
+        mov al, [si]
+        cmp al, ' '
+        je .end
+        cmp al, 9
+        je .end
+        cmp al, 13
+        je .end
+        cmp al, 'a'
+        jb .no_up
+        cmp al, 'z'
+        ja .no_up
+        sub al, 32
+.no_up:
+        cmp bx, dx
+        jae .sk
+        mov [di + bx], al
+        inc bx
+.sk:
+        inc si
+        dec cx
+        jmp .cp
+.nws:
+        inc si
+        dec cx
+        jmp .ws
+.end:
+        mov byte [di + bx], 0
+        clc
+        ret
+.eof:
+        stc
+        ret
 
 ; Parse 1..4 hex digits at DS:SI (skips optional "0X") -> AX, CF=0 ok / CF=1 err
 parse_hex16:

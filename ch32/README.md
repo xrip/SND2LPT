@@ -8,9 +8,10 @@ Because CH32V003 has 4x less Flash and SRAM than PY32F003 and no hardware multip
 
 | Preset | Output Binary | Emulated Modes | Flash (of 16 KB) | SRAM (of 2 KB) | Free Stack |
 | :--- | :--- | :--- | :---: | :---: | :---: |
-| `ch32-psg` | `build/ch32-psg/ch32vox_psg.bin` | `0` Covox, `1` Stereo-On-1, `2` FTL, `3` DSS, `5` TNDLPT (48 kHz), `6` CMSLPT (48 kHz), `9` Dual AY8930 / Sound Master (32 kHz) | `12,300 B` (`75%`) | `1,308 B` (`64%`) | `740 B` (`164 B` peak) |
-| `ch32-opl2` | `build/ch32-opl2/ch32vox_opl2.bin` | `0` Covox, `1` Stereo-On-1, `2` FTL, `3` DSS, `4` OPL2LPT (YM3812 at 24 kHz) | `11,376 B` (`69%`) | `1,640 B` (`80%`) | `408 B` (`300 B` peak) |
-| `ch32-midi` | `build/ch32-midi/ch32vox_midi.bin` | `0` Covox, `1` Stereo-On-1, `2` FTL, `3` DSS, `7` DreamBlaster S2P MIDI (24-voice GM + MT-32 remap at 24 kHz stereo) | `14,588 B` (`89%`) | `1,460 B` (`71%`) | `588 B` (`476 B` peak) |
+| `ch32-psg` | `build/ch32-psg/ch32vox_psg.bin` | `0` Covox, `1` Stereo-On-1, `2` FTL, `3` DSS, `5` TNDLPT (48 kHz), `6` CMSLPT (48 kHz), `9` Dual AY8930 / Sound Master (32 kHz) | `12,416 B` (`76%`) | `1,308 B` (`64%`) | `740 B` (`164 B` peak) |
+| `ch32-opl2` | `build/ch32-opl2/ch32vox_opl2.bin` | `0` Covox, `1` Stereo-On-1, `2` FTL, `3` DSS, `4` OPL2LPT (YM3812 at 24 kHz) | `11,496 B` (`70%`) | `1,640 B` (`80%`) | `408 B` (`300 B` peak) |
+| `ch32-midi` | `build/ch32-midi/ch32vox_midi.bin` | `0` Covox, `1` Stereo-On-1, `2` FTL, `3` DSS, `7` DreamBlaster S2P MIDI (24-voice GM + MT-32 remap at 24 kHz stereo) | `14,704 B` (`90%`) | `1,460 B` (`71%`) | `588 B` (`476 B` peak) |
+| `ch32-boot` | `build/ch32-boot/ch32vox_boot.bin` | DOS LPT bootloader (`VOXF` v1) in `1,920 B` System Boot Flash (`0x1FFFF000`) | `1,032 B` (`54%` of boot) | `0 B` static | — |
 
 - **Zero `__mulsi3` in all three binaries:** PWM noise shaping uses shift-only `* 499`. CMS and AY use 4-bit shift-add scaling and binary shift-subtract division. OPL2 runs log-domain FM at 24 kHz (`-0.18` cents pitch error) with a 512 B quarter-wave log-sin table (`ch32/wf_rom_compact.h`). MIDI uses 256-step/octave half-wave log tables (`ch32/midi_waves_log.h`, 62 dB waveform SNR) and shift-add drum scaling.
 - **0-WS SRAM hot loops and `gp` relaxation:** `gp` covers all 2 KB of SRAM in one offset. `cms_synth_sample` (`426 B`), `ch32/opl2_fm_rv32.S` (`442 B`), and `ch32/midi_kernel_rv32.S` (`292 B`) run from 0-WS `.ramfunc` SRAM. Precomputed 256-entry Flash tables remove `__udivsi3` from CMS pitch writes and low Tandy divisors.
@@ -92,17 +93,27 @@ cmake --build --preset ch32-opl2
 # MIDI Edition (Covox, Stereo-On-1, FTL, DSS, DreamBlaster S2P 24-voice GM/MT-32 at 24 kHz)
 cmake --preset ch32-midi
 cmake --build --preset ch32-midi
+
+# LPT Bootloader (1,032 B in 0x1FFFF000 System Boot Flash for DOS edition switching)
+cmake --preset ch32-boot
+cmake --build --preset ch32-boot
 ```
 
 ### Flash
 
 ```bash
-wlink flash build/ch32-psg/ch32vox_psg.bin
-# or
-wlink flash build/ch32-opl2/ch32vox_opl2.bin
-# or
-wlink flash build/ch32-midi/ch32vox_midi.bin
+# Initial flash via WCH-LinkE (flash bootloader once to enable DOS LPT flashing):
+minichlink -w build/ch32-boot/ch32vox_boot.bin bootloader
+minichlink -w build/ch32-opl2/ch32vox_opl2.bin flash -b
+
+# Hot-swap editions or update PY32F003 directly from DOS over LPT (8086-safe):
+PY32VOX FLASH CH32PSG.BIN
+PY32VOX FLASH CH32OPL2.BIN
+PY32VOX FLASH CH32MIDI.BIN
+PY32VOX FLASH PY32VOX.BIN
 ```
+
+`PY32VOX.COM FLASH` autodetects CH32V003 (`64 B` pages, `16 KB` max) and PY32F003 (`128 B` pages, `64 KB` max) over standard SPP LPT (`D0..D7`, `INIT`, `ACK`). It rejects mismatched architectures before erasing Flash. On CH32V003, hold the MODE button (`PA2`) at power-on to force recovery entry into the `0x1FFFF000` bootloader.
 
 ## Notes and Current Status
 

@@ -7,7 +7,7 @@
 ;
 ; Usage:
 ;   PY32VOX [LPT1|LPT2|LPT3|ADDRxxx] [SET] <DEVICE> [PORTxxx] [ENT] [NOTSR]
-;   PY32VOX [LPT1|LPT2|LPT3|ADDRxxx] DIAG | PINS
+;   PY32VOX [LPT1|LPT2|LPT3|ADDRxxx] DIAG | PINS | FLASH <FILE.BIN>
 ;   PY32VOX STATUS | UNLOAD | LIST | HELP
 
         bits 16
@@ -38,5 +38,6 @@ resident_end:
 
         cpu 8086
 %include "py32vox/diag.inc"
+%include "py32vox/flash.inc"
 %include "py32vox/cli.inc"
 %include "py32vox/data.inc"

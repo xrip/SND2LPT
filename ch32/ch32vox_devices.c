@@ -476,7 +476,11 @@ static void poll_mode_inputs(void) {
             if (pcvx_seq_active()) {
                 g_pcvx_armed = 1u;
                 uint8_t cmd = lpt_read_data();
-                if (pcvx_check_parity(cmd) && (cmd >> 6) == 3u) {
+                if (cmd == 0xEDu) {
+                    stop_device_irqs();
+                    *(volatile uint32_t *)CH32_BOOT_MAGIC_ADDR = CH32_BOOT_MAGIC_VAL;
+                    ch32_reboot_to(CH32_FLASH_STATR_BOOT);
+                } else if (pcvx_check_parity(cmd) && (cmd >> 6) == 3u) {
                     int32_t wanted = (int32_t)((cmd >> 1) & 31u) - 2;
                     if (wanted >= 0 && wanted < VOX_DEV_COUNT) {
                         vox_device_select((vox_dev_id_t)wanted);

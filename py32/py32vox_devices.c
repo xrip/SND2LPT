@@ -477,6 +477,8 @@ static void lpt_echo(uint32_t timeout_ms) {
     vox_device_select(g_active_dev);
 }
 
+extern void py32_enter_lpt_flash(void);
+
 static void poll_mode_inputs(void) {
     /* Accept both press and release after 20 ms, independent of rendering load. */
     uint8_t pressed = (uint8_t)vox_button_pressed();
@@ -510,6 +512,8 @@ static void poll_mode_inputs(void) {
                 if (cmd == 0xEBu) {
                     g_hold_ticks = 0u;
                     lpt_echo(ECHO_TIMEOUT_MS);
+                } else if (cmd == 0xEDu) {
+                    py32_enter_lpt_flash();
                 } else if (pcvx_check_parity(cmd) && (cmd >> 6) == 3u) {
                     int32_t wanted = (int32_t)((cmd >> 1) & 31u) - 2;
                     if (wanted >= 0 && wanted < VOX_DEV_COUNT) {

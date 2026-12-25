@@ -2,7 +2,7 @@
 cmake_minimum_required(VERSION 3.21)
 
 set(VOX_TARGET "py32" CACHE STRING "Target MCU: py32 or ch32v003")
-set(CH32_EDITION "psg" CACHE STRING "CH32V003 edition: psg, opl2, or midi")
+set(CH32_EDITION "psg" CACHE STRING "CH32V003 edition: psg, opl2, midi, or boot")
 
 if(NOT DEFINED CMAKE_TOOLCHAIN_FILE)
     if(VOX_TARGET STREQUAL "ch32v003")
@@ -18,26 +18,35 @@ project(py32vox LANGUAGES C ASM)
 
 if(VOX_TARGET STREQUAL "ch32v003")
     set(OUT_NAME "ch32vox_${CH32_EDITION}")
-    set(LD_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/ch32/ch32v003f4.ld")
     set(ARCH_FLAGS -march=rv32ec_zicsr -mabi=ilp32e)
     set(INC_DIRS ch32 py32)
-    set(SOURCES
-        ch32/startup_ch32v003.S
-        ch32/main.c
-        ch32/ch32vox_hal.c
-        ch32/ch32vox_devices.c
-    )
-    if(CH32_EDITION STREQUAL "opl2")
-        list(APPEND SOURCES py32/opl2_fast.c ch32/opl2_fm_rv32.S)
-        set(COMPILE_DEFS CH32VOX_EDITION_OPL2=1 OPL2_COMPACT_TABLES=1 OPL2_SAMPLE_RATE_24K=1)
-    elseif(CH32_EDITION STREQUAL "midi")
-        list(APPEND SOURCES py32/midi_synth.c ch32/midi_kernel_rv32.S)
-        set(COMPILE_DEFS CH32VOX_EDITION_MIDI=1 MIDI_COMPACT_LOG=1)
-    elseif(CH32_EDITION STREQUAL "psg")
-        list(APPEND SOURCES py32/square_synth.c py32/ay_synth.c)
-        set(COMPILE_DEFS CH32VOX_EDITION_PSG=1)
+    if(CH32_EDITION STREQUAL "boot")
+        set(LD_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/ch32/ch32v003_boot.ld")
+        set(SOURCES
+            ch32/boot_startup.S
+            ch32/boot_ch32v003.c
+        )
+        set(COMPILE_DEFS "")
     else()
-        message(FATAL_ERROR "Unsupported CH32_EDITION='${CH32_EDITION}' (expected psg, opl2, or midi)")
+        set(LD_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/ch32/ch32v003f4.ld")
+        set(SOURCES
+            ch32/startup_ch32v003.S
+            ch32/main.c
+            ch32/ch32vox_hal.c
+            ch32/ch32vox_devices.c
+        )
+        if(CH32_EDITION STREQUAL "opl2")
+            list(APPEND SOURCES py32/opl2_fast.c ch32/opl2_fm_rv32.S)
+            set(COMPILE_DEFS CH32VOX_EDITION_OPL2=1 OPL2_COMPACT_TABLES=1 OPL2_SAMPLE_RATE_24K=1)
+        elseif(CH32_EDITION STREQUAL "midi")
+            list(APPEND SOURCES py32/midi_synth.c ch32/midi_kernel_rv32.S)
+            set(COMPILE_DEFS CH32VOX_EDITION_MIDI=1 MIDI_COMPACT_LOG=1)
+        elseif(CH32_EDITION STREQUAL "psg")
+            list(APPEND SOURCES py32/square_synth.c py32/ay_synth.c)
+            set(COMPILE_DEFS CH32VOX_EDITION_PSG=1)
+        else()
+            message(FATAL_ERROR "Unsupported CH32_EDITION='${CH32_EDITION}' (expected psg, opl2, midi, or boot)")
+        endif()
     endif()
 else()
     set(OUT_NAME "py32vox")
@@ -49,6 +58,7 @@ else()
         py32/main.c
         py32/py32vox_hal.c
         py32/py32vox_devices.c
+        py32/py32_lpt_flash.c
         py32/square_synth.c
         py32/cms_kernel_m0.S
         py32/ay_synth.c

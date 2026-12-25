@@ -21,6 +21,16 @@ typedef struct {
 
 typedef struct {
     volatile uint32_t ACTLR;
+    volatile uint32_t KEYR;
+    volatile uint32_t OBKEYR;
+    volatile uint32_t STATR;
+    volatile uint32_t CTLR;
+    volatile uint32_t ADDR;
+    volatile uint32_t RESERVED;
+    volatile uint32_t OBR;
+    volatile uint32_t WPR;
+    volatile uint32_t MODEKEYR;
+    volatile uint32_t BOOT_MODEKEYR;
 } ch32_flash_t;
 
 typedef struct {
@@ -91,6 +101,8 @@ typedef struct {
     volatile uint32_t IACTR[8];
     uint8_t           RESERVED7[0xE0];
     volatile uint8_t  IPRIOR[256];
+    uint8_t           RESERVED8[0x810];
+    volatile uint32_t SCTLR;
 } ch32_pfic_t;
 
 typedef struct {
@@ -129,6 +141,22 @@ typedef struct {
 #define CH32_IRQ_TIM1_UP 35u
 #define CH32_IRQ_TIM2    38u
 
+/* FLASH keys and control bits */
+#define CH32_FLASH_KEY1         0x45670123u
+#define CH32_FLASH_KEY2         0xCDEF89ABu
+#define CH32_FLASH_STATR_BSY    (1u << 0)
+#define CH32_FLASH_STATR_BOOT   (1u << 14)
+#define CH32_FLASH_CTLR_STRT    (1u << 6)
+#define CH32_FLASH_CTLR_LOCK    (1u << 7)
+#define CH32_FLASH_CTLR_PAGE_PG (1u << 16)
+#define CH32_FLASH_CTLR_PAGE_ER (1u << 17)
+#define CH32_FLASH_CTLR_BUFLOAD (1u << 18)
+#define CH32_FLASH_CTLR_BUFRST  (1u << 19)
+
+/* SRAM magic cookie shared between user firmware and 0x1FFFF000 LPT bootloader. */
+#define CH32_BOOT_MAGIC_ADDR    0x200007F0u
+#define CH32_BOOT_MAGIC_VAL     0x564F5846u
+
 /* AFIO EXTICR port code */
 #define CH32_PORT_D      3u
 
@@ -142,6 +170,18 @@ static inline void pfic_clear_pending(uint32_t irq) {
 
 static inline void pfic_set_priority(uint32_t irq, uint8_t prio) {
     CH32_PFIC->IPRIOR[irq] = prio;
+}
+
+static inline void ch32_reboot_to(uint32_t boot_mode) {
+    CH32_FLASH->KEYR = CH32_FLASH_KEY1;
+    CH32_FLASH->KEYR = CH32_FLASH_KEY2;
+    CH32_FLASH->BOOT_MODEKEYR = CH32_FLASH_KEY1;
+    CH32_FLASH->BOOT_MODEKEYR = CH32_FLASH_KEY2;
+    CH32_FLASH->STATR = boot_mode;
+    CH32_FLASH->CTLR = CH32_FLASH_CTLR_LOCK;
+    CH32_PFIC->SCTLR = 1u << 31;
+    for (;;) {
+    }
 }
 
 #endif /* CH32V003_REGS_H */

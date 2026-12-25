@@ -8,6 +8,7 @@ REQ_LIST   equ 3
 REQ_HELP   equ 4
 REQ_DIAG   equ 5
 REQ_PINS   equ 6
+REQ_FLASH  equ 7
 
 req_mode:       db REQ_SET
 opt_notsr:      db 0
@@ -68,6 +69,10 @@ main:
         mov [cfg_lpt_port], ax
 
 .port_ready:
+        cmp byte [req_mode], REQ_FLASH
+        jne .chk_diag
+        jmp do_flash
+.chk_diag:
         cmp byte [req_mode], REQ_DIAG
         jb .switch
         jmp diagnose
