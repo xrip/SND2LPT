@@ -30,7 +30,9 @@ typedef struct {
     uint32_t atk_step;      /* Attack step per 16-sample block                     */
     uint32_t dec_step;      /* Decay step per 16-sample block                      */
     uint32_t rel_step;      /* Release step per 16-sample block                    */
+#ifndef OPL2_COMPACT_TABLES
     uint32_t sl_val;        /* Sustain threshold in 9.11 fixed-point               */
+#endif
     uint16_t tl_ksl;        /* Precomputed (tl << 2) + ksl_atten                   */
     int16_t  out;           /* Current operator output                             */
     int16_t  prout;         /* Previous operator output (for feedback)             */
@@ -48,6 +50,7 @@ typedef struct {
     uint8_t  rr;            /* Release rate 0..15                                  */
 #ifdef OPL2_COMPACT_TABLES
     uint8_t  wf;            /* Waveform index 0..3 (quarter-wave lookup)           */
+    uint8_t  sl;            /* Sustain level 0..31 (sl_val = sl << 15)             */
 #endif
 } opl2f_op_t;
 

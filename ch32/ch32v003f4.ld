@@ -8,6 +8,7 @@ MEMORY
 }
 
 _estack = ORIGIN(RAM) + LENGTH(RAM);
+PROVIDE(__global_pointer$ = ORIGIN(RAM) + 0x400);
 
 ENTRY(_vector_base)
 
@@ -37,6 +38,7 @@ SECTIONS
     {
         . = ALIGN(4);
         _sdata = .;
+        *(.ramfunc*)
         *(.data*)
         *(.sdata*)
         . = ALIGN(4);

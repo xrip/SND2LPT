@@ -5,6 +5,8 @@
 
 #if defined(CH32VOX_EDITION_OPL2)
 #include "opl2_fast.h"
+#elif defined(CH32VOX_EDITION_MIDI)
+#include "midi_synth.h"
 #else
 #include "square_synth.h"
 #include "ay_synth.h"
@@ -14,6 +16,8 @@
 typedef union {
 #if defined(CH32VOX_EDITION_OPL2)
     opl2_fast_t   opl2;
+#elif defined(CH32VOX_EDITION_MIDI)
+    midi_synth_t  midi;
 #else
     tandy_synth_t tandy;
     cms_synth_t   cms;
@@ -68,6 +72,10 @@ static uint8_t  g_pcvx_armed;
 static const uint8_t k_mode_order[] = {
     VOX_DEV_COVOX, VOX_DEV_STEREO, VOX_DEV_FTL, VOX_DEV_DSS, VOX_DEV_OPL2
 };
+#elif defined(CH32VOX_EDITION_MIDI)
+static const uint8_t k_mode_order[] = {
+    VOX_DEV_COVOX, VOX_DEV_STEREO, VOX_DEV_FTL, VOX_DEV_DSS, VOX_DEV_MIDI
+};
 #else
 static const uint8_t k_mode_order[] = {
     VOX_DEV_COVOX, VOX_DEV_STEREO, VOX_DEV_FTL, VOX_DEV_DSS,
@@ -102,7 +110,15 @@ static inline uint32_t mul499(uint32_t x) {
     return (x << 9) - (x << 3) - (x << 2) - x;
 }
 
-static inline void pwm_write_inline(uint16_t left_u16, uint16_t right_u16) {
+static inline void pwm_write_mono_inline(uint16_t sample_u16) {
+    uint32_t acc = mul499(sample_u16) + g_pwm_err_l;
+    g_pwm_err_l = acc & 0xFFFFu;
+    uint32_t duty = acc >> 16;
+    CH32_TIM2->CH3CVR = duty;
+    CH32_TIM2->CH4CVR = duty;
+}
+
+static inline void pwm_write_stereo_inline(uint16_t left_u16, uint16_t right_u16) {
     uint32_t acc_l = mul499(left_u16) + g_pwm_err_l;
     g_pwm_err_l = acc_l & 0xFFFFu;
     CH32_TIM2->CH3CVR = acc_l >> 16;
@@ -139,6 +155,11 @@ void EXTI7_0_IRQHandler(void) {
         /* PD3 = INIT edge. */
 #if defined(CH32VOX_EDITION_OPL2)
         if (dev == VOX_DEV_OPL2) {
+            cmd_fifo_push_isr((uint16_t)(((pd & 1u) << 8) | d));
+        }
+#elif defined(CH32VOX_EDITION_MIDI)
+        if (dev == VOX_DEV_MIDI) {
+            /* DreamBlaster S2P: INIT rises, PD0=0 MIDI data byte, PD0=1 MPU-401 command. */
             cmd_fifo_push_isr((uint16_t)(((pd & 1u) << 8) | d));
         }
 #else
@@ -187,7 +208,7 @@ void EXTI7_0_IRQHandler(void) {
                 lpt_set_ack(1u);
             }
         }
-#if !defined(CH32VOX_EDITION_OPL2)
+#if defined(CH32VOX_EDITION_PSG)
         else if (dev == VOX_DEV_AY) {
             /* AYLPT Chip 0: SELIN falls with AUTOFEED=1 and INIT=1, STROBE=0 addr or 1 data. */
             if ((pd & ((1u << 2) | (1u << 3))) == ((1u << 2) | (1u << 3))) {
@@ -197,7 +218,7 @@ void EXTI7_0_IRQHandler(void) {
 #endif
     }
 
-#if !defined(CH32VOX_EDITION_OPL2)
+#if defined(CH32VOX_EDITION_PSG)
     if ((pr & (1u << 2)) != 0u && dev == VOX_DEV_AY) {
         /* AYLPT Chip 1: AUTOFEED falls with SELIN=1 and INIT=1, STROBE=0 addr or 1 data. */
         if ((pd & ((1u << 4) | (1u << 3))) == ((1u << 4) | (1u << 3))) {
@@ -220,8 +241,6 @@ __attribute__((interrupt))
 void TIM1_UP_IRQHandler(void) {
     CH32_TIM1->INTFR = 0u;
     vox_dev_id_t dev = g_active_dev;
-    uint16_t out_l;
-    uint16_t out_r;
 
     if (dev >= VOX_DEV_OPL2) {
         uint8_t tail = g_audio_tail;
@@ -231,23 +250,29 @@ void TIM1_UP_IRQHandler(void) {
             return;
         }
 #if defined(CH32VOX_EDITION_OPL2)
-        out_l = g_audio[tail];
-        out_r = out_l;
+        uint16_t s = g_audio[tail];
+        g_audio_tail = (uint8_t)((tail + 1u) & AUDIO_BUF_MASK);
+        pwm_write_mono_inline(s);
 #else
         uint32_t frame = g_audio[tail];
-        out_l = (uint16_t)frame;
-        out_r = (uint16_t)(frame >> 16);
-#endif
         g_audio_tail = (uint8_t)((tail + 1u) & AUDIO_BUF_MASK);
-    } else if (dev == VOX_DEV_COVOX || dev == VOX_DEV_FTL) {
+        pwm_write_stereo_inline((uint16_t)frame, (uint16_t)(frame >> 16));
+#endif
+        return;
+    }
+
+    if (dev == VOX_DEV_STEREO) {
+        pwm_write_stereo_inline((uint16_t)((uint32_t)g_stereo_l << 8),
+                                (uint16_t)((uint32_t)g_stereo_r << 8));
+        return;
+    }
+
+    uint16_t sample;
+    if (dev == VOX_DEV_COVOX || dev == VOX_DEV_FTL) {
         uint32_t s1 = lpt_read_data();
         uint32_t s2 = lpt_read_data();
         uint32_t s3 = lpt_read_data();
-        out_l = (uint16_t)(median3_u8(s1, s2, s3) << 8);
-        out_r = out_l;
-    } else if (dev == VOX_DEV_STEREO) {
-        out_l = (uint16_t)((uint32_t)g_stereo_l << 8);
-        out_r = (uint16_t)((uint32_t)g_stereo_r << 8);
+        sample = (uint16_t)(median3_u8(s1, s2, s3) << 8);
     } else {
         /* VOX_DEV_DSS: 48 kHz ISR stepping an exact 7.000 kHz DSS FIFO pop accumulator. */
         g_dss_phase += 7000u;
@@ -259,11 +284,9 @@ void TIM1_UP_IRQHandler(void) {
                 lpt_set_ack(0u);
             }
         }
-        out_l = (uint16_t)((uint32_t)g_dss_sample << 8);
-        out_r = out_l;
+        sample = (uint16_t)((uint32_t)g_dss_sample << 8);
     }
-
-    pwm_write_inline(out_l, out_r);
+    pwm_write_mono_inline(sample);
 }
 
 /* ---------------- Device Lifecycle & Main-Loop Synthesis ---------------- */
@@ -330,6 +353,12 @@ static void vox_device_select(vox_dev_id_t dev) {
         vox_exti_enable_line(3u, CH32_PORT_D, 0u, 1u); /* PD3 INIT falling */
         vox_pwm_set_irq_div(3u); /* 24 kHz ISR (96 kHz PWM / 4) */
         break;
+#elif defined(CH32VOX_EDITION_MIDI)
+    case VOX_DEV_MIDI:
+        midi_synth_reset(&g_synth.midi);
+        vox_exti_enable_line(3u, CH32_PORT_D, 1u, 0u); /* PD3 INIT rising */
+        vox_pwm_set_irq_div(3u); /* 24 kHz ISR (96 kHz PWM / 4) */
+        break;
 #else
     case VOX_DEV_TANDY:
         tandy_synth_reset(&g_synth.tandy);
@@ -377,6 +406,14 @@ static void drain_cmd_fifo(vox_dev_id_t dev) {
                 g_opl2_addr = (uint8_t)(word & 0xFFu);
             } else {
                 opl2_fast_write(&g_synth.opl2, g_opl2_addr, (uint8_t)(word & 0xFFu));
+            }
+        }
+#elif defined(CH32VOX_EDITION_MIDI)
+        if (dev == VOX_DEV_MIDI) {
+            if ((word & 0x0100u) == 0u) {
+                midi_synth_write_byte(&g_synth.midi, (uint8_t)(word & 0xFFu));
+            } else {
+                midi_synth_write_cmd(&g_synth.midi, (uint8_t)(word & 0xFFu));
             }
         }
 #else
@@ -472,6 +509,19 @@ void vox_device_poll(void) {
         uint8_t h = g_audio_head;
         for (uint32_t i = 0u; i < OPL2F_BLOCK_SAMPLES; ++i) {
             g_audio[h] = (uint16_t)((uint16_t)blk[i] ^ 0x8000u);
+            h = (uint8_t)((h + 1u) & AUDIO_BUF_MASK);
+        }
+        g_audio_head = h;
+    }
+#elif defined(CH32VOX_EDITION_MIDI)
+    uint8_t used = (uint8_t)((g_audio_head - g_audio_tail) & AUDIO_BUF_MASK);
+    if ((PY32VOX_AUDIO_BUF_SIZE - 1u - used) >= MIDI_BLOCK_SAMPLES) {
+        int16_t blk_l[MIDI_BLOCK_SAMPLES];
+        int16_t blk_r[MIDI_BLOCK_SAMPLES];
+        midi_synth_render16(&g_synth.midi, blk_l, blk_r);
+        uint8_t h = g_audio_head;
+        for (uint32_t i = 0u; i < MIDI_BLOCK_SAMPLES; ++i) {
+            g_audio[h] = stereo_frame(blk_l[i], blk_r[i]);
             h = (uint8_t)((h + 1u) & AUDIO_BUF_MASK);
         }
         g_audio_head = h;

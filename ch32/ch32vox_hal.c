@@ -132,7 +132,7 @@ void vox_hal_init(void) {
     CH32_TIM2->INTFR = 0u;
     CH32_TIM2->DMAINTENR = 0u;
 
-    /* TIM1: 96 kHz base tick with RPTCR for exact 96 / 48 / 32 kHz audio sample IRQ. */
+    /* TIM1: 96 kHz base tick with RPTCR for exact 96 / 48 / 32 / 24 kHz audio sample IRQ. */
     CH32_TIM1->CTLR1 = 0u;
     CH32_TIM1->PSC = 0u;
     CH32_TIM1->ATRLR = 499u;

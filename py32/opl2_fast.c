@@ -49,6 +49,21 @@ _Static_assert(offsetof(opl2_add_args_t, inc)     == 8u,  "add_args.inc offset")
 _Static_assert(offsetof(opl2_add_args_t, fb_sh)   == 12u, "add_args.fb_sh offset");
 #endif
 
+#if defined(__riscv) && defined(OPL2_COMPACT_TABLES)
+_Static_assert(offsetof(opl2f_op_t, phase) == 0u,  "opl2f_op_t.phase offset");
+_Static_assert(offsetof(opl2f_op_t, out)   == 26u, "opl2f_op_t.out offset");
+_Static_assert(offsetof(opl2f_op_t, prout) == 28u, "opl2f_op_t.prout offset");
+_Static_assert(offsetof(opl2f_op_t, wf)    == 42u, "opl2f_op_t.wf offset");
+_Static_assert(offsetof(opl2_fm_args_t, mod)      == 0u,  "args.mod offset");
+_Static_assert(offsetof(opl2_fm_args_t, car)      == 4u,  "args.car offset");
+_Static_assert(offsetof(opl2_fm_args_t, env_pack) == 8u,  "args.env_pack offset");
+_Static_assert(offsetof(opl2_fm_args_t, inc_m)    == 12u, "args.inc_m offset");
+_Static_assert(offsetof(opl2_fm_args_t, inc_c)    == 16u, "args.inc_c offset");
+_Static_assert(offsetof(opl2_fm_args_t, fb_sh)    == 20u, "args.fb_sh offset");
+extern void opl2_fm_ch16_rv32(const opl2_fm_args_t *args, int32_t *mix,
+                              const uint16_t *logsin_q, const int16_t *exprom_inv);
+#endif
+
 #ifdef __arm__
 extern void opl2_fm_ch16_m0(const opl2_fm_args_t *args, int32_t *mix, const int16_t *exprom_inv);
 extern void opl2_op_add16_m0(const opl2_add_args_t *args, int32_t *mix, const int16_t *exprom_inv);
@@ -355,7 +370,11 @@ void opl2_fast_write(opl2_fast_t *chip, uint8_t reg, uint8_t val) {
             if (sl == 15u) {
                 sl = 31u;
             }
+#ifdef OPL2_COMPACT_TABLES
+            op->sl = (uint8_t)sl;
+#else
             op->sl_val = (sl << 4) << EG_FRAC_BITS;
+#endif
             op->rr = val & 0x0Fu;
             op_update_rates(op, ch);
         }
@@ -445,8 +464,13 @@ static inline uint32_t step_env_block(opl2f_op_t *op, uint32_t trem_val) {
 
     if (st == OPL2F_EG_DECAY) {
         eg += op->dec_step;
-        if (eg >= op->sl_val) {
-            eg = op->sl_val;
+#ifdef OPL2_COMPACT_TABLES
+        uint32_t sl_thresh = (uint32_t)op->sl << (EG_FRAC_BITS + 4u);
+#else
+        uint32_t sl_thresh = op->sl_val;
+#endif
+        if (eg >= sl_thresh) {
+            eg = sl_thresh;
             op->eg_state = op->sustain ? OPL2F_EG_SUSTAIN : OPL2F_EG_RELEASE;
         }
         op->eg_val = eg;
@@ -502,7 +526,8 @@ static inline int32_t op_lookup_op(const opl2f_op_t *op, uint32_t phase_idx, uin
 }
 #endif
 
-#ifndef __arm__
+#if !defined(__arm__) && !(defined(__riscv) && defined(OPL2_COMPACT_TABLES))
+__attribute__((noinline))
 static void opl2_fm_ch16_c(const opl2_fm_args_t *args, int32_t *mix) {
     opl2f_op_t *mod = args->mod;
     opl2f_op_t *car = args->car;
@@ -545,7 +570,10 @@ static void opl2_fm_ch16_c(const opl2_fm_args_t *args, int32_t *mix) {
     mod->phase = ph_m;
     car->phase = ph_c;
 }
+#endif
 
+#ifndef __arm__
+__attribute__((noinline))
 static void opl2_op_add16_c(const opl2_add_args_t *args, int32_t *mix) {
     opl2f_op_t *op = args->op;
     uint32_t env_sh3 = args->env_sh3;
@@ -766,6 +794,8 @@ void opl2_fast_render16(opl2_fast_t *chip, int16_t out[OPL2F_BLOCK_SAMPLES]) {
             };
 #ifdef __arm__
             opl2_fm_ch16_m0(&args, mix, k_exprom_inv);
+#elif defined(__riscv) && defined(OPL2_COMPACT_TABLES)
+            opl2_fm_ch16_rv32(&args, mix, k_logsin_q, k_exprom_inv);
 #else
             opl2_fm_ch16_c(&args, mix);
 #endif

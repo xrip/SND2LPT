@@ -19,21 +19,20 @@
  * - PD1 (Pin 18): SWIO (kept active for WCH-LinkE).
  */
 
-/* Select edition via CMake: CH32VOX_EDITION_PSG or CH32VOX_EDITION_OPL2. */
-#if !defined(CH32VOX_EDITION_PSG) && !defined(CH32VOX_EDITION_OPL2)
+/* Select edition via CMake: CH32VOX_EDITION_PSG, CH32VOX_EDITION_OPL2, or CH32VOX_EDITION_MIDI. */
+#if !defined(CH32VOX_EDITION_PSG) && !defined(CH32VOX_EDITION_OPL2) && !defined(CH32VOX_EDITION_MIDI)
 #define CH32VOX_EDITION_PSG 1
 #endif
 
 #define PY32VOX_PWM_CARRIER_HZ  96000u
 #define PY32VOX_SYNTH_RATE_HZ   48000u
 
-#if defined(CH32VOX_EDITION_OPL2)
-#define PY32VOX_CMD_FIFO_SIZE   64u   /* Power of two (128 B). */
-#define PY32VOX_AUDIO_BUF_SIZE  32u   /* Mono int16 frames (64 B). */
+#if defined(CH32VOX_EDITION_OPL2) || defined(CH32VOX_EDITION_MIDI)
+#define PY32VOX_CMD_FIFO_SIZE   64u   /* Power of two (128 B) to preserve stack headroom. */
 #else
 #define PY32VOX_CMD_FIFO_SIZE   128u  /* Power of two (256 B). */
-#define PY32VOX_AUDIO_BUF_SIZE  64u   /* Stereo frames (256 B). */
 #endif
+#define PY32VOX_AUDIO_BUF_SIZE  64u   /* 64 frames (128 B mono OPL2, 256 B stereo PSG/MIDI). */
 
 /* Keep exact PCVX.COM / PY32VOX.COM mode IDs so DOS tools work unchanged. */
 typedef enum {
@@ -52,6 +51,8 @@ typedef enum {
 
 #if defined(CH32VOX_EDITION_OPL2)
 #define CH32VOX_DEFAULT_DEV VOX_DEV_OPL2
+#elif defined(CH32VOX_EDITION_MIDI)
+#define CH32VOX_DEFAULT_DEV VOX_DEV_MIDI
 #else
 #define CH32VOX_DEFAULT_DEV VOX_DEV_TANDY
 #endif

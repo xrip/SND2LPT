@@ -3,7 +3,11 @@
 
 #include <stddef.h>
 #include "midi_synth.h"
+#if defined(MIDI_COMPACT_LOG)
+#include "midi_waves_log.h"
+#else
 #include "midi_waves.h"
+#endif
 
 extern void *memset(void *dst, int c, size_t n);
 
@@ -135,6 +139,7 @@ static const uint16_t k_pitch_bend_q14[25] = {
     26008u, 27554u, 29193u, 30929u, 32768u
 };
 
+#if !defined(MIDI_COMPACT_LOG)
 /* Precomputed 32-bit phase increments for MIDI notes 0..127 at 24,000 Hz. */
 static const uint32_t k_note_phase_inc[128] = {
        1463116u,    1550118u,    1642292u,    1739948u,    1843411u,    1953026u,    2069159u,    2192197u,
@@ -155,6 +160,10 @@ static const uint32_t k_note_phase_inc[128] = {
     1498230996u, 1587320447u, 1681707432u, 1781706960u, 1887652769u, 1999898444u, 2118818594u, 2244810104u
 };
 
+static inline uint32_t midi_mul(uint32_t a, uint32_t b) {
+    return a * b;
+}
+
 /* Inline de Bruijn CTZ avoids __ctzsi2 libcall on ARMv6-M (input must be nonzero). */
 static const uint8_t k_debruijn_ctz[32] = {
      0,  1, 28,  2, 29, 14, 24,  3, 30, 22, 20, 15, 25, 17,  4,  8,
@@ -164,6 +173,44 @@ static const uint8_t k_debruijn_ctz[32] = {
 static inline uint32_t midi_ctz32(uint32_t x) {
     return k_debruijn_ctz[((uint32_t)(x & (0u - x)) * 0x077CB531u) >> 27];
 }
+#else
+/* Multiply-free CTZ for RV32EC (input must be nonzero). */
+__attribute__((noinline))
+static uint32_t midi_ctz32(uint32_t x) {
+    uint32_t n = 0u;
+    if ((x & 0x0000FFFFu) == 0u) { n += 16u; x >>= 16; }
+    if ((x & 0x000000FFu) == 0u) { n +=  8u; x >>=  8; }
+    if ((x & 0x0000000Fu) == 0u) { n +=  4u; x >>=  4; }
+    if ((x & 0x00000003u) == 0u) { n +=  2u; x >>=  2; }
+    return n + ((x & 1u) ^ 1u);
+}
+
+/* Shift-add multiply for rare control-path updates (avoids __mulsi3/__muldi3). */
+__attribute__((noinline))
+static uint32_t midi_mul_u32_u16(uint32_t a, uint32_t b) {
+    uint32_t res = 0u;
+    while (b != 0u) {
+        if ((b & 1u) != 0u) { res += a; }
+        a <<= 1;
+        b >>= 1;
+    }
+    return res;
+}
+
+static inline uint32_t midi_mul(uint32_t a, uint32_t b) {
+    return midi_mul_u32_u16(a, b);
+}
+
+static uint32_t note_base_inc(uint8_t note) {
+    uint32_t n = note & 0x7Fu;
+    uint32_t oct = 0u;
+    while (n >= 12u) { n -= 12u; oct++; }
+    uint32_t top = k_midi_note_top12[n];
+    if (oct >= 10u) { return top; }
+    uint32_t sh = 10u - oct;
+    return (top + (1u << (sh - 1u))) >> sh;
+}
+#endif
 
 static inline int16_t midi_sat_s16(int32_t x) {
     if (x > 32767) { return 32767; }
@@ -171,6 +218,7 @@ static inline int16_t midi_sat_s16(int32_t x) {
     return (int16_t)x;
 }
 
+#if !defined(MIDI_COMPACT_LOG)
 static inline uint16_t pan_left_q8(uint8_t pan) {
     if (pan <= 64u) { return 256u; }
     uint32_t x = 127u - (uint32_t)pan;
@@ -180,12 +228,16 @@ static inline uint16_t pan_left_q8(uint8_t pan) {
 static inline uint16_t pan_right_q8(uint8_t pan) {
     return (pan >= 64u) ? 256u : (uint16_t)((uint32_t)pan << 2);
 }
+#endif
 
 static uint16_t calc_pitch_bend_q14(uint32_t bend, uint8_t bend_range) {
     if (bend == 8192u || bend_range == 0u) {
         return 16384u;
     }
-    int32_t delta = ((int32_t)bend - 8192) * (int32_t)bend_range;
+    int32_t diff = (int32_t)bend - 8192;
+    uint32_t mag = (uint32_t)(diff < 0 ? -diff : diff);
+    int32_t delta = (int32_t)midi_mul(mag, (uint32_t)bend_range);
+    if (diff < 0) { delta = -delta; }
     int32_t pos = 3072 + ((delta + 16) >> 5);
     if (pos <= 0) {
         return k_pitch_bend_q14[0];
@@ -197,15 +249,25 @@ static uint16_t calc_pitch_bend_q14(uint32_t bend, uint8_t bend_range) {
     uint32_t frac = (uint32_t)pos & 255u;
     uint32_t a = k_pitch_bend_q14[idx];
     uint32_t b = k_pitch_bend_q14[idx + 1u];
-    return (uint16_t)(a + (((b - a) * frac) >> 8));
+    return (uint16_t)(a + (midi_mul(b - a, frac) >> 8));
 }
 
 static uint32_t calc_note_inc(uint8_t note, uint16_t pitch_q14) {
+#if defined(MIDI_COMPACT_LOG)
+    uint32_t base = note_base_inc(note);
+    if (pitch_q14 == 16384u) {
+        return base;
+    }
+    /* Split keeps both products in uint32_t without __muldi3. */
+    return (midi_mul(base >> 15, pitch_q14) << 1) +
+           (midi_mul(base & 0x7FFFu, pitch_q14) >> 14);
+#else
     uint32_t base = k_note_phase_inc[note & 0x7Fu];
     if (pitch_q14 == 16384u) {
         return base;
     }
     return (uint32_t)(((uint64_t)base * (uint64_t)pitch_q14) >> 14);
+#endif
 }
 
 /* Gently trim deep sub-bass below C4 so low notes stay balanced against midrange. */
@@ -214,15 +276,26 @@ static uint32_t note_gain_q8(uint8_t note, uint8_t wave_id) {
     uint32_t floor_q8 = (wave_id == 0u) ? 102u : 154u;
     if (note <= 24u) { return floor_q8; }
     uint32_t span = 256u - floor_q8;
-    return floor_q8 + (((uint32_t)(note - 24u) * span * 114u) >> 12);
+    return floor_q8 + (midi_mul(midi_mul((uint32_t)(note - 24u), span), 114u) >> 12);
 }
 
 static inline uint32_t chan_level(const midi_channel_t *c) {
-    return ((uint32_t)c->volume * (uint32_t)c->expression) >> 7;
+    return midi_mul((uint32_t)c->volume, (uint32_t)c->expression) >> 7;
 }
 
 static inline void set_gain_ramp(midi_voice_t *v) {
+#if defined(MIDI_COMPACT_LOG)
+    int32_t target_q4 = (int32_t)k_midi_vel_log[v->velocity] << 4;
+    int32_t diff = target_q4 - (int32_t)v->u.mel.log_gain_q4;
+    if (diff > -256 && diff < 256) {
+        v->u.mel.log_gain_q4 = (uint16_t)target_q4;
+        v->u.mel.log_ginc = 0;
+    } else {
+        v->u.mel.log_ginc = (int16_t)((diff + (diff < 0 ? 255 : 0)) >> 8);
+    }
+#else
     v->u.mel.gain_inc = (((int32_t)v->velocity << 8) - v->u.mel.gain_q8) >> 8;
+#endif
 }
 
 static inline uint8_t chan_msg_len(uint8_t status) {
@@ -230,17 +303,17 @@ static inline uint8_t chan_msg_len(uint8_t status) {
 }
 
 static inline uint8_t scale_sustain(uint8_t vel, uint8_t sustain_level) {
-    return (uint8_t)(((uint32_t)vel * (uint32_t)sustain_level * 328u) >> 16);
+    return (uint8_t)(midi_mul(midi_mul((uint32_t)vel, (uint32_t)sustain_level), 328u) >> 16);
 }
 
 static uint8_t melodic_velocity(const midi_synth_t *m, uint8_t ch, uint8_t note,
                                 uint8_t vel, uint8_t wave_id) {
     const midi_channel_t *c = &m->chan[ch];
     const gm_env_t *env = &k_gm_env[c->program & 0x7Fu];
-    uint32_t v = (chan_level(c) * (uint32_t)vel) >> 7;
-    v = (v * (uint32_t)env->gain) >> 7;
+    uint32_t v = midi_mul(chan_level(c), (uint32_t)vel) >> 7;
+    v = midi_mul(v, (uint32_t)env->gain) >> 7;
     if (note < 60u) {
-        v = (v * note_gain_q8(note, wave_id)) >> 8;
+        v = midi_mul(v, note_gain_q8(note, wave_id)) >> 8;
     }
     return (v > 255u) ? 255u : (uint8_t)v;
 }
@@ -326,6 +399,23 @@ void midi_synth_reset(midi_synth_t *m) {
     }
 }
 
+#if defined(MIDI_COMPACT_LOG)
+/* Return slot index directly so 24-byte midi_voice_t never triggers pointer division. */
+static int32_t find_voice_slot(midi_synth_t *m, uint8_t ch, uint8_t note) {
+    for (uint32_t mask = m->active_mask; mask; mask &= mask - 1u) {
+        uint32_t idx = midi_ctz32(mask);
+        if (m->voice[idx].channel == ch && m->voice[idx].note == note) {
+            return (int32_t)idx;
+        }
+    }
+    return -1;
+}
+
+static inline void update_rank(midi_synth_t *m, uint32_t slot) {
+    (void)m;
+    (void)slot;
+}
+#else
 static midi_voice_t *find_voice(midi_synth_t *m, uint8_t ch, uint8_t note) {
 #if defined(__arm__) && !defined(MIDI_REFERENCE)
     _Static_assert(sizeof(midi_voice_t) == 32 && offsetof(midi_voice_t, channel) == 0 &&
@@ -348,22 +438,30 @@ static inline __attribute__((always_inline)) void update_rank(midi_synth_t *m, u
     uint32_t score = (group << 8) | v->velocity;
     m->rank_key[slot] = (score << 21) | (slot << 16) | ((uint32_t)v->note << 8) | v->channel;
 }
+#endif
 
 static uint32_t alloc_voice_slot(midi_synth_t *m, uint8_t ch, uint8_t note) {
     const uint32_t valid_mask = (1u << MIDI_MAX_VOICES) - 1u;
-#if defined(__arm__) && !defined(MIDI_REFERENCE)
+#if defined(__arm__) && !defined(MIDI_REFERENCE) && !defined(MIDI_COMPACT_LOG)
     _Static_assert(MIDI_MAX_VOICES == 24, "MIDI rank table layout");
     extern uint32_t midi_choose_m0(const uint32_t *, uint32_t);
     if (m->active_mask == valid_mask) {
         return midi_choose_m0(m->rank_key, ch | ((uint32_t)note << 8));
     }
 #endif
+#if defined(MIDI_COMPACT_LOG)
+    int32_t prev = find_voice_slot(m, ch, note);
+    if (prev >= 0) {
+        m->active_mask &= ~(1u << (uint32_t)prev);
+    }
+#else
     midi_voice_t *previous = find_voice(m, ch, note);
     if (previous) {
         m->active_mask &= ~(1u << (previous - m->voice));
     }
+#endif
     uint32_t free_mask = (~m->active_mask) & valid_mask;
-#if defined(__arm__) && !defined(MIDI_REFERENCE)
+#if defined(__arm__) && !defined(MIDI_REFERENCE) && !defined(MIDI_COMPACT_LOG)
     return midi_ctz32(free_mask);
 #else
     if (free_mask != 0u) {
@@ -417,7 +515,7 @@ static void update_channel_gain(midi_synth_t *m, uint8_t ch) {
             continue;
         }
         if (ch == 9u) {
-            v->velocity = (uint8_t)((chan_level(&m->chan[ch]) * (uint32_t)v->velocity_base) >> 7);
+            v->velocity = (uint8_t)(midi_mul(chan_level(&m->chan[ch]), (uint32_t)v->velocity_base) >> 7);
         } else {
             uint8_t nv = melodic_velocity(m, ch, v->note, v->velocity_base, v->timbre);
             uint8_t ns = scale_sustain(nv, env->sustain_level);
@@ -467,8 +565,12 @@ static void midi_dispatch(midi_synth_t *m, uint8_t status, uint8_t d1, uint8_t d
         v->sample_pos = 0u;
         v->phase = 0u;
         v->held = 1u;
+#if defined(MIDI_COMPACT_LOG)
+        v->pan = m->chan[ch].pan;
+#else
         v->pan_l_q8 = pan_left_q8(m->chan[ch].pan);
         v->pan_r_q8 = pan_right_q8(m->chan[ch].pan);
+#endif
 
         if (ch == 9u) {
             v->timbre = dt;
@@ -481,10 +583,17 @@ static void midi_dispatch(midi_synth_t *m, uint8_t status, uint8_t d1, uint8_t d
             } else {
                 v->phase_inc = calc_note_inc(d1, m->chan[9].pitch_q14);
             }
+#if defined(MIDI_COMPACT_LOG)
+            uint32_t vel = midi_mul_u32_u16(chan_level(&m->chan[9]), (uint32_t)d2) >> 7;
+            v->velocity = (uint8_t)vel;
+            v->u.drum.env = (uint16_t)(((vel + (vel << 1)) >> 2) << 8);
+            v->u.drum.punch = (uint16_t)((vel >> 1) << 8);
+#else
             uint32_t vel = (chan_level(&m->chan[9]) * (uint32_t)d2) >> 7;
             v->velocity = (uint8_t)vel;
             v->u.drum.env = ((vel * DRUM_BODY_GAIN) >> 7) << 16;
             v->u.drum.punch = ((vel * DRUM_PUNCH_GAIN) >> 7) << 16;
+#endif
             v->decay_shift = k_drum_decay[dt];
         } else {
             uint8_t prog = m->chan[ch].program & 0x7Fu;
@@ -505,8 +614,14 @@ static void midi_dispatch(midi_synth_t *m, uint8_t status, uint8_t d1, uint8_t d
                 v->velocity = vel;
                 v->decay_shift = env->decay_shift;
             }
+#if defined(MIDI_COMPACT_LOG)
+            /* Wave phase starts at 0 (zero crossing), so instant attack needs no click ramp. */
+            v->u.mel.log_gain_q4 = (uint16_t)(k_midi_vel_log[v->velocity] << 4);
+            v->u.mel.log_ginc = 0;
+#else
             v->u.mel.gain_q8 = 0;
             v->u.mel.gain_inc = (int32_t)v->velocity;
+#endif
         }
         update_rank(m, slot);
         m->active_mask |= (1u << slot);
@@ -514,6 +629,15 @@ static void midi_dispatch(midi_synth_t *m, uint8_t status, uint8_t d1, uint8_t d
     }
 
     if (cmd == 0x8u || cmd == 0x9u) {
+#if defined(MIDI_COMPACT_LOG)
+        int32_t slot = find_voice_slot(m, ch, d1);
+        if (slot >= 0) {
+            m->voice[slot].held = 0u;
+            if ((m->sustain_mask & (1u << ch)) == 0u) {
+                release_voice(m, (uint32_t)slot);
+            }
+        }
+#else
         midi_voice_t *v = find_voice(m, ch, d1);
         if (v) {
             v->held = 0u;
@@ -521,6 +645,7 @@ static void midi_dispatch(midi_synth_t *m, uint8_t status, uint8_t d1, uint8_t d
                 release_voice(m, (uint32_t)(v - m->voice));
             }
         }
+#endif
         return;
     }
 
@@ -536,16 +661,23 @@ static void midi_dispatch(midi_synth_t *m, uint8_t status, uint8_t d1, uint8_t d
             update_channel_gain(m, ch);
             break;
         case 0x0Au: { /* Pan */
-            m->chan[ch].pan = d2 & 0x7Fu;
-            uint16_t pl = pan_left_q8(m->chan[ch].pan);
-            uint16_t pr = pan_right_q8(m->chan[ch].pan);
+            uint8_t pan = d2 & 0x7Fu;
+            m->chan[ch].pan = pan;
+#if !defined(MIDI_COMPACT_LOG)
+            uint16_t pl = pan_left_q8(pan);
+            uint16_t pr = pan_right_q8(pan);
+#endif
             uint32_t mask = m->active_mask;
             while (mask != 0u) {
                 uint32_t i = midi_ctz32(mask);
                 mask &= ~(1u << i);
                 if (m->voice[i].channel == ch) {
+#if defined(MIDI_COMPACT_LOG)
+                    m->voice[i].pan = pan;
+#else
                     m->voice[i].pan_l_q8 = pl;
                     m->voice[i].pan_r_q8 = pr;
+#endif
                 }
             }
             break;
@@ -714,7 +846,7 @@ static inline int32_t drum_noise(midi_synth_t *m) {
     uint32_t s = m->noise_seed;
     s = (s >> 1) ^ ((0u - (s & 1u)) & 0xD0000001u);
     m->noise_seed = s;
-    return (int32_t)(int16_t)((s & 0xFFFFu) - 0x8000u) >> 8;
+    return (int32_t)((s >> 8) & 0xFFu) - 128;
 }
 
 static inline int32_t drum_metal(midi_synth_t *m) {
@@ -726,6 +858,193 @@ static inline int32_t drum_metal(midi_synth_t *m) {
     return hp >> 1;
 }
 
+#if defined(MIDI_COMPACT_LOG)
+_Static_assert(sizeof(midi_voice_t) == 24 &&
+               offsetof(midi_voice_t, phase) == 12 &&
+               offsetof(midi_voice_t, phase_inc) == 16 &&
+               offsetof(midi_voice_t, u.mel.log_gain_q4) == 20 &&
+               offsetof(midi_voice_t, u.mel.log_ginc) == 22, "MIDI compact voice layout");
+
+#if defined(__riscv) && !defined(MIDI_REFERENCE)
+extern void midi_melodic16_rv32(midi_voice_t *v, const int16_t *wave,
+                                const uint16_t *exp256,
+                                int32_t *acc_main, int32_t *acc_other,
+                                uint32_t pan_other_log);
+#else
+static void midi_melodic16_log_c(midi_voice_t *v, const int16_t *wave,
+                                 const uint16_t *exp256,
+                                 int32_t *acc_main, int32_t *acc_other,
+                                 uint32_t pan_other_log) {
+    uint32_t phase = v->phase;
+    uint32_t pinc  = v->phase_inc;
+    uint32_t lg_q4 = v->u.mel.log_gain_q4;
+    int32_t  lginc = v->u.mel.log_ginc;
+
+    for (uint32_t i = 0u; i < MIDI_BLOCK_SAMPLES; ++i) {
+        int32_t sgn = (int32_t)phase >> 31;
+        uint32_t idx = phase >> 23;
+        phase += pinc;
+        uint32_t mi = ((idx ^ (uint32_t)sgn) - (uint32_t)sgn) & 255u;
+        int32_t entry = (int32_t)wave[mi];
+        int32_t esgn = entry >> 31;
+        uint32_t atten = (uint32_t)(entry ^ esgn);
+        int32_t fsgn = sgn ^ esgn;
+
+        lg_q4 = (uint32_t)((int32_t)lg_q4 + lginc);
+        atten += lg_q4 >> 4;
+
+        uint32_t mag = (uint32_t)exp256[atten & 255u] >> (atten >> 8);
+        acc_main[i] += (int32_t)mag ^ fsgn;
+        if (acc_other != NULL) {
+            uint32_t oatt = atten + pan_other_log;
+            uint32_t omag = (uint32_t)exp256[oatt & 255u] >> (oatt >> 8);
+            acc_other[i] += (int32_t)omag ^ fsgn;
+        }
+    }
+    v->phase = phase;
+    v->u.mel.log_gain_q4 = (uint16_t)lg_q4;
+}
+#endif
+
+static inline int32_t midi_drum_sine_s8(uint32_t phase) {
+    int32_t sgn = (int32_t)phase >> 31;
+    uint32_t idx = phase >> 23;
+    uint32_t mi = ((idx ^ (uint32_t)sgn) - (uint32_t)sgn) & 255u;
+    int32_t entry = (int32_t)k_midi_waves_log[0][mi];
+    int32_t esgn = entry >> 31;
+    uint32_t atten = (uint32_t)(entry ^ esgn);
+    int32_t fsgn = sgn ^ esgn;
+    uint32_t mag = (uint32_t)k_midi_exp256[atten & 255u] >> ((atten >> 8) + 8u);
+    return ((int32_t)mag ^ fsgn) - fsgn;
+}
+
+/* Render 16 percussion samples into compact int16_t raw[16], then scale/pan once (zero multiplies). */
+__attribute__((noinline))
+static void midi_drum_block16(midi_synth_t *m, midi_voice_t *v, uint32_t bit,
+                              int32_t acc_l[MIDI_BLOCK_SAMPLES],
+                              int32_t acc_r[MIDI_BLOCK_SAMPLES],
+                              int32_t acc_m[MIDI_BLOCK_SAMPLES]) {
+    uint32_t env   = v->u.drum.env;
+    uint32_t punch = v->u.drum.punch;
+    uint32_t amp   = (env + punch) >> 8;
+    if (amp > 255u) { amp = 255u; }
+
+    uint32_t phase = v->phase;
+    uint32_t pinc  = v->phase_inc;
+    uint16_t spos  = v->sample_pos;
+    int16_t  raw[MIDI_BLOCK_SAMPLES];
+
+    switch (v->timbre) {
+    case DRUM_T_KICK: {
+        uint32_t kick_step = pinc >> 7;
+        uint32_t kick_sweep = (spos < 512u)
+            ? midi_mul_u32_u16(kick_step, 512u - (uint32_t)spos) : 0u;
+        for (uint32_t i = 0u; i < MIDI_BLOCK_SAMPLES; ++i) {
+            phase += pinc + kick_sweep;
+            if (kick_sweep >= kick_step) { kick_sweep -= kick_step; }
+            else { kick_sweep = 0u; }
+            int32_t sig = midi_drum_sine_s8(phase);
+            if (spos < 64u) { sig += drum_noise(m); }
+            raw[i] = (int16_t)sig;
+            spos++;
+        }
+        break;
+    }
+    case DRUM_T_SNARE:
+        for (uint32_t i = 0u; i < MIDI_BLOCK_SAMPLES; ++i) {
+            phase += pinc;
+            int32_t tone = midi_drum_sine_s8(phase);
+            int32_t n = drum_noise(m);
+            int32_t sum = ((n << 3) - n) + (tone + (tone << 1));
+            raw[i] = (int16_t)(((sum << 4) + (sum << 3) + (sum << 1)) >> 8);
+        }
+        break;
+    case DRUM_T_TOM:
+        for (uint32_t i = 0u; i < MIDI_BLOCK_SAMPLES; ++i) {
+            phase += pinc;
+            raw[i] = (int16_t)(midi_drum_sine_s8(phase) + (drum_noise(m) >> 2));
+        }
+        break;
+    case DRUM_T_HIHAT_C:
+    case DRUM_T_HIHAT_O:
+        for (uint32_t i = 0u; i < MIDI_BLOCK_SAMPLES; ++i) {
+            raw[i] = (int16_t)drum_metal(m);
+        }
+        break;
+    case DRUM_T_CRASH:
+        for (uint32_t i = 0u; i < MIDI_BLOCK_SAMPLES; ++i) {
+            raw[i] = (int16_t)(drum_metal(m) + drum_metal(m));
+        }
+        break;
+    case DRUM_T_RIDE:
+        for (uint32_t i = 0u; i < MIDI_BLOCK_SAMPLES; ++i) {
+            phase += pinc;
+            raw[i] = (int16_t)((midi_drum_sine_s8(phase) + drum_metal(m)) >> 1);
+        }
+        break;
+    case DRUM_T_COWBELL:
+        for (uint32_t i = 0u; i < MIDI_BLOCK_SAMPLES; ++i) {
+            phase += pinc;
+            raw[i] = (int16_t)midi_drum_sine_s8(phase);
+        }
+        break;
+    default:
+        for (uint32_t i = 0u; i < MIDI_BLOCK_SAMPLES; ++i) {
+            raw[i] = (int16_t)drum_noise(m);
+        }
+        break;
+    }
+
+    /* 2-term shift-add amp (1.0x or 1.5x per octave): 2 registers, zero spills on RV32EC. */
+    if (amp > 0u) {
+        uint32_t sh = 0u;
+        for (uint32_t t = amp; t >= 2u; t >>= 1) { sh++; }
+        uint32_t base = 1u << sh;
+        uint32_t rem4 = (amp - base) << 2;
+        int32_t half_mask = 0;
+        if (rem4 >= (base + (base << 1))) {
+            sh++;
+        } else if (rem4 >= base) {
+            half_mask = -1;
+        }
+
+        uint8_t pan = v->pan;
+        if (pan == 64u || pan == 0u || pan == 127u) {
+            int32_t *dst = (pan == 64u) ? acc_m : ((pan == 0u) ? acc_l : acc_r);
+            for (uint32_t i = 0u; i < MIDI_BLOCK_SAMPLES; ++i) {
+                int32_t s = (int32_t)((uint32_t)(int32_t)raw[i] << sh);
+                s += (s >> 1) & half_mask;
+                dst[i] += s;
+            }
+        } else {
+            int32_t *dst_main = (pan < 64u) ? acc_l : acc_r;
+            int32_t *dst_other = (pan < 64u) ? acc_r : acc_l;
+            uint32_t pd = (pan < 64u) ? pan : (127u - pan);
+            uint32_t psh = (pd >= 32u) ? 1u : ((pd >= 16u) ? 2u : 3u);
+            for (uint32_t i = 0u; i < MIDI_BLOCK_SAMPLES; ++i) {
+                int32_t s = (int32_t)((uint32_t)(int32_t)raw[i] << sh);
+                s += (s >> 1) & half_mask;
+                dst_main[i] += s;
+                dst_other[i] += s >> psh;
+            }
+        }
+    }
+
+    /* Step Q8 drum envelopes once per 16-sample block (equivalent to 16 single-sample steps). */
+    uint32_t estep = env >> (v->decay_shift - 4u);
+    env = (env > estep) ? (env - (estep ? estep : 1u)) : 0u;
+    punch -= punch >> 2;
+
+    v->phase = phase;
+    v->u.drum.env = (uint16_t)env;
+    v->u.drum.punch = (uint16_t)punch;
+    uint16_t next_spos = (uint16_t)(v->sample_pos + MIDI_BLOCK_SAMPLES);
+    v->sample_pos = (next_spos < 512u) ? next_spos : 512u;
+    if (env < 256u) {
+        m->active_mask &= ~bit;
+    }
+}
+#else
 #if defined(__arm__) && !defined(MIDI_REFERENCE)
 _Static_assert(MIDI_BLOCK_SAMPLES == 16 &&
                sizeof(k_midi_waves[0]) == 1024, "MIDI block and wave layout");
@@ -906,6 +1225,7 @@ static void midi_drum_block16(midi_synth_t *m, midi_voice_t *v, uint32_t bit,
         m->active_mask &= ~bit;
     }
 }
+#endif
 
 static inline void midi_zero16(int32_t buf[MIDI_BLOCK_SAMPLES]) {
     for (uint32_t i = 0u; i < MIDI_BLOCK_SAMPLES; ++i) {
@@ -930,20 +1250,48 @@ void midi_synth_render16(midi_synth_t *m,
     int32_t acc_m[MIDI_BLOCK_SAMPLES];
     uint32_t used = 0u; /* bit 0: mono acc_m, bit 1: stereo acc_l/acc_r */
 
+#if defined(MIDI_COMPACT_LOG)
+    /* Bit-shift scan avoids 24-byte index multiply and CTZ calls when many voices are active. */
+    uint32_t bit = 1u;
+    midi_voice_t *v = m->voice;
+    while (active != 0u) {
+        if ((active & 0xFFu) == 0u) {
+            active >>= 8;
+            bit <<= 8;
+            v += 8;
+            continue;
+        }
+        uint32_t hit = active & 1u;
+        active >>= 1;
+        if (!hit) {
+            bit <<= 1;
+            v++;
+            continue;
+        }
+#else
     do {
         uint32_t idx = midi_ctz32(active);
         uint32_t bit = 1u << idx;
         active ^= bit;
 
         midi_voice_t *v = &m->voice[idx];
+#endif
         if (v->channel == 9u) {
+#if defined(MIDI_COMPACT_LOG)
+            uint32_t center = (v->pan == 64u);
+#else
             uint32_t center = v->pan_l_q8 == 256u && v->pan_r_q8 == 256u;
+#endif
             if (center) {
                 if ((used & 1u) == 0u) { midi_zero16(acc_m); used |= 1u; }
             } else if ((used & 2u) == 0u) {
                 midi_zero16(acc_l); midi_zero16(acc_r); used |= 2u;
             }
             midi_drum_block16(m, v, bit, acc_l, acc_r, acc_m);
+#if defined(MIDI_COMPACT_LOG)
+            bit <<= 1;
+            v++;
+#endif
             continue;
         }
 
@@ -960,16 +1308,59 @@ void midi_synth_render16(midi_synth_t *m,
                 v->velocity = (uint8_t)(v->velocity - (((uint32_t)(v->velocity - v->sustain_level) >> v->decay_shift) | 1u));
             }
             set_gain_ramp(v);
+#if defined(MIDI_COMPACT_LOG)
+            if (v->velocity == 0u && v->u.mel.log_gain_q4 >= (uint16_t)((MIDI_LOG_MUTE - 8u) << 4)) {
+#else
             update_rank(m, idx);
             if (v->velocity == 0u && v->u.mel.gain_q8 < 256) {
+#endif
                 uint8_t sustained = (v->held != 0u || (m->sustain_mask & (1u << v->channel)) != 0u) &&
                                     (k_gm_env[m->chan[v->channel].program & 0x7Fu].sustain_level != 0u);
                 if (!sustained) {
                     m->active_mask &= ~bit;
+#if defined(MIDI_COMPACT_LOG)
+                    bit <<= 1;
+                    v++;
+#endif
                     continue;
                 }
             }
         }
+#if defined(MIDI_COMPACT_LOG)
+        uint16_t next_spos = (uint16_t)(spos + MIDI_BLOCK_SAMPLES);
+        v->sample_pos = (next_spos == 0u) ? 256u : next_spos;
+
+        uint8_t pan = v->pan;
+        int32_t *acc_main;
+        int32_t *acc_other = NULL;
+        uint32_t pan_other_log = 0u;
+        if (pan == 64u) {
+            if ((used & 1u) == 0u) { midi_zero16(acc_m); used |= 1u; }
+            acc_main = acc_m;
+        } else {
+            if ((used & 2u) == 0u) { midi_zero16(acc_l); midi_zero16(acc_r); used |= 2u; }
+            if (pan == 0u) {
+                acc_main = acc_l;
+            } else if (pan == 127u) {
+                acc_main = acc_r;
+            } else if (pan < 64u) {
+                acc_main = acc_l;
+                acc_other = acc_r;
+                pan_other_log = k_midi_vel_log[(uint32_t)pan << 2];
+            } else {
+                acc_main = acc_r;
+                acc_other = acc_l;
+                pan_other_log = k_midi_vel_log[(uint32_t)(127u - pan) << 2];
+            }
+        }
+#if defined(__riscv) && !defined(MIDI_REFERENCE)
+        midi_melodic16_rv32(v, k_midi_waves_log[v->timbre], k_midi_exp256,
+                            acc_main, acc_other, pan_other_log);
+#else
+        midi_melodic16_log_c(v, k_midi_waves_log[v->timbre], k_midi_exp256,
+                             acc_main, acc_other, pan_other_log);
+#endif
+#else
         v->sample_pos = (uint16_t)(spos + MIDI_BLOCK_SAMPLES);
 
         if (v->pan_l_q8 == 256u && v->pan_r_q8 == 256u) {
@@ -987,7 +1378,14 @@ void midi_synth_render16(midi_synth_t *m,
             midi_melodic_pan16(v, acc_l, acc_r);
 #endif
         }
+#endif
+#if defined(MIDI_COMPACT_LOG)
+        bit <<= 1;
+        v++;
+    }
+#else
     } while (active != 0u);
+#endif
 
     if (used == 3u) {
         for (uint32_t i = 0u; i < MIDI_BLOCK_SAMPLES; ++i) {

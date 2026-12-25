@@ -53,6 +53,10 @@ _vector_base:
     .global _start
     .type _start, @function
 _start:
+    .option push
+    .option norelax
+    la      gp, __global_pointer$
+    .option pop
     la      sp, _estack
 
     /* Disable HPE and nesting so standard GCC interrupt attributes work safely. */

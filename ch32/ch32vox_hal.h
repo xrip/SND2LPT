@@ -25,7 +25,7 @@ static inline uint32_t vox_button_pressed(void) {
 
 void vox_hal_init(void);
 
-/* Configure TIM1 update IRQ divider (0 = 96 kHz, 1 = 48 kHz, 2 = 32 kHz). */
+/* Configure TIM1 update IRQ divider (0 = 96 kHz, 1 = 48 kHz, 2 = 32 kHz, 3 = 24 kHz). */
 void vox_pwm_set_irq_div(uint8_t rcr);
 
 void vox_exti_disable_all(void);

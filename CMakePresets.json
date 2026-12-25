@@ -32,6 +32,17 @@
         "VOX_TARGET": "ch32v003",
         "CH32_EDITION": "opl2"
       }
+    },
+    {
+      "name": "ch32-midi",
+      "displayName": "CH32V003 MIDI Edition (DAC + DreamBlaster S2P)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/ch32-midi",
+      "toolchainFile": "${sourceDir}/cmake/riscv-none-elf.cmake",
+      "cacheVariables": {
+        "VOX_TARGET": "ch32v003",
+        "CH32_EDITION": "midi"
+      }
     }
   ],
   "buildPresets": [
@@ -46,6 +57,10 @@
     {
       "name": "ch32-opl2",
       "configurePreset": "ch32-opl2"
+    },
+    {
+      "name": "ch32-midi",
+      "configurePreset": "ch32-midi"
     }
   ]
 }
