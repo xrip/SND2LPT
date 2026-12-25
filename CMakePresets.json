@@ -6,13 +6,46 @@
       "displayName": "Release (PY32F003F18P6TU)",
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/build/release",
-      "toolchainFile": "${sourceDir}/cmake/arm-none-eabi.cmake"
+      "toolchainFile": "${sourceDir}/cmake/arm-none-eabi.cmake",
+      "cacheVariables": {
+        "VOX_TARGET": "py32"
+      }
+    },
+    {
+      "name": "ch32-psg",
+      "displayName": "CH32V003 PSG Edition (DAC + TND + CMS + Dual AY)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/ch32-psg",
+      "toolchainFile": "${sourceDir}/cmake/riscv-none-elf.cmake",
+      "cacheVariables": {
+        "VOX_TARGET": "ch32v003",
+        "CH32_EDITION": "psg"
+      }
+    },
+    {
+      "name": "ch32-opl2",
+      "displayName": "CH32V003 OPL2 Edition (DAC + OPL2LPT)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/ch32-opl2",
+      "toolchainFile": "${sourceDir}/cmake/riscv-none-elf.cmake",
+      "cacheVariables": {
+        "VOX_TARGET": "ch32v003",
+        "CH32_EDITION": "opl2"
+      }
     }
   ],
   "buildPresets": [
     {
       "name": "release",
       "configurePreset": "release"
+    },
+    {
+      "name": "ch32-psg",
+      "configurePreset": "ch32-psg"
+    },
+    {
+      "name": "ch32-opl2",
+      "configurePreset": "ch32-opl2"
     }
   ]
 }

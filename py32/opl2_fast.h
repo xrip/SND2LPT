@@ -21,7 +21,9 @@ enum {
 };
 
 typedef struct {
+#ifndef OPL2_COMPACT_TABLES
     const uint16_t *wf_ptr; /* Pointer into logsin_wf[wf] (1024 entries)           */
+#endif
     uint32_t phase;         /* 19-bit phase accumulator                            */
     uint32_t phase_inc;     /* Pitch-scaled phase increment per sample             */
     uint32_t eg_val;        /* 9.11 fixed-point attenuation [0 .. 511<<11]         */
@@ -44,6 +46,9 @@ typedef struct {
     uint8_t  ar;            /* Attack rate 0..15                                   */
     uint8_t  dr;            /* Decay rate 0..15                                    */
     uint8_t  rr;            /* Release rate 0..15                                  */
+#ifdef OPL2_COMPACT_TABLES
+    uint8_t  wf;            /* Waveform index 0..3 (quarter-wave lookup)           */
+#endif
 } opl2f_op_t;
 
 typedef struct {

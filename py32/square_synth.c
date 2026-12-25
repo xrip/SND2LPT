@@ -177,6 +177,15 @@ static inline uint32_t saa_pack_lr_half(uint8_t vol) {
     return (((uint32_t)(vol >> 4) << 7) << 16) | ((uint32_t)(vol & 0x0Fu) << 7);
 }
 
+static inline uint32_t saa_mul4(uint32_t a, uint32_t b) {
+    uint32_t acc = 0u;
+    if (b & 1u) { acc += a; }
+    if (b & 2u) { acc += a << 1; }
+    if (b & 4u) { acc += a << 2; }
+    if (b & 8u) { acc += a << 3; }
+    return acc;
+}
+
 static inline void saa_update_env_vol(saa1099_t *s, uint32_t grp) {
     saa_env_t *e = &s->env[grp];
     saa_voice_t *v = &s->voice[grp * 3u + 2u];
@@ -189,8 +198,13 @@ static inline void saa_update_env_vol(saa1099_t *s, uint32_t grp) {
     uint32_t lf = (e->step < 32u) ? (k_saa_env[(e->type >> 1) & 7u][e->step] & mask) : 0u;
     uint32_t rf = (e->type & 1u) ? (lf ^ mask) : lf;
     /* Hardware drops channel amplitude to 3-bit resolution when envelope is active. */
+#ifdef __arm__
     uint32_t lv_half = ((((uint32_t)vol & 0x0Eu) << 7) * lf) >> 4;
     uint32_t rv_half = ((((uint32_t)(vol >> 4) & 0x0Eu) << 7) * rf) >> 4;
+#else
+    uint32_t lv_half = saa_mul4(((uint32_t)vol & 0x0Eu) << 7, lf) >> 4;
+    uint32_t rv_half = saa_mul4(((uint32_t)(vol >> 4) & 0x0Eu) << 7, rf) >> 4;
+#endif
     v->lr_half = (rv_half << 16) | lv_half;
 }
 
@@ -352,10 +366,13 @@ static inline uint32_t saa_step_voice(saa_voice_t *v, uint32_t nbit_sh) {
     v->pos = pos;
     uint32_t sh = ((pos >> 31) << 2) | nbit_sh;
     uint32_t out = ((uint32_t)v->out_lut >> sh) & 3u;
-    return v->lr_half * out;
+    /* out is 0, 1, or 2: avoid __mulsi3 on RV32EC. */
+    return (out == 2u) ? (v->lr_half << 1) : (out ? v->lr_half : 0u);
 }
 
+#ifdef __arm__
 __attribute__((section(".ramfunc")))
+#endif
 void cms_synth_sample(cms_synth_t *c, int16_t *out_l, int16_t *out_r) {
     /* Packed [R:16 | L:16] accumulator: 12 voices max 46080 <= 65535, zero cross-lane carry. */
     uint32_t lr = 0u;
