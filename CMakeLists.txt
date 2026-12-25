@@ -1,10 +1,13 @@
 # Copyright 2026 (c) Ilya Maslennikov aka xrip (https://xrip.ru)
 cmake_minimum_required(VERSION 3.21)
 
-set(SND2LPT_TARGET "py32" CACHE STRING "Target MCU: py32 or ch32v003")
+set(SND2LPT_TARGET "py32" CACHE STRING "Target MCU: py32, ch32v003, or rp2040")
 set(CH32_EDITION "psg" CACHE STRING "CH32V003 edition: psg, opl2, midi, or boot")
 
-if(NOT DEFINED CMAKE_TOOLCHAIN_FILE)
+if(SND2LPT_TARGET STREQUAL "rp2040")
+    # The Pico SDK selects its own toolchain and must load before project().
+    include("$ENV{PICO_SDK_PATH}/pico_sdk_init.cmake")
+elseif(NOT DEFINED CMAKE_TOOLCHAIN_FILE)
     if(SND2LPT_TARGET STREQUAL "ch32v003")
         set(CMAKE_TOOLCHAIN_FILE "${CMAKE_CURRENT_LIST_DIR}/cmake/riscv-none-elf.cmake"
             CACHE FILEPATH "Bare-metal RISC-V GCC toolchain file")
@@ -15,6 +18,11 @@ if(NOT DEFINED CMAKE_TOOLCHAIN_FILE)
 endif()
 
 project(SND2LPT LANGUAGES C ASM)
+
+if(SND2LPT_TARGET STREQUAL "rp2040")
+    add_subdirectory(rp2040)
+    return()
+endif()
 
 if(SND2LPT_TARGET STREQUAL "ch32v003")
     string(TOUPPER "ch32${CH32_EDITION}" OUT_NAME)

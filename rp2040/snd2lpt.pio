@@ -1,0 +1,68 @@
+; Copyright 2026 (c) Ilya Maslennikov aka xrip (https://xrip.ru)
+; PIO programs for LPT capture, LPT status lines and I2S output on RP2040.
+
+.program lpt_capture
+; IN base = D0. After each change on STROBE, AUTOFEED, INIT or SELIN, wait for
+; the lines to settle and push the levels of all 12 LPT inputs.
+; Y keeps the last reported control levels. A shorter glitch reports no change.
+.fifo rx
+    nop                 [31]    ; About 0.2 us for skew between wires.
+    mov isr, pins
+    mov osr, isr
+    out null, 8
+    out y, 4
+    push noblock
+.wrap_target
+    mov osr, pins
+    out null, 8
+    out x, 4
+    jmp x!=y, 0
+.wrap
+
+.program lpt_mirror
+; Copy the IN base pin to the OUT base pin.
+.out 1
+.wrap_target
+    mov pins, pins
+.wrap
+
+.program lpt_ack_pulse
+; Side-set = ACK, idle high. Each TX word makes one low pulse of 48 cycles.
+.side_set 1
+.wrap_target
+    pull block          side 1
+    set x, 22           side 0 [1]
+low:
+    jmp x-- low         side 0 [1]
+.wrap
+
+.program lpt_sample
+; IN base = D0. Push three close reads of D0..D7 in bits 8..31 every 64 cycles.
+.fifo rx
+.wrap_target
+    in pins, 8
+    in pins, 8
+    in pins, 8
+    push noblock        [31]
+    nop                 [28]
+.wrap
+
+.program i2s_out
+; OUT = data. Side-set bit 0 = BCLK, bit 1 = LRCLK. One stereo frame takes 64 cycles.
+; Each TX word holds the left sample in the high half. LRCLK leads the MSB by one bit.
+.side_set 2
+.out 1 left auto 32
+.fifo tx
+.wrap_target
+left_bit:
+    out pins, 1         side 0b00
+    jmp x-- left_bit    side 0b01
+    out pins, 1         side 0b10
+    set x, 14           side 0b11
+right_bit:
+    out pins, 1         side 0b10
+    jmp x-- right_bit   side 0b11
+    out pins, 1         side 0b00
+public entry:
+    set x, 14           side 0b01
+.wrap

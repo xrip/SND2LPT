@@ -1,0 +1,250 @@
+/* Copyright 2026 (c) Ilya Maslennikov aka xrip (https://xrip.ru) */
+/*
+ * Replays the DOS driver port writes to the RP2040 firmware and checks the captured
+ * writes, the status lines and the I2S output.
+ *
+ * Usage: node tests/rp2040/bus.mjs <bootrom.bin> [build directory]
+ * Needs: npm install --no-save rp2040js@1.4.4, arm-none-eabi-nm, and the RP2040 B2 boot ROM from
+ * https://github.com/raspberrypi/pico-bootrom-rp2040/releases (convert the ELF to binary).
+ * Set ONLY=name,name to run some tests and VERBOSE=1 to print all results.
+ */
+import { Board, PIN, TONES, check, failures, near, pitch } from './board.mjs';
+
+const [bootrom, buildDir = 'build/rp2040/rp2040'] = process.argv.slice(2);
+
+function command(b, byte) {
+    b.outb(0, byte);
+    b.outb(2, 0x0E);
+    b.run(200e3);
+    b.outb(0, 0);
+    b.outb(2, 0x0B);
+    b.run(200e3);
+}
+
+function selectMode(b, id) {
+    const code = 0xC0 | ((id + 2) << 1);
+    const odd = code.toString(2).replaceAll('0', '').length & 1;
+    command(b, code | odd);
+    check('mode', b.mode, id);
+    b.captured();
+}
+
+/* lpt_write_pulse in dos/snd2lpt/resident.inc */
+function pulse(b, value, pre, fall) {
+    b.outb(0, value);
+    if (pre) { b.outb(2, pre); }
+    b.outb(2, fall);
+    b.run(b.ioNs);
+    b.outb(2, 0x04);
+}
+
+/* tnd_dispatch in dos/snd2lpt/drv_tnd.inc */
+function writeTandy(b, value) {
+    b.outb(0, value);
+    b.outb(2, 0x08);
+    b.run(b.ioNs);
+    b.outb(2, 0x0C);
+    let polls = 0;
+    while (polls < 64 && (b.status() & 0x40)) { polls++; }
+    check('ACK LOW polls', polls, (n) => n <= 1);
+    const start = b.ns;
+    while (b.ns - start < 50e3 && !(b.status() & 0x40)) { }
+    check('ACK pulse us', (b.ns - start) / 1e3, (us) => us > 4 && us < 9);
+}
+
+/* midi_dispatch in dos/snd2lpt/drv_midi.inc */
+function writeMidi(b, value, flag) {
+    const base = flag ? 0x00 : 0x01;
+    b.outb(0, value);
+    b.outb(2, base);
+    b.run(b.ioNs);
+    b.outb(2, base | 0x04);
+}
+
+/* Control bytes from the DOS drivers. Index = target * 2 + flag. */
+const CMS_PULSES = [[0x0D, 0x09], [0x0C, 0x08], [0x07, 0x03], [0x06, 0x02]];
+const AY_PULSES = [[0x05, 0x0D], [0x00, 0x0C], [0x05, 0x07], [0x00, 0x06], [0x05, 0x01]];
+const writeWord = {
+    OPL2: (b, word) => pulse(b, word & 0xFF, ...(word >> 8 ? [0x0C, 0x08] : [0x0D, 0x09])),
+    TND: (b, word) => writeTandy(b, word & 0xFF),
+    CMS: (b, word) => pulse(b, word & 0xFF, ...CMS_PULSES[word >> 8]),
+    MIDI: (b, word) => writeMidi(b, word & 0xFF, word >> 8),
+    SID: (b, word) => pulse(b, word & 0xFF, ...AY_PULSES[word >> 8]),
+    AY: (b, word) => pulse(b, word & 0xFF, ...AY_PULSES[word >> 8])
+};
+
+function tone(b, name) {
+    const { mode, words, pitch: expected } = TONES[name];
+    selectMode(b, mode);
+    b.outb(2, name === 'TND' ? 0x08 : 0x04);
+    b.captured();
+    for (const word of words) { writeWord[name](b, word); }
+    check('captured words', b.captured(), words);
+    b.run(15e6);
+    b.frames = [];
+    b.minFill = Infinity;
+    b.run(25e6);
+    check('minimum ring fill', b.minFill, (n) => n >= 128);
+    check('left pitch', pitch(b.frames, 0), near(expected[0], 2));
+    check('right pitch', pitch(b.frames, 1), near(expected[1], 2));
+}
+
+const peak = (frames) => Math.max(...frames.flat().map(Math.abs));
+const spread = (frames, channel) => Math.max(...frames.map((f) => f[channel])) - Math.min(...frames.map((f) => f[channel]));
+
+const tests = {
+    boot(b) {
+        const start = b.ns;
+        b.frames = [];
+        b.run(5e6);
+        check('sysclk', b.mcu.clkSys, 153.6e6);
+        check('frame rate', b.frames.length / (b.ns - start) * 1e9, near(96000, 200));
+        check('pins', [PIN.DIR, PIN.ERROR, PIN.ACK, PIN.BUSY, PIN.PE, PIN.SELECT, PIN.UNMUTE].map((p) => b.pin(p)), [0, 0, 0, 0, 0, 0, 1]);
+        check('silence', peak(b.frames), 0);
+    },
+
+    covox(b) {
+        selectMode(b, 0);
+        const start = b.ns;
+        b.frames = [];
+        for (let step = 0; b.ns - start < 20e6; ++step) { /* 32 steps of 31.25 us */
+            b.outb(0, Math.round(128 + 100 * Math.sin(step * 2 * Math.PI / 32)));
+            b.run(30250);
+        }
+        check('pitch', pitch(b.frames), near(1000, 5));
+        check('level', peak(b.frames.slice(-500)), near(25600, 1500));
+    },
+
+    stereo(b) {
+        selectMode(b, 1);
+        for (const [value, level] of [[0x80, 1], [0x7F, 0]]) { b.outb(0, value); check('BUSY = D7', b.pin(PIN.BUSY), level); }
+        const write = (value, control) => { b.outb(0, value); b.outb(2, control); b.outb(2, 0x0B); };
+        write(0x80, 0x09);
+        write(0x80, 0x0A);
+        b.run(1e6);
+        b.frames = [];
+        for (let i = 0; i < 40; ++i) { write(i & 1 ? 0xC0 : 0x40, 0x09); write(0x80, 0x0A); b.run(500e3); }
+        check('left', spread(b.frames, 0), near(32768, 2500));
+        check('right', spread(b.frames, 1), (x) => x < 500);
+        selectMode(b, 0);
+        check('BUSY released', b.pin(PIN.BUSY), 0);
+    },
+
+    ftl(b) {
+        selectMode(b, 2);
+        b.outb(2, 0x03);
+        check('PE = SELIN high', b.pin(PIN.PE), 1);
+        b.outb(2, 0x0B);
+        check('PE = SELIN low', b.pin(PIN.PE), 0);
+    },
+
+    dss(b) {
+        selectMode(b, 3);
+        const write = (value) => { b.outb(0, value); b.outb(2, 0x0C); b.outb(2, 0x04); };
+        b.outb(2, 0x04);
+        b.run(5e6);
+        let count = 0;
+        while (count < 40 && !(b.status() & 0x40)) { write(0x20 + count); count++; }
+        check('writes until full', count, (n) => n === 16 || n === 17);
+        const start = b.ns;
+        while (b.ns - start < 1e6 && (b.status() & 0x40)) { }
+        check('full clears in us', (b.ns - start) / 1e3, (us) => us < 145);
+        b.run(4e6);
+        b.frames = [];
+        for (let i = 0; i < 140; ++i) { while (b.status() & 0x40) { } write(i % 14 < 7 ? 0x40 : 0xC0); }
+        check('pitch', pitch(b.frames.slice(0, 1600)), near(500, 6)); /* 7000 / 14 */
+    },
+
+    opl2: (b) => tone(b, 'OPL2'),
+    tandy: (b) => tone(b, 'TND'),
+    cms: (b) => tone(b, 'CMS'),
+    sid: (b) => tone(b, 'SID'),
+
+    midi(b) {
+        tone(b, 'MIDI');
+        /* All 24 voices and running-status writes at the MPU-401 rate. */
+        for (let i = 0; i < 24; ++i) { writeMidi(b, 40 + i * 2, 0); writeMidi(b, 127, 0); }
+        b.run(3e6);
+        b.minFill = Infinity;
+        for (let i = 0; i < 40; ++i) { writeMidi(b, i & 1 ? 52 : 53, 0); writeMidi(b, 127, 0); b.run(320e3); }
+        check('minimum ring fill under load', b.minFill, (n) => n >= 64);
+    },
+
+    ay(b) {
+        tone(b, 'AY');
+        const other = [0x201, 0x305, 0x499]; /* Chip 1 address and data, then DAC. */
+        for (const word of other) { writeWord.AY(b, word); }
+        check('chip 1 and DAC words', b.captured(), other);
+    },
+
+    /* echo_frame in dos/snd2lpt/diag.inc */
+    diag(b) {
+        const drive = (levels) => { b.outb(0, levels & 0xFF); b.outb(2, (levels >> 8) ^ 0x0B); };
+        const echo = (levels) => {
+            drive(levels);
+            b.run(20e6);
+            let data = levels & 0xFF, ack = 0, busy = 0, pe = 0;
+            for (let bit = 0; bit < 16; ++bit) {
+                data ^= 0xFF;
+                b.outb(0, data);
+                b.run(31 * b.ioNs);
+                const s = b.status();
+                ack |= ((s >> 6) & 1) << bit;
+                busy |= ((s >> 7) ^ 1) << bit;
+                pe |= ((s >> 5) & 1) << bit;
+            }
+            return [ack ^ 0xA000, busy ^ 0x3000, pe ^ 0x3000];
+        };
+        command(b, 0xEB);
+        for (const levels of [0x000, 0xFFF, 0x001, 0x080, 0x100, 0x200, 0x400, 0x800, 0x7FE]) {
+            check('echo ' + levels.toString(16), echo(levels), [levels, levels, levels]);
+        }
+        drive(0);
+        b.run(650e6);
+        selectMode(b, 6); /* The board takes commands again after the echo timeout. */
+    },
+
+    button(b) {
+        b.inputs &= ~(1 << PIN.BUTTON);
+        b.run(15e6);
+        check('before 20 ms', b.mode, 4);
+        b.run(10e6);
+        check('after 20 ms', b.mode, 5);
+        b.inputs |= 1 << PIN.BUTTON;
+        b.run(30e6);
+        check('release', b.mode, 5);
+    },
+
+    /* Back-to-back OPL2 writes with short port cycles. */
+    fast(b) {
+        for (const ns of [500, 350]) {
+            b.ioNs = 1000;
+            selectMode(b, 4);
+            b.outb(2, 0x04);
+            b.captured();
+            b.ioNs = ns;
+            const sent = [], received = [];
+            for (let i = 0; i < 300; ++i) {
+                const flag = i & 1, value = (i * 37) & 0xFF;
+                b.outb(0, value);
+                b.outb(2, flag ? 0x0C : 0x0D);
+                b.outb(2, flag ? 0x08 : 0x09);
+                b.outb(2, 0x04);
+                sent.push(flag << 8 | value);
+                received.push(...b.captured());
+            }
+            b.run(5000);
+            received.push(...b.captured());
+            check('words at ' + ns + ' ns per port write', received, sent);
+        }
+    }
+};
+
+const only = process.env.ONLY?.split(',');
+for (const [name, test] of Object.entries(tests)) {
+    if (only && !only.includes(name)) { continue; }
+    const before = failures;
+    test(new Board(bootrom, buildDir));
+    console.log((failures === before ? 'PASS ' : 'FAIL ') + name);
+}
+process.exit(failures ? 1 : 0);

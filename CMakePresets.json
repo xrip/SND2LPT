@@ -12,6 +12,15 @@
       }
     },
     {
+      "name": "rp2040",
+      "displayName": "RP2040 with I2S DAC (needs PICO_SDK_PATH)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/rp2040",
+      "cacheVariables": {
+        "SND2LPT_TARGET": "rp2040"
+      }
+    },
+    {
       "name": "ch32-psg",
       "displayName": "CH32V003 PSG Edition (DAC + TND + CMS + Dual AY)",
       "generator": "Ninja",
@@ -60,6 +69,10 @@
     {
       "name": "release",
       "configurePreset": "release"
+    },
+    {
+      "name": "rp2040",
+      "configurePreset": "rp2040"
     },
     {
       "name": "ch32-psg",
