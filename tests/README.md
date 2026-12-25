@@ -1,5 +1,7 @@
 # SND2LPT checks
 
+English · [Русский](README.ru.md)
+
 Build the [firmware and DOS utility](../README.md#build-and-test) first. Run these commands from the repository root on Linux or WSL. The Python tests use Unicorn 2.1.4 and Arm GNU tools.
 
 ```sh

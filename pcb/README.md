@@ -1,5 +1,7 @@
 # SND2LPT PCB
 
+English · [Русский](README.ru.md)
+
 [KiCad project](SND2LPT.kicad_pro) · [Schematic](SND2LPT.kicad_sch) · [PCB](SND2LPT.kicad_pcb) · [Circuit PDF](../docs/schematic.pdf) · [Pin map](../docs/pinout.svg) · [Case](../case/print.3mf)
 
 ## Order the PCB

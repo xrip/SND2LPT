@@ -1,5 +1,7 @@
 # SND2LPT
 
+English · [Русский](README.ru.md)
+
 SND2LPT is a stereo sound card for the DOS parallel port. Use [SND2LPT.COM](dos/SND2LPT.COM) to select a sound mode.
 
 **Install only one MCU.** PY32 supports all ten modes in one image. CH32 uses three separate firmware editions.

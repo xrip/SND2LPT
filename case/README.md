@@ -1,5 +1,7 @@
 # SND2LPT case
 
+English · [Русский](README.ru.md)
+
 Both MCU variants use the same tray and lid. The case fits the 41.5 × 39 × 1.6 mm PCB.
 
 | PY32 · front | CH32 · back |

@@ -1,5 +1,7 @@
 # SND2LPT for DOS
 
+English · [Русский](README.ru.md)
+
 Copy [SND2LPT.COM](SND2LPT.COM) to the DOS PC. The same file supports both chips. Run `SND2LPT LIST` for device names. Check the [mode table](../README.md#sound-modes) for your firmware edition.
 
 ## Commands
