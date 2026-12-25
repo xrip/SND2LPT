@@ -1,4 +1,4 @@
-"""PY32VOX perfboard. Run from the project root. Coordinates always use the top view."""
+"""SND2LPT perfboard. Run from the project root. Coordinates always use the top view."""
 
 import csv
 import sys
@@ -9,7 +9,7 @@ from pathlib import Path
 from sexpdata import loads
 
 ch32 = "--ch32" in sys.argv
-board = "ch32vox" if ch32 else "py32vox"
+board = "SND2LPT"
 chip = "CH32V003F4P6" if ch32 else "PY32F003F18P6TU"
 unused = {11, 12, 13, 15} if ch32 else {13, 15}
 out = Path("diy/ch32" if ch32 else "diy")
@@ -57,19 +57,43 @@ place("J3", "T4 T5 T6", "RST")
 place("J4", "D1 E1 F1 G1" if ch32 else "F14 G14 H14 I14")
 place("SW1", "R11 R13")
 nets = {}
+# The perfboard has a button, a four-pin header and no USB bulk capacitor.
+nets["R11"] = "GND" if ch32 else "+5V"
+nets["R13"] = "BTN_MODE"
+header_pins = {"3": "1", "4": "2", **({"5": "3"} if ch32 else {"1": "3", "2": "4"})}
+if ch32:
+    nets["G1"] = "NRST"
 for f in loads(Path(f"pcb/{board}.kicad_pcb").read_text())[1:]:
     if type(f) != list or str(f[0]) != "footprint":
         continue
     ref = next(a[2] for a in f if type(a) == list and str(a[0]) == "property" and a[1] == "Reference")
+    if ref in ("U1", "U2"):
+        if ref != ("U2" if ch32 else "U1"):
+            continue
+        ref = "U1"
+    if ref == "C7" or (ch32 and ref in ("R3", "R4")):
+        continue
     for a in f:
         if type(a) != list or str(a[0]) != "pad":
             continue
         for n in a:
             if type(n) != list or str(n[0]) != "net" or n[1].startswith("unconnected-"):
                 continue
-            hole = parts[ref][a[1]]
-            net = nets.setdefault(hole, n[1][1:])
-            assert net == n[1][1:]
+            pin = a[1]
+            if ref == "J1" and int(pin) in unused:
+                continue
+            if ref == "J4":
+                if pin not in header_pins:
+                    continue
+                pin = header_pins[pin]
+            name = n[1][1:]
+            if name == "BOOT":
+                name = "BTN_MODE"
+            if ch32:
+                name = name.removesuffix("_TX").removesuffix("_RX")
+            hole = parts[ref][pin]
+            net = nets.setdefault(hole, name)
+            assert net == name
 holes = [h for p in parts.values() for h in p.values()]
 assert len(set(holes)) == len(holes) and set(holes) - nets.keys() == {
     parts["J1"][str(i)] for i in unused if i != 13

@@ -1,5 +1,4 @@
 (sym_lib_table
   (version 7)
-  (lib (name "py32vox")(type "KiCad")(uri "${KIPRJMOD}/py32vox.kicad_sym")(options "")(descr "py32vox project symbols"))
-  (lib (name "ch32vox")(type "KiCad")(uri "${KIPRJMOD}/ch32vox.kicad_sym")(options "")(descr "CH32V003 project symbols"))
+  (lib (name "SND2LPT")(type "KiCad")(uri "${KIPRJMOD}/SND2LPT.kicad_sym")(options "")(descr "SND2LPT MCU symbols"))
 )

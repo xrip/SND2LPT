@@ -1,0 +1,85 @@
+# SND2LPT for DOS
+
+Copy [SND2LPT.COM](SND2LPT.COM) to the DOS PC. The same file supports both chips. Run `SND2LPT LIST` for device names. Check the [mode table](../README.md#sound-modes) for your firmware edition.
+
+## Commands
+
+```text
+SND2LPT [LPT1|LPT2|LPT3|ADDRxxx] [SET] <DEVICE> [PORTxxx] [ENT] [NOTSR]
+SND2LPT [LPT1|LPT2|LPT3|ADDRxxx] FLASH <FILE.BIN>
+SND2LPT [LPT1|LPT2|LPT3|ADDRxxx] DIAG | PINS
+SND2LPT STATUS | UNLOAD | LIST | HELP
+```
+
+LPT1 is the default. Use `LPT2` or `LPT3` for another BIOS port. Use `ADDR378` to specify the physical LPT address in hexadecimal. `PORTxxx` sets the emulated sound card address. A bare hexadecimal number also works.
+
+```bat
+SND2LPT LPT1 OPL2
+SND2LPT STATUS
+SND2LPT UNLOAD
+```
+
+`STATUS` reads the resident driver configuration. It cannot read the active hardware mode. A mode request can succeed on the PC even if the board has no power.
+
+## Firmware updates
+
+Use [the DOS update procedure](../README.md#update-firmware-from-dos). For example, `SND2LPT FLASH CH32OPL2.BIN` installs the CH32 OPL2 edition through LPT1. Use an application image for the installed chip. The DOS command cannot install the CH32 bootloader.
+
+The command uses the eight data lines, INIT and ACK. The MCU reports the target and page size. The loader checks each page after writing it. PY32 uses 128-byte pages. CH32 uses 64-byte pages.
+
+| Message | Action |
+| --- | --- |
+| No LPT loader reply | Check the port, cable and installed firmware. Use the initial programmer if the loader cannot start. |
+| Invalid device information | Check INIT, ACK and ground. Check the loader version. |
+| Firmware architecture does not match | Select the correct image. The target may still be in the loader. |
+| Page check failed | Record the page number. Keep power connected. Retry if the loader responds. |
+| No valid restart reply | Check whether the application starts before you select a mode. |
+
+## Resident driver
+
+Modes 0–3 use direct LPT output. Modes 4–9 can use a resident driver (TSR) for games that write to sound card ports. The TSR requires a 386 or later CPU and EMM386 4.46+ or QEMM 7.03+. For EMM386, a typical CONFIG.SYS entry is `DEVICE=C:\DOS\EMM386.EXE NOEMS`.
+
+| Device | Default ports | Notes |
+| --- | --- | --- |
+| OPL2 | 388–389 | [ADPATCH](https://github.com/pdewacht/adlipt) for compatible games |
+| TND | 0C0 | Alias TANDY |
+| CMS | 220–22F | Game Blaster |
+| MIDI | 330–331 | Alias S2P. Use [SoftMPU](https://github.com/pdewacht/softmpu) for intelligent mode. |
+| SID | 280–29F | PY32 only. Alias SSI. Add ENT for port 200. |
+| AY | 220–22F | Aliases CSM and SM |
+
+The utility unloads an existing SND2LPT driver before it selects a new mode. Use `NOTSR` for native LPT software or external drivers. On older CPUs, the utility skips TSR installation. Some protected-mode games bypass I/O traps.
+
+```bat
+SND2LPT AY 240
+SND2LPT SID 280 ENT
+SND2LPT MIDI NOTSR
+SOFTMPU.EXE /MPU:330 /OUTPUT:LPT1
+```
+
+## Check the connection
+
+Stop playback. Reduce the volume. Disconnect the programmer before you connect the LPT port.
+
+- **Both chips**. Run `SND2LPT PINS` to drive one output high at a time. Measure the DB25 pin relative to ground. Press a key to advance. Press Esc to finish. On CH32, use the [pin map](../docs/universal/pinout.svg) instead of the PY32 GPIO labels.
+- **PY32 only**. Run `SND2LPT DIAG` to check the 12 inputs and three status connections. The test interrupts playback. After the test, DOS requests the resident driver mode or OPL2 if the port has no driver.
+
+| Result | Meaning |
+| --- | --- |
+| PASS | All 12 input tests and three return paths passed. DIAG returns error level 0. |
+| HIGH or LOW with all outputs at the opposite level | Check the listed pins for an open wire or short. |
+| FAIL -> 05 / 05 on pin 04 | Both changes reached the input for pin 5. Check pin 5 for the reverse connection. |
+| none / none | The MCU saw no change. |
+| wrong source | Check PA13 and PA14 for a swap. |
+| Lost echo | The board stopped responding. Check the connections. |
+| No echo | DOS tries basic checks with Stereo, Tandy and FTL. These checks return error level 1 even if all three respond. |
+
+If a wiring fault blocks entry, use [manual entry on the PY32 PCB](../pcb/README.md#manual-entry-for-py32-diagnostics). On the PY32 perfboard, hold MODE for two seconds after startup. Release MODE. Run `SND2LPT DIAG` within ten seconds.
+
+BUSY and PE share PA14. DIAG cannot detect a swap between these two wires. A missing R3 or R4 causes a missing return path. The test cannot check individual ground wires, audio quality or timing under load.
+
+## MT-32 program mapping
+
+MIDI starts in General MIDI mode. The prefix `F0 41 xx 16 12` selects approximate GM instruments for subsequent MT-32 Program Change messages. The default pitch bend range changes from 2 to 12 semitones. The parser ignores custom timbre data and checksums.
+
+GS (`F0 41 xx 42 12`), GM On (`F0 7E xx 09 01`), GM2 On (`F0 7E xx 09 03`) and the MPU reset command restore GM mapping. Here `xx` is the device ID.

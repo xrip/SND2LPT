@@ -1,6 +1,6 @@
 /* Copyright 2026 (c) Ilya Maslennikov aka xrip (https://xrip.ru) */
-#ifndef PY32VOX_SID_TABLES_H
-#define PY32VOX_SID_TABLES_H
+#ifndef SND2LPT_SID_TABLES_H
+#define SND2LPT_SID_TABLES_H
 
 #include <stdint.h>
 
@@ -111,4 +111,4 @@ static const uint16_t k_sid_fc_q14[256] = {
     18472u, 18472u, 18472u, 18472u,
 };
 
-#endif /* PY32VOX_SID_TABLES_H */
+#endif /* SND2LPT_SID_TABLES_H */

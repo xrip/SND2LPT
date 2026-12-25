@@ -24,62 +24,45 @@ let renderer, controls, motion, pending, lastTime;
 
 const diy = document.body.classList.contains('diy');
 const chip = byId('chip');
-const design = byId('design');
-const query = new URL(location.href).searchParams;
-const universal = !diy && query.get('board') !== 'dedicated';
-const ch32 = query.get('chip') === 'ch32';
+const ch32 = new URL(location.href).searchParams.get('chip') === 'ch32';
 const chipKey = ch32 ? 'ch32' : 'py32';
-const prefix = universal ? 'universal/' + chipKey + '/' : (ch32 ? 'ch32/' : '');
-const casePath = universal ? '../case/universal/' : '../case/';
-const boardName = ch32 ? 'ch32vox' : 'py32vox';
-const boardFile = prefix + (universal ? 'board' : boardName) + '.glb';
-const mcuRef = universal && ch32 ? 'U2' : 'U1';
+const prefix = diy ? (ch32 ? 'ch32/' : '') : 'universal/' + chipKey + '/';
+const boardFile = prefix + 'board.glb';
+const mcuRef = !diy && ch32 ? 'U2' : 'U1';
 const bom = new Map();
 const descriptions = {
-  [mcuRef]: ch32 ? 'CH32V003F4P6' : 'PY32F003F18P6TU', SW1: 'MODE / BOOT0', J1: 'DB25 male',
+  [mcuRef]: ch32 ? 'CH32V003F4P6' : 'PY32F003F18P6TU', J1: 'DB25 male',
   J2: diy ? '5 V input' : 'USB-C power', J3: diy ? 'Stereo header' : '3.5 mm stereo',
-  J4: 'UART / ISP', R1: '1 kΩ · Left', R2: '1 kΩ · Right',
+  J4: 'TX RX 5V G SWIO BOOT', R1: '1 kΩ · Left', R2: '1 kΩ · Right',
   R3: '330 Ω · BUSY', R4: '330 Ω · PE', C1: '100 nF · Supply', C2: '100 nF · Reset',
   C3: '10 nF · Left', C4: '10 nF · Right', C5: '10 µF · Left', C6: '10 µF · Right'
 };
 if (ch32) {
-  Object.assign(descriptions, {J4: 'SWIO / NRST', SW1: 'MODE · GND'});
   delete descriptions.R3;
   delete descriptions.R4;
 }
-if (universal) {
+if (!diy) {
   views.bottom = [0, -1, -0.0001];
-  delete descriptions.SW1;
-  descriptions.J4 = 'TX RX 5V G SWIO BOOT';
-}
-if (diy) {
+  descriptions.C7 = '47 µF · USB supply';
+} else {
+  descriptions.J4 = ch32 ? 'SWIO / NRST' : 'UART / ISP';
+  descriptions.SW1 = ch32 ? 'MODE · GND' : 'MODE / BOOT0';
   Object.assign(descriptions, {adapter: 'SSOP20 adapter', core: 'Perfboard'});
   Object.assign(views, {bottom: [0, -1, -0.0001], left: [0, 0, -1], right: [0, 0, 1]});
   center.set(20, 1, 23);
 }
 
 function boardAsset(path) {
-  if (universal) {
-    if (path === 'pinout') path = 'universal/pinout.svg';
-    else if (path === 'py32vox.svg') path = 'universal/universal.svg';
-    else if (path === '../case/print.3mf') path = casePath + 'print.3mf';
-    else path = prefix + path.replace('../case/', '').replace('py32vox_3d_', '');
-  } else if (path === 'pinout') {
-    path = ch32 ? 'ch32/pinout.svg' : '../PY32F003F18P6TU.png';
-  } else if (ch32 && path !== '../case/print.3mf') {
-    path = prefix + path.replace('../case/', '').replace('py32vox', boardName);
-  }
-  return window.packedAssets?.[path] ?? path;
+  const url = path.includes('/') ? path : prefix + path;
+  return window.packedAssets?.[url] ?? url;
 }
 
 function setupVariant() {
   chip.value = chipKey;
-  if (design) design.value = universal ? 'universal' : 'dedicated';
-  document.title = descriptions[mcuRef] + (diy ? ' · DIY' : ' · PCB') + ' | py32vox';
+  document.title = descriptions[mcuRef] + (diy ? ' · DIY' : ' · PCB') + ' | SND2LPT';
   chip.onchange = () => {
     const url = new URL(location.href);
     url.searchParams.set('chip', chip.value);
-    if (design) url.searchParams.set('board', design.value);
     if (byId('bomList')) {
       const state = {
         hidden: [...parts].filter(([, p]) => !p.input.checked).map(([key]) => key),
@@ -95,7 +78,6 @@ function setupVariant() {
     }
     location.assign(url);
   };
-  if (design) design.onchange = chip.onchange;
   const other = byId('otherBoard');
   if (ch32) other.href += '?chip=ch32';
   for (const node of document.querySelectorAll('[data-asset]')) {
@@ -103,7 +85,6 @@ function setupVariant() {
   }
   if (!diy) {
     byId('mcuLabel').textContent = descriptions[mcuRef] + (mcuRef === 'U2' ? ' on bottom' : ' on top');
-    if (universal) byId('parts').querySelector('a[download]').download = 'universal.3mf';
     const tab = [...document.querySelectorAll('[data-tab]')].find(btn => '#' + btn.dataset.tab === location.hash);
     if (tab) tab.click();
   }
@@ -256,7 +237,7 @@ async function loadOfflineModels() {
     await new Promise((resolve, reject) => {
       const script = document.createElement('script');
       script.onload = resolve;
-      script.src = diy ? prefix + 'model.js' : prefix + 'offline.js';
+      script.src = prefix + (diy ? 'model.js' : 'offline.js');
       script.onerror = () => reject(new Error('Missing ' + script.src));
       document.head.append(script);
     });
@@ -275,12 +256,12 @@ function modelURL(path) {
 }
 
 async function loadCase() {
-  const res = await fetch(modelURL(casePath + 'placement.json'));
+  const res = await fetch(modelURL('../case/placement.json'));
   if (!res.ok) throw new Error('Missing case placement');
   const info = await res.json();
   const loader = new STLLoader();
-  const items = [['lid', 'Lid', 56], ['mode', 'MODE', 22], ['base', 'Tray', -41]].filter(([key]) => info[key]);
-  const meshes = await Promise.all(items.map(([name]) => loader.loadAsync(modelURL(casePath + name + '.stl'))));
+  const items = [['lid', 'Lid', 56], ['base', 'Tray', -41]];
+  const meshes = await Promise.all(items.map(([name]) => loader.loadAsync(modelURL('../case/' + name + '.stl'))));
   items.forEach(([name, label, distance], i) => {
     const {offset, angle, color} = info[name];
     // Undo the CAD print transform, then convert STEP Z-up to glTF Y-up.
@@ -325,7 +306,8 @@ async function loadBoard() {
     if (group === components) {
       const mesh = new Mesh(geometry, mat);
       mesh.castShadow = mesh.receiveShadow = true;
-      registerMesh(refs.get(index), mesh, parts.get('components'));
+      // A new model without a BOM description must not break selection of known parts.
+      if (refs.has(index)) registerMesh(refs.get(index), mesh, parts.get('components'));
       components.add(mesh);
       return;
     }
@@ -539,7 +521,7 @@ async function init() {
   } catch {}
   if (state) {
     for (const [key, part] of parts) {
-      part.input.checked = !state.hidden.includes(key) && !(key === 'mode' && state.hidden.includes('lid'));
+      part.input.checked = !state.hidden.includes(key);
     }
     openBom(state.bom);
     camera = state.plan ? planCamera : orbitCamera;
@@ -559,7 +541,7 @@ async function init() {
 if (!diy) {
   let pendingRefs, pinned;
   window.addEventListener('message', event => {
-    if (event.source === byId('ibomFrame').contentWindow && event.data?.type === 'py32vox-bom' &&
+    if (event.source === byId('ibomFrame').contentWindow && event.data?.type === 'snd2lpt-bom' &&
         Array.isArray(event.data.refs) && (!pinned || event.data.click)) {
       pendingRefs = event.data.refs;
       pinned = event.data.click;

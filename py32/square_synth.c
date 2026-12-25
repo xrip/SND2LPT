@@ -6,7 +6,7 @@
 
 #include <stddef.h>
 #include "square_synth.h"
-#include "py32vox_config.h"
+#include "py32_config.h"
 
 extern void *memset(void *dst, int c, size_t n);
 
@@ -18,7 +18,7 @@ extern void *memset(void *dst, int c, size_t n);
 #define TANDY_PRNG_INIT  0x4000u
 
 /* ((3579545 / 32) << 28) / 48000 = 625674615 (exact 32-bit numerator, avoids 64-bit div). */
-#define TANDY_STEP_NUM   ((uint32_t)((((uint64_t)(3579545u / 32u)) << TANDY_FRAC_BITS) / PY32VOX_SYNTH_RATE_HZ))
+#define TANDY_STEP_NUM   ((uint32_t)((((uint64_t)(3579545u / 32u)) << TANDY_FRAC_BITS) / SND2LPT_SYNTH_RATE_HZ))
 
 static const int16_t k_tandy_vol[16] = {
     8191, 6506, 5168, 4105, 3261, 2590, 2057, 1634,
@@ -151,7 +151,7 @@ int16_t tandy_synth_sample(tandy_synth_t *s) {
 #define SAA_PRNG_INIT   0xFFFFFu
 
 /* ((14318181 / 4) << 24) / 48000 = 1251349317 (exact 32-bit numerator, shifted by octave). */
-#define SAA_STEP_NUM    ((uint32_t)((((uint64_t)(14318181u / 4u)) << 24u) / PY32VOX_SYNTH_RATE_HZ))
+#define SAA_STEP_NUM    ((uint32_t)((((uint64_t)(14318181u / 4u)) << 24u) / SND2LPT_SYNTH_RATE_HZ))
 
 const uint8_t k_saa_env[8][32] = {
     {  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },

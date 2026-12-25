@@ -1,6 +1,6 @@
 /* Copyright 2026 (c) Ilya Maslennikov aka xrip (https://xrip.ru) */
-#ifndef CH32VOX_MIDI_WAVES_LOG_H
-#define CH32VOX_MIDI_WAVES_LOG_H
+#ifndef CH32_MIDI_WAVES_LOG_H
+#define CH32_MIDI_WAVES_LOG_H
 
 #include <stdint.h>
 
@@ -173,4 +173,4 @@ static const int16_t k_midi_waves_log[MIDI_WAVE_COUNT][256] = {
     },
 };
 
-#endif /* CH32VOX_MIDI_WAVES_LOG_H */
+#endif /* CH32_MIDI_WAVES_LOG_H */

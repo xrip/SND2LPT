@@ -8,7 +8,7 @@
       "binaryDir": "${sourceDir}/build/release",
       "toolchainFile": "${sourceDir}/cmake/arm-none-eabi.cmake",
       "cacheVariables": {
-        "VOX_TARGET": "py32"
+        "SND2LPT_TARGET": "py32"
       }
     },
     {
@@ -18,7 +18,7 @@
       "binaryDir": "${sourceDir}/build/ch32-psg",
       "toolchainFile": "${sourceDir}/cmake/riscv-none-elf.cmake",
       "cacheVariables": {
-        "VOX_TARGET": "ch32v003",
+        "SND2LPT_TARGET": "ch32v003",
         "CH32_EDITION": "psg"
       }
     },
@@ -29,7 +29,7 @@
       "binaryDir": "${sourceDir}/build/ch32-opl2",
       "toolchainFile": "${sourceDir}/cmake/riscv-none-elf.cmake",
       "cacheVariables": {
-        "VOX_TARGET": "ch32v003",
+        "SND2LPT_TARGET": "ch32v003",
         "CH32_EDITION": "opl2"
       }
     },
@@ -40,7 +40,7 @@
       "binaryDir": "${sourceDir}/build/ch32-midi",
       "toolchainFile": "${sourceDir}/cmake/riscv-none-elf.cmake",
       "cacheVariables": {
-        "VOX_TARGET": "ch32v003",
+        "SND2LPT_TARGET": "ch32v003",
         "CH32_EDITION": "midi"
       }
     },
@@ -51,7 +51,7 @@
       "binaryDir": "${sourceDir}/build/ch32-boot",
       "toolchainFile": "${sourceDir}/cmake/riscv-none-elf.cmake",
       "cacheVariables": {
-        "VOX_TARGET": "ch32v003",
+        "SND2LPT_TARGET": "ch32v003",
         "CH32_EDITION": "boot"
       }
     }

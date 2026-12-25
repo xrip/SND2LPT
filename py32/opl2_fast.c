@@ -6,7 +6,7 @@
 
 #include <stddef.h>
 #include "opl2_fast.h"
-#include "py32vox_config.h"
+#include "py32_config.h"
 #ifdef OPL2_COMPACT_TABLES
 #include "wf_rom_compact.h"
 #else

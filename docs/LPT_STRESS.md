@@ -1,12 +1,14 @@
-# LPT load test on PY32F003F18P6TU
+# SND2LPT measurements on PY32F003F18P6TU
 
-## Result
+These results came from a diagnostic build on one chip at approximately 48 MHz. The audio buffer held 128 frames. For CH32 results, see the [CH32 measurements](../ch32/README.md#measurements).
 
-The test device ran at approximately 48 MHz with the 128-frame audio buffer and the latest AY, MIDI, OPL2 and SID optimizations. All ten modes passed the no-input run with audio enabled. The first limit was usually the audio producer or command queue. The test counted every scheduled EXTI request, even during overload. An interrupt count alone cannot establish reliable playback.
+## Input load
 
-Each sweep ran 187 cases, including 14 no-input baselines and 14 short bursts. The [recorded data](lpt-load.csv) contains the measured sweep. Rates below are input events per second over a 200 ms window. Each address and data pair costs two events. These results apply only to the tested patterns and build.
+The [recorded sweep](lpt-load.csv) contains 187 cases. It includes 14 runs without input and 14 bursts. Each sustained test ran for 200 ms. One address and data pair uses two events. A MIDI event here is one byte. Rates refer to input events per second.
 
-| Mode and workload | Highest passing rate tested | First failing rate tested | First failure |
+The table shows the last passing rate before the first failure. If every rate passed, the table shows the highest rate tested. The tests use synthetic patterns. Actual games and physical LPT ports can give different results.
+
+| Mode and workload | Highest rate in initial passing range | First failing rate tested | First failure |
 | --- | ---: | ---: | --- |
 | Covox | 100,000 bus changes | — | Direct 96 kHz sampling. No per-write capture guarantee |
 | Stereo-On-1 | 100,000 | — | — |
@@ -23,21 +25,33 @@ Each sweep ran 187 cases, including 14 no-input baselines and 14 short bursts. T
 | AY, two expanded chips | 30,000 | 40,000 | 446 underruns |
 | AY, two compatibility chips | 40,000 | 50,000 | 659 underruns |
 
-Every synth profile handled a separate 128-event burst without a command mismatch, FIFO drop or underrun. The burst rate was 100,000 events/s for all synths except Tandy, which used 50,000. DSS consumes 7,000 bytes/s. The generator deliberately ignored its full signal.
+For alternating OPL2 pitch, 40,000 events/s lost 1,325 commands. The 50,000 events/s run passed. At 75,000 events/s, 786 commands dropped. The data does not establish a single throughput limit.
 
-## OPL2, MIDI and SID
+Each synth profile passed a separate 128-event burst. The burst rate was 100,000 events/s except for Tandy at 50,000. DSS consumes 7,000 bytes/s. The generator ignored its full signal.
 
-The test includes both repeated and changing values. For OPL2, profile 1 repeatedly writes 0xE8 to register 0xA8. Profile 2 alternates 0xA8 and 0xE8 at that register. For MIDI, profile 1 repeats note 28 and profile 2 alternates notes 28 and 92. Both use running status and velocity 92. These are synthetic workloads.
+OPL2 profile 1 repeats 0xE8 at register 0xA8. Profile 2 alternates 0xA8 and 0xE8. MIDI profile 1 repeats note 28. Profile 2 alternates notes 28 and 92. Both use running status and velocity 92.
 
-OPL2 refreshes only the pitch-dependent values that changed, and `.Lfm_nofb_loop` keeps both envelopes in registers with 2x unrolling. The nine-channel renderer now takes 843 cycles/frame. With the 128-frame audio buffer, repeated pitch writes pass up to 75,000 events/s. Alternating pitch writes pass at 30,000 events/s (`0` underruns at 40,000).
+## Isolated synthesis cost
 
-The Thumb-1 MIDI mixer advances phase and gain in registers. With all 24 slots occupied, one scan finds a matching key or the voice to replace. `midi_synth_render16()` zeroes only the active mono or stereo buffers, and pan lookup uses shifts only. At 24 voices, isolated synthesis fell to 779 cycles/frame centered and 978 cycles/frame panned. At 30,000 alternating events/s the input queue lost 41 of 6,000 commands (`0` underruns).
+TIM14 measured synthesis without LPT input, command decoding or PWM interrupt overhead. The maximum rate assumes that the CPU only renders audio.
 
-SID caches each voice's active ADSR rate and exponential prescaler periods, and inlines pure waveforms inside `sid_synth_sample()`. Isolated cost fell from 936 to 857 cycles/frame with the 2x SVF filter (`758` without filter), raising the passing LPT rate from 30,000 to 40,000 events/s.
+| Synth Workload | Cycles / Sample | Max Rate | CPU Load (Native Rate) |
+| :--- | :---: | :---: | :---: |
+| **TNDLPT** (4 voices + noise) | `195` | `246.1 kHz` | `19%` @ 48 kHz |
+| **TNDLPT max** (div=1 DAC + ch2 noise) | `260` | `184.6 kHz` | `26%` @ 48 kHz |
+| **CMSLPT** (12 voices + 2 noise + envelopes) | `507` | `94.6 kHz` | `50%` @ 48 kHz |
+| **CMSLPT max** (12 tone+noise + max 3-bit env) | `567` | `84.6 kHz` | `56%` @ 48 kHz |
+| **OPL2** (0 / 1 / 4 active FM channels) | `33` / `141` / `404` | `1454` / `340` / `118 kHz` | `2%` / `9%` / `26%` @ 32 kHz |
+| **OPL2** (all 9 active FM channels) | `843` | `56.9 kHz` | **`56%`** @ 32 kHz |
+| **S2P MIDI** (8 / 16 melodic voices) | `294` / `537` | `163.2` / `89.3 kHz` | `14%` / `26%` @ 24 kHz |
+| **S2P MIDI** (16 melodic + 4 drums) | `1,016` | `47.2 kHz` | **`50%`** @ 24 kHz |
+| **S2P MIDI** (all 24 melodic / 24 panned) | `779` / `978` | `61.6` / `49.0 kHz` | `38%` / `48%` @ 24 kHz |
+| **Sound Master AY8930** (compat / expanded) | `400` / `504` | `120.0` / `95.2 kHz` | `26%` / `33%` @ 32 kHz |
+| **Dual AY8930** (all 6 voices + noise + env) | `653` | `73.5 kHz` | **`43%`** @ 32 kHz |
+| **SSI-2001 SID** (3 voices, sync + ring + noise) | `758` | `63.3 kHz` | `50%` @ 32 kHz |
+| **SSI-2001 SID** (3 voices + 2x 6581 SVF `Q=15`) | `857` | `56.0 kHz` | **`57%`** @ 32 kHz |
 
-## AY and CMS kernel comparison
-
-The same chip and input patterns produced the following results before and after the assembly changes. TIM14 measured isolated synthesis costs. The load sweep ran separately with input handling and audio interrupts enabled.
+### AY and CMS comparison
 
 | Workload | C cycles/frame | Thumb cycles/frame | Highest passing input rate, C → Thumb |
 | --- | ---: | ---: | ---: |
@@ -47,23 +61,15 @@ The same chip and input patterns produced the following results before and after
 | AY, two compatibility chips | 994 | 653 | 10,000 → 40,000 |
 | AY, two expanded chips | — | — | 3,125 → 30,000 |
 
-AY caches each channel's waveform, short-period reciprocal and fixed stereo contribution on register writes. Folding compatibility and expanded noise into `ay_chip_step_m0` and placing `ay_synth_sample()` in `.ramfunc` cut dual compatibility synthesis from 849 to 653 cycles/frame. Dual expanded AY doubled from 15,000 to 30,000 passing events/s (`446` underruns at 40,000).
+## Repeat the test
 
-Run `python3 tests/arm_kernels.py` from the repository root on Linux or WSL with Arm GNU tools and Unicorn 2.1.4. This test compiles the C reference and Thumb functions into the same test image. It checks one million frames per engine. AY and CMS compare each frame. MIDI and OPL2 compare each 16-frame block. The OPL2 test also compares state after every register write. It does not access a serial port.
+1. Use the [PY32 bench firmware](https://github.com/xrip/SND2LPT/tree/bench#uart-diagnostics). Disconnect the DB25. The test drives pins.
+2. Open the UART at 115200 8N1.
+3. Send `H` for pin and timer checks. Send `B` for isolated synthesis costs.
+4. Send `L` for the load sweep. Wait for `L complete`. PA2 also carries D2, so OPL2 can cause a UART break.
 
-## How to repeat
+TIM16 drives PA6. TIM14 drives PF0 where necessary. TIM17 triggers DMA writes to EXTI. Tandy uses a TIM14 compare event for ACK.
 
-Follow the [diagnostic build instructions](https://github.com/xrip/py32vox/tree/bench#uart-diagnostics) on the `bench` branch. Disconnect the LPT host and leave the UART adapter connected. The test drives pins. Do not connect a second output driver. Open the UART at 115200 8N1. Send H to check pins and interrupt rates, B for isolated workloads and L for the load sweep. Do not send other commands during the sweep. A terminal can see a break during OPL2 tests because PA2 doubles as D2. Wait for L complete.
+Compare scheduled events, interrupt entries and decoded words. Check dropped commands, mismatches and underruns separately. A lost word can shift the comparison phase. Interrupt counts alone do not establish correct playback.
 
-TIM16 drives D6 on PA6. TIM14 alternates the address flag on PF0 where needed. TIM17 triggers DMA writes to EXTI SWIER while the CPU runs the IRQ handlers, command decoder, synthesizers and audio producer. Tandy uses TIM14 compare for ACK. Diagnostic counters add work. The input sequence repeats a two- or four-event pattern. Writes to different registers and different sound programs can have different costs.
-
-For a synthesizer, check that scheduled requests, EXTI entries and decoded words agree. Check dropped, mismatch and underrun separately. An alternating-byte mismatch after a dropped word can persist because the comparison loses its phase. The counts are deltas within each test, including queue recovery for underruns. The H command also prints cumulative counters, which include time spent printing diagnostics over UART.
-
-Covox reads the data bus directly. Stereo and FTL exercise the interrupt path without a synth FIFO. These tests do not compare every DAC output sample. The main sweep injects interrupts internally. A separate SRAM test generated real PB7 transitions using TIM17, with PF0 and PA6 supplied by TIM14 and TIM16. Neither setup checks the external LPT voltage levels, cable, DOS host timing, or analog output. Test those on the assembled board.
-
-## Build and verification
-
-- GCC 15.2.1, Cortex-M0+, Thumb, -O2. The release and instrumented bench builds differ. The benchmark UART shares pins with the data bus.
-- The host AY regression test runs with `cc -O2 -std=c11 tests/ay_synth_test.c -o aytest && ./aytest`.
-- The host MIDI parser and MT-32 test runs with `cc -O2 -std=c11 -Ipy32 tests/midi_parser_test.c -o midi_parser_test && ./midi_parser_test`.
-- All four Thumb-1 kernels (`ay`, `cms`, `midi`, `opl2`) matched 1,000,000 frames and states against C references in `tests/arm_kernels.py` (Unicorn 2.1.4).
+Covox samples the bus directly. Stereo and FTL use interrupts without a synth FIFO. These tests do not check every DAC sample, cable timing, external voltage levels or analog audio.

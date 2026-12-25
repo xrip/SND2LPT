@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 808" width="1200" height="808" font-family="Segoe UI,Arial,sans-serif">
 <title>Universal board pin assignments</title>
 <rect x="0" y="0" width="1200" height="808" rx="20" fill="#f2f6fa"/>
-<text x="34" y="48" text-anchor="start" font-weight="700" font-size="32" fill="#19314b">VOX   /   Universal</text>
+<text x="34" y="48" text-anchor="start" font-weight="700" font-size="32" fill="#19314b">SND2LPT   /   Universal</text>
 <text x="1160" y="46" text-anchor="end" font-weight="700" font-size="23" fill="#9b4320">FIT ONLY ONE MCU</text>
 <rect x="34" y="72" width="550" height="486" rx="8" fill="#ffffff"/>
 <rect x="34" y="72" width="550" height="51" rx="8" fill="#115d56"/>

@@ -1,74 +1,41 @@
-# ch32vox — CH32V003F4P6 Editions
+# SND2LPT for CH32V003F4P6
 
-Use this guide for the **WCH CH32V003F4P6** (TSSOP20, 48 MHz QingKe V2A RV32EC, 16 KB Flash, 2 KB SRAM).
+Fit U2 on the back of the [shared PCB](../pcb/README.md). Leave U1, R3 and R4 empty. The CH32 has 16 KiB of application flash and 2 KiB of SRAM. Choose one [application edition](../README.md#sound-modes). All three editions support the four DAC modes. None includes SID.
 
-Choose one of three firmware editions. Each edition uses the same board and the original DOS mode numbers. For the other board, see the [PY32F003 instructions](../README.md#pcb-kicad-10).
+## Initial programming with WCH-LinkE
 
-## Universal CH32 assembly
+1. Disconnect the DB25. Supply 5 V through J2. Leave the programmer power lead open.
+2. Connect programmer ground to J4 pin 4. Connect SWIO to J4 pin 5 (PD1). Leave BOOT open. The [perfboard](../diy/README.md) uses different contacts.
+3. Select RISC-V mode on WCH-LinkE. Check that the programmer detects CH32V003F4P6.
+4. For DOS updates, save the original system loader first. Install [CH32BOOT.BIN](../docs/firmware/CH32BOOT.BIN) in the 1,920-byte boot region at `0x1FFFF000`. This replaces the original loader. Skip this step if you only use SWIO.
+5. Write **one** application to user flash at `0x08000000`. Check the programming result. Reset the board.
+6. Disconnect the programmer before you connect the LPT host.
 
-Use the [universal PCB guide](../pcb/README.md) for the six-pin J4 board. Fit U2 on the back. Omit U1, R3 and R4. J4 pin 5 connects to PD1. J4 pin 6 connects to PA2. There is no NRST header pin or MODE switch. The firmware editions below work with either CH32 layout.
+The following [minichlink](https://github.com/cnlohr/ch32fun/tree/master/minichlink) example saves the loader, installs VOXF and selects OPL2. Use a programmer that supports the CH32V003 boot region. Keep the backup in a separate location. Stop if the backup or a write fails.
 
-## CH32V003 board
+```sh
+minichlink -r original-boot.bin bootloader 1920
+minichlink -w docs/firmware/CH32BOOT.BIN bootloader
+minichlink -w docs/firmware/CH32OPL2.BIN flash -b
+```
 
-The following pictures and four-pin J4 instructions describe the earlier dedicated board.
+For another edition, use `CH32PSG.BIN` or `CH32MIDI.BIN` in the last command. Build the images with the [CMake presets](../README.md#build-and-test).
 
-| Component side | Solder side |
-| --- | --- |
-| ![CH32V003 with SWIO header](../docs/ch32/ch32vox_3d_top.png) | ![CH32V003 ground pour and control lines](../docs/ch32/ch32vox_3d_bottom.png) |
+## Change editions from DOS
 
-[KiCad project](../pcb/ch32vox.kicad_pro) · [Schematic](../docs/ch32/ch32vox.svg) · [Board](../pcb/ch32vox.kicad_pcb) · [Interactive BOM](../docs/ch32/ibom.html) · [DIY guide](../diy/ch32/workshop.pdf)
+Use [SND2LPT FLASH](../README.md#update-firmware-from-dos) with a CH32 application image. The running application requests a software reset into the VOXF loader. The loader receives bytes on PC0–PC7 and uses INIT and ACK for timing. It checks each 64-byte page.
 
-Open `docs/viewer.html` from a local checkout. Select **CH32V003**. Use **PCB only** to inspect the component placement. Select **Copper** to inspect the tracks.
+If the loader starts, a low level on PA2 requests recovery. J4 pin 6 connects to PA2. Grounding PA2 alone cannot force a faulty application into the loader. Use SWIO if the application or loader stops responding.
 
-**Check the board marking before soldering U1.** The CH32 and PY32 use different pin assignments. The CH32 board has a triangular pin 1 mark at the lower right with J1 on the left. Use the 0.65 mm TSSOP20 footprint. Connect VDD to pin 9 and VSS to pin 7. Pin 8 carries STROBE. See the [WCH package drawing, section 2.1](https://akizukidenshi.com/goodsaffix/CH32V003.pdf#page=12).
+## Wiring and checks
 
-- Use the same 41.5 × 39 × 1.6 mm outline, USB power input, audio jack and [snap-fit case](../case/README.md).
-- Fit R1 and R2 (1 kΩ), C1 and C2 (100 nF), C3 and C4 (10 nF), and C5 and C6 (10 µF). The positive leads of C5 and C6 face the filters.
-- Leave DB25 pins 11, 12, 13 and 15 open. This board has no R3 or R4. Pin 10 provides ACK.
-- SW1 connects PA2 to ground. PA2 has an internal pull-up.
-- Read J4 from the square pad. Pin 1 is +5 V, pin 2 is GND, pin 3 is SWIO and pin 4 is NRST. Use WCH-LinkE for initial programming. Disconnect the DB25 first. Use one power supply at a time. The PY32 UART flasher cannot program this board.
-- Check the host logic levels before connection. The board connects the LPT lines directly to the MCU.
+Use the [pin map](../docs/universal/pinout.svg) and the [WCH package drawing](https://akizukidenshi.com/goodsaffix/CH32V003.pdf#page=12). VSS is pin 7, STROBE is pin 8 and VDD is pin 9. Data bits D0 through D7 use pins 10 through 17.
 
-The [MCU pin map](../docs/ch32/pinout.svg) shows both sides of the package. Use the separate CH32 wiring plan for perfboard.
+CH32 uses ACK on PA1. It does not drive BUSY or PE. Select Stereo-On-1 and FTL manually. Use `SND2LPT PINS` with a meter. Follow the DB25 numbers and the CH32 pin map. The GPIO labels on the DOS screen apply to PY32. Full `DIAG` echo requires PY32 firmware.
 
-![CH32V003 pin map](../docs/ch32/pinout.svg)
+## Measurements
 
-## Editions
-
-| Preset | Output Binary | Emulated Modes | Flash (of 16 KB) | SRAM (of 2 KB) | Free Stack |
-| :--- | :--- | :--- | :---: | :---: | :---: |
-| `ch32-psg` | `build/ch32-psg/ch32vox_psg.bin` | `0` Covox, `1` Stereo-On-1, `2` FTL, `3` DSS, `5` TNDLPT (48 kHz), `6` CMSLPT (48 kHz), `9` Dual AY8930 / Sound Master (32 kHz) | `12,416 B` (`76%`) | `1,308 B` (`64%`) | `740 B` (`164 B` peak) |
-| `ch32-opl2` | `build/ch32-opl2/ch32vox_opl2.bin` | `0` Covox, `1` Stereo-On-1, `2` FTL, `3` DSS, `4` OPL2LPT (YM3812 at 24 kHz) | `11,496 B` (`70%`) | `1,640 B` (`80%`) | `408 B` (`300 B` peak) |
-| `ch32-midi` | `build/ch32-midi/ch32vox_midi.bin` | `0` Covox, `1` Stereo-On-1, `2` FTL, `3` DSS, `7` DreamBlaster S2P MIDI (24-voice GM + MT-32 remap at 24 kHz stereo) | `14,704 B` (`90%`) | `1,460 B` (`71%`) | `588 B` (`476 B` peak) |
-| `ch32-boot` | `build/ch32-boot/ch32vox_boot.bin` | DOS LPT bootloader (`VOXF` v1) in `1,920 B` System Boot Flash (`0x1FFFF000`) | `1,032 B` (`54%` of boot) | `0 B` static | — |
-
-- **Zero `__mulsi3` in all three binaries:** PWM noise shaping uses shift-only `* 499`. CMS and AY use 4-bit shift-add scaling and binary shift-subtract division. OPL2 runs log-domain FM at 24 kHz (`-0.18` cents pitch error) with a 512 B quarter-wave log-sin table (`ch32/wf_rom_compact.h`). MIDI uses 256-step/octave half-wave log tables (`ch32/midi_waves_log.h`, 62 dB waveform SNR) and shift-add drum scaling.
-- **0-WS SRAM hot loops and `gp` relaxation:** `gp` covers all 2 KB of SRAM in one offset. `cms_synth_sample` (`426 B`), `ch32/opl2_fm_rv32.S` (`442 B`), and `ch32/midi_kernel_rv32.S` (`292 B`) run from 0-WS `.ramfunc` SRAM. Precomputed 256-entry Flash tables remove `__udivsi3` from CMS pitch writes and low Tandy divisors.
-- **Not included on CH32V003:** Mode `8` (MOS 6581 SID) does not fit. Its resonant filter needs hardware multiplies or more Flash and SRAM.
-
-## Pinout (CH32V003F4P6 TSSOP20)
-
-| Pin | MCU Pin | Function | DB25 LPT Pin / Connection |
-| :---: | :--- | :--- | :--- |
-| 1 | `PD4` | LPT `SELIN` (`EXTI4`, pull-up) | DB25 pin 17 |
-| 2 | `PD5` | Audio PWM Right (`TIM2_CH4`, 96 kHz) | `1 kOhm` + `10 nF` + `10 uF` -> Jack Ring (R) |
-| 3 | `PD6` | Audio PWM Left (`TIM2_CH3`, 96 kHz) | `1 kOhm` + `10 nF` + `10 uF` -> Jack Tip (L) |
-| 4 | `PD7` | `NRST` | `100 nF` to `GND` |
-| 5 | `PA1` | LPT `ACK` output | DB25 pin 10 |
-| 6 | `PA2` | Mode button (internal pull-up) | Momentary button to `GND` |
-| 7 | `VSS` | Ground | DB25 pins 18–25 (`GND`), audio jack sleeve |
-| 8 | `PD0` | LPT `STROBE` (`EXTI0`, pull-up) | DB25 pin 1 |
-| 9 | `VDD` | Power (`+5 V`) | `+5 V` supply + `100 nF` decoupling to `GND` |
-| 10–17 | `PC0`–`PC7` | LPT `D0`–`D7` (single 8-bit `GPIOC->INDR` read) | DB25 pins 2–9 |
-| 18 | `PD1` | `SWIO` (WCH-LinkE programming) | Keep free for WCH-LinkE |
-| 19 | `PD2` | LPT `AUTOFEED` (`EXTI2`, pull-up) | DB25 pin 14 |
-| 20 | `PD3` | LPT `INIT` (`EXTI3`, pull-up) | DB25 pin 16 |
-
-`PD1` stays configured as `SWIO` so the board remains programmable at any time. Because this pinout omits `BUSY`/`PE`, select Stereo-On-1 or FTL manually in DOS software. The available synth modes and Covox/DSS work without `BUSY`/`PE`. The full `PY32VOX DIAG` echo protocol is specific to the PY32 firmware. Use `PY32VOX PINS` with a meter and the CH32 table above. Follow the DB25 numbers. Ignore the PY32 pin numbers on the DOS screen.
-
-## Measured Silicon Performance (48 MHz CH32V003F4P6, 1-WS Flash + 0-WS `.ramfunc`)
-
-We measured isolated synthesis cycles with `SysTick->CNT` on a physical CH32V003F4P6 (Part Type `00-30-05-00`, 48 MHz HSI+PLL, GCC 15.2.0 `-O2`). `TIM1_UP_IRQHandler` adds `~85` cycles/sample (`8.5%` at 48 kHz, `5.7%` at 32 kHz, `4.3%` at 24 kHz).
+The following results came from a CH32V003F4P6 test device at 48 MHz with one flash wait state. The build used GCC 15.2.0 at `-O2`. The maximum rate is a calculation from the isolated synthesis cost. The load estimate includes approximately 85 cycles per PWM interrupt.
 
 | Workload | Native Rate (Budget) | Measured Cycles/Sample | Max Rate | Total Load (Synth + PWM ISR) |
 | :--- | :---: | :---: | :---: | :---: |
@@ -84,9 +51,9 @@ We measured isolated synthesis cycles with `SysTick->CNT` on a physical CH32V003
 | **MIDI 12ch mel + 4 drums (16v panned)** | 24 kHz (`2,000` c) | `1,286.4` | `37.3 kHz` | `68.1%` |
 | **MIDI 20ch mel + 4 drums (24v panned)** | 24 kHz (`2,000` c) | `1,812.3` | `26.5 kHz` | `94.4%` |
 
-### On-Chip LPT Stress Limits (200 ms Sweeps, Real `EXTI7_0` + Audio Active)
+### LPT load on the test chip
 
-`SysTick` drove real GPIO bus pins (`PC0..PC7`, `PD0..PD4`) and triggered `EXTI7_0` via `SWIEVR` while `TIM1_UP` PWM and synthesis ran concurrently. Because `SysTick` also consumes CPU cycles, external LPT headroom is higher than these numbers.
+Each sweep used 200 ms windows. SysTick generated the input pattern. Software requests triggered EXTI while the PWM interrupt and synthesis ran. These measurements do not establish a maximum rate for a DOS PC or a physical cable.
 
 | Workload | Highest Passing Sustained Rate | Burst Test |
 | :--- | :---: | :---: |
@@ -100,55 +67,3 @@ We measured isolated synthesis cycles with `SysTick->CNT` on a physical CH32V003
 | **OPL2 9ch FM+fb, alternating pitch** (24 kHz) | `30,000` events/s | `64` @ 100k: `0` drops, `0` underruns |
 | **OPL2 6ch + rhythm, alternating pitch** (24 kHz) | `40,000` events/s (`50k`: `0` underruns, `157` drops) | `64` @ 100k: `0` drops, `0` underruns |
 | **MIDI S2P 16v (12m + 4d, panned)** (24 kHz) | `10,000` bytes/s (3.2x MIDI baud) | `64` @ 100k (24v): `0` drops, `0` underruns |
-
-## Building and Flashing
-
-### Requirements
-
-- `riscv-none-elf-gcc` (tested with xPack GCC 15.2.0), `cmake` (>= 3.21), and `ninja`
-- A WCH-LinkE programmer (`wlink` or `minichlink`) connected to `VDD`, `GND`, and `PD1` (`SWIO`)
-
-### Build
-
-```bash
-# PSG Edition (Covox, Stereo-On-1, FTL, DSS, TNDLPT, CMSLPT, Dual AY8930)
-cmake --preset ch32-psg
-cmake --build --preset ch32-psg
-
-# OPL2 Edition (Covox, Stereo-On-1, FTL, DSS, OPL2LPT at 24 kHz)
-cmake --preset ch32-opl2
-cmake --build --preset ch32-opl2
-
-# MIDI Edition (Covox, Stereo-On-1, FTL, DSS, DreamBlaster S2P 24-voice GM/MT-32 at 24 kHz)
-cmake --preset ch32-midi
-cmake --build --preset ch32-midi
-
-# LPT Bootloader (1,032 B in 0x1FFFF000 System Boot Flash for DOS edition switching)
-cmake --preset ch32-boot
-cmake --build --preset ch32-boot
-```
-
-### Flash
-
-```bash
-# Initial flash via WCH-LinkE (flash bootloader once to enable DOS LPT flashing):
-minichlink -w build/ch32-boot/ch32vox_boot.bin bootloader
-minichlink -w build/ch32-opl2/ch32vox_opl2.bin flash -b
-
-# Hot-swap editions or update PY32F003 directly from DOS over LPT (8086-safe):
-PY32VOX FLASH CH32PSG.BIN
-PY32VOX FLASH CH32OPL2.BIN
-PY32VOX FLASH CH32MIDI.BIN
-PY32VOX FLASH PY32VOX.BIN
-```
-
-`PY32VOX.COM FLASH` autodetects CH32V003 (`64 B` pages, `16 KB` max) and PY32F003 (`128 B` pages, `64 KB` max) over standard SPP LPT (`D0..D7`, `INIT`, `ACK`). It rejects mismatched architectures before erasing Flash. The VOXF loader checks PA2 when it starts. A low level requests recovery. PA2 cannot force a broken application to start that loader. Keep SWIO accessible.
-
-## Board checks
-
-KiCad 10.0.9 reported zero ERC and DRC violations and no differences between the schematic and the PCB nets. A STEP check found no solid overlap with the tray, button or lid. Check the connector fit, LPT levels and audio quality on the first physical build.
-
-## Notes and Current Status
-
-- Static RV32EC disassembly shows `0` `__mulsi3` calls in all three binaries and `0` `__udivsi3` calls in `ch32-opl2`, `ch32-midi`, and all PSG audio loops. Host tests check `tests/ay_synth_test.c`, 100,000 compact OPL2 samples, `opl2_fm_ch16_rv32` and `midi_melodic16_rv32` bit-exactness, MIDI waveform accuracy, and CMS/Tandy output.
-- On-chip SWIO self-tests checked 48 MHz PLL lock (`480` TIM1 IRQs in 10 ms at 48 kHz, `4,800` in 200 ms at 24 kHz). They also checked `EXTI7_0` dispatch, `TIM2` CH1 compare IRQs, stack watermarks, and live audio streaming for all three binaries. External LPT cable timing and analog output remain untested.

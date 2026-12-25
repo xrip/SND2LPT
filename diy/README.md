@@ -1,4 +1,4 @@
-# Perfboard assembly
+# SND2LPT on perfboard
 
 **Choose the MCU before you solder the adapter.** Pin 1 goes to F12 for PY32 and L3 for CH32. The CH32 adapter rotates 180° on the same grid. Both use the 0.65 mm face.
 
@@ -16,11 +16,19 @@
 
 Open `diy/viewer.html`. Select the chip in the header. The guide and cut list change with the model.
 
-Each perfboard layout follows the corresponding dedicated KiCad board. Both perfboard layouts use U1 and a four-pin J4. The power input is a two-pin header. The stereo jack connects by a short cable. You can also solder both cables directly to the holes. Mount the DB25 by its flange. Support the board separately. The drawing omits the support and external cables.
+Both perfboard layouts use U1, a MODE button and a four-pin J4. The [PCB](../pcb/README.md) uses a six-pin header. Use only the coordinates in this guide for perfboard. The power input is a two-pin header. The stereo jack connects by a short cable. You can also solder both cables directly to the holes. Mount the DB25 by its flange. Support the board separately. The drawing omits the support and external cables.
 
 Open **BOM** to find a part by reference and hole coordinates. Click a row to highlight it, or click a part in 3D to find its row. Press Escape to clear the selection. In **Layers**, choose **Wiring** to see the underside. Hide individual jumper groups to follow the connections. **Explode** separates the assembly and wiring groups.
 
 To use the viewer offline, keep the repository layout and open `diy/viewer.html` in a browser. It uses the shared scripts and stylesheet in `docs/`.
+
+## Programming
+
+Disconnect the DB25. Use one supply. Leave the adapter power lead open if J2 supplies power.
+
+- PY32 uses F14 through I14 for UART programming. Hold MODE during reset for the ROM loader. Release it after reset.
+- CH32 uses E1 for ground and F1 for SWIO. G1 is reset. Use [WCH-LinkE](../ch32/README.md) for initial programming.
+- After installation, use the same [DOS commands](../dos/README.md) as the PCB. The temporary BOOT link in the PCB guide corresponds to the MODE button here.
 
 ## Check the parts before soldering
 
@@ -39,11 +47,11 @@ To use the viewer offline, keep the repository layout and open `diy/viewer.html`
 5. Install U1. Use one regulated 5 V supply. Disconnect DB25 before you connect a programmer. Disconnect the programmer before LPT use.
 6. Use the [PY32 instructions](../README.md) or [CH32 instructions](../ch32/README.md) for your chip.
 
-The layout script compares the wiring to the connected pads in the KiCad design. The renders illustrate assembly. The board dimensions, noise performance, mechanical support and solder clearances still need a physical test.
+The layout script checks the common signal connections against the KiCad netlist. The perfboard omits C7. The renders illustrate assembly. The board dimensions, noise performance, mechanical support and solder clearances still need a physical test.
 
 ## Rebuild from the repository root
 
-Use Python 3.11 with sexpdata, reportlab, pymupdf and bpy 4.5.3. The scripts read the corresponding KiCad board in `pcb/`. These commands build the CH32 files in `diy/ch32/`. Omit `--ch32` to build the PY32 files in `diy/`.
+Use Python 3.11 with sexpdata, reportlab, pymupdf and bpy 4.5.3. The scripts read `pcb/SND2LPT.kicad_pcb`. They select the MCU and map the perfboard header and button separately. These commands build the CH32 files in `diy/ch32/`. Omit `--ch32` to build the PY32 files in `diy/`.
 
 ```sh
 python diy/layout.py --ch32

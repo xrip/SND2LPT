@@ -8,14 +8,14 @@ import unicorn as uc
 from unicorn import arm_const as arm
 from unicorn import x86_const as x86
 
-image = Path("build/release/py32vox.bin").read_bytes()
-com = Path("dos/PY32VOX.COM").read_bytes()
+image = Path("build/release/SND2LPT.bin").read_bytes()
+com = Path("dos/SND2LPT.COM").read_bytes()
 symbols = {
     r[2]: int(r[0], 16)
     for line in subprocess.check_output(
         [
             which("arm-none-eabi-nm") or "arm-none-eabi-nm.exe",
-            "build/release/py32vox.elf",
+            "build/release/SND2LPT.elf",
         ],
         text=True,
     ).splitlines()

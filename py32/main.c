@@ -1,13 +1,13 @@
 /* Copyright 2026 (c) Ilya Maslennikov aka xrip (https://xrip.ru) */
 /*
- * py32vox — Bare-metal LPT audio card emulator for PY32F003F18P6TU (48 MHz Cortex-M0+).
+ * SND2LPT — Bare-metal LPT audio card emulator for PY32F003F18P6TU (48 MHz Cortex-M0+).
  */
 
 #include <stdint.h>
 #include "py32f003_regs.h"
-#include "py32vox_config.h"
-#include "py32vox_hal.h"
-#include "py32vox_devices.h"
+#include "py32_config.h"
+#include "py32_hal.h"
+#include "py32_devices.h"
 
 extern uint32_t _estack;
 extern uint32_t _sidata;
@@ -46,7 +46,7 @@ void Default_Handler(void) {
 
 int main(void) {
     vox_hal_init();
-    vox_devices_init(PY32VOX_DEFAULT_DEV);
+    vox_devices_init(SND2LPT_DEFAULT_DEV);
 
     for (;;) {
         vox_device_poll();

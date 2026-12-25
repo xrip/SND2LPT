@@ -1,6 +1,6 @@
 /* Copyright 2026 (c) Ilya Maslennikov aka xrip (https://xrip.ru) */
-#ifndef PY32VOX_MIDI_WAVES_H
-#define PY32VOX_MIDI_WAVES_H
+#ifndef SND2LPT_MIDI_WAVES_H
+#define SND2LPT_MIDI_WAVES_H
 
 #include <stdint.h>
 
@@ -220,4 +220,4 @@ static const int16_t k_midi_waves[MIDI_WAVE_COUNT][512] = {
     },
 };
 
-#endif /* PY32VOX_MIDI_WAVES_H */
+#endif /* SND2LPT_MIDI_WAVES_H */

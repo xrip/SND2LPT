@@ -1,6 +1,6 @@
 /* Copyright 2026 (c) Ilya Maslennikov aka xrip (https://xrip.ru) */
-#ifndef PY32VOX_MIDI_SYNTH_H
-#define PY32VOX_MIDI_SYNTH_H
+#ifndef SND2LPT_MIDI_SYNTH_H
+#define SND2LPT_MIDI_SYNTH_H
 
 #include <stdint.h>
 
@@ -92,4 +92,4 @@ void midi_synth_render16(midi_synth_t *m,
                          int16_t out_l[MIDI_BLOCK_SAMPLES],
                          int16_t out_r[MIDI_BLOCK_SAMPLES]);
 
-#endif /* PY32VOX_MIDI_SYNTH_H */
+#endif /* SND2LPT_MIDI_SYNTH_H */

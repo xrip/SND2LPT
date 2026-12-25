@@ -1,4 +1,4 @@
-"""Bundle all four PCB assemblies for local and single-file viewing."""
+"""Bundle both MCU variants for local and single-file viewing."""
 
 import base64
 import gzip
@@ -21,38 +21,56 @@ def encode(name, *, compress=False):
     return base64.b64encode(data).decode("ascii")
 
 
+def link_bom(prefix):
+    # InteractiveHtmlBom replaces the HTML file on export.
+    path = DOCS / prefix / "ibom.html"
+    html = path.read_text(encoding="utf-8")
+    if "snd2lpt-bom" not in html:
+        if "IBOM_EVENT_TYPES" not in html or "</body>" not in html:
+            raise ValueError(f"Unsupported interactive BOM: {path}")
+        bridge = """<script>
+if (parent !== window) {
+  let row;
+  function shareRefs(click) {
+    if (row?.refs) parent.postMessage({type: 'snd2lpt-bom', refs: row.refs.map(r => r[0]), click}, '*');
+  }
+  EventHandler.registerCallback(IBOM_EVENT_TYPES.HIGHLIGHT_EVENT, ({args}) => {
+    row = args;
+    shareRefs(false);
+  });
+  document.addEventListener('click', e => {
+    if (row && e.target.closest('tr')?.id === row.rowid) shareRefs(true);
+  });
+}
+</script>"""
+        html = html.replace("</body>", bridge + "\n</body>")
+        path.write_text("\n".join(line.rstrip() for line in html.splitlines()) + "\n", encoding="utf-8")
+
+
 def main():
+    case = {
+        f"../case/{name}": encode(f"../case/{name}", compress=True)
+        for name in ("placement.json", "lid.stl", "base.stl")
+    }
     models = {}
     assets = {
-        "../PY32F003F18P6TU.png": "image/png",
-        "ch32/pinout.svg": "image/svg+xml",
+        "../case/print.3mf": "model/3mf",
         "universal/pinout.svg": "image/svg+xml",
         "universal/universal.svg": "image/svg+xml",
     }
-    for prefix, board in [
-        ("", "py32vox"),
-        ("ch32/", "ch32vox"),
-        ("universal/py32/", "board"),
-        ("universal/ch32/", "board"),
-    ]:
-        universal = prefix.startswith("universal/")
-        case = "../case/universal/" if universal else "../case/"
-        glb = prefix + board + ".glb"
-        files = [glb, case + "placement.json", case + "base.stl", case + "lid.stl"]
-        if not universal:
-            files.append(case + "mode.stl")
-            assets[prefix + board + ".svg"] = "image/svg+xml"
-        batch = {path: encode(path, compress=True) for path in files}
+    for chip in ("py32", "ch32"):
+        prefix = f"universal/{chip}/"
+        link_bom(prefix)
+        glb = prefix + "board.glb"
+        batch = {glb: encode(glb, compress=True), **case}
         models.update(batch)
         path = DOCS / prefix / "offline.js"
         path.write_text("window.offlineModels = " + json.dumps(batch, indent=2) + ";\n", encoding="ascii")
-        assets[case + "print.3mf"] = "model/3mf"
         assets[prefix + "ibom.html"] = "text/html"
         for side in ("top", "bottom"):
-            filename = side if universal else board + "_3d_" + side
-            assets[prefix + filename + ".png"] = "image/png"
+            assets[prefix + side + ".png"] = "image/png"
         for view in ("hero", "exploded", "ports"):
-            assets[(prefix or "../case/") + view + ".jpg"] = "image/jpeg"
+            assets[prefix + view + ".jpg"] = "image/jpeg"
 
     html = re.sub(r"\?v=[0-9a-f]+", "", read("viewer.html"))
     html = html.replace(
@@ -60,9 +78,9 @@ def main():
     )
     html = html.replace('<script defer src="three.min.js"></script>', "")
     html = html.replace('<script defer src="assembly.js"></script>', "")
-    html = html.replace('href="../"', 'href="https://github.com/xrip/py32vox#readme"')
+    html = html.replace('href="../"', 'href="https://github.com/xrip/SND2LPT#readme"')
     html = html.replace(
-        'href="../diy/viewer.html"', 'href="https://xrip.github.io/py32vox/diy/viewer.html"'
+        'href="../diy/viewer.html"', 'href="https://xrip.github.io/SND2LPT/diy/viewer.html"'
     )
     scripts = [
         "/*" + read("three.LICENSE.txt") + "*/",
@@ -75,7 +93,7 @@ def main():
         scripts.append(f'window.packedAssets["{name}"] = unpack("{encode(name)}","{mime}");')
     scripts.append(read("assembly.js"))
     html = html.replace("</body>", "<script>" + "\n".join(scripts) + "</script></body>")
-    out = ROOT / "build" / "py32vox-viewer.html"
+    out = ROOT / "build" / "SND2LPT-viewer.html"
     out.parent.mkdir(exist_ok=True)
     out.write_text(html, encoding="utf-8")
 

@@ -1,7 +1,7 @@
 /* Copyright 2026 (c) Ilya Maslennikov aka xrip (https://xrip.ru) */
 /* Quarter-wave YM3812 log-sine table (512 B) derived from py32/wf_rom.h (Nuked-OPL3, LGPL-2.1+). */
-#ifndef CH32VOX_WF_ROM_COMPACT_H
-#define CH32VOX_WF_ROM_COMPACT_H
+#ifndef CH32_WF_ROM_COMPACT_H
+#define CH32_WF_ROM_COMPACT_H
 
 #include <stdint.h>
 
@@ -51,4 +51,4 @@ static inline uint16_t opl2_wf_eval(uint8_t wf, uint32_t idx) {
     return (wf == 0u && (i & 0x200u)) ? (uint16_t)(v | 0x8000u) : v;
 }
 
-#endif /* CH32VOX_WF_ROM_COMPACT_H */
+#endif /* CH32_WF_ROM_COMPACT_H */

@@ -11,13 +11,8 @@ from mathutils import Vector
 ch32 = "--ch32" in sys.argv
 case = Path(__file__).resolve().parent
 docs = case.parent / "docs"
-out = docs / "ch32" if ch32 else case
-model = docs / ("ch32/ch32vox.glb" if ch32 else "py32vox.glb")
-universal = "--universal" in sys.argv
-if universal:
-    case = case / "universal"
-    out = docs / "universal" / ("ch32" if ch32 else "py32")
-    model = out / "board.glb"
+out = docs / "universal" / ("ch32" if ch32 else "py32")
+model = out / "board.glb"
 placement = json.loads((case / "placement.json").read_text())
 b.ops.wm.read_factory_settings(use_empty=True)
 scene = b.context.scene
@@ -88,8 +83,6 @@ def part(name, clr):
 
 base = part("base", (0.037, 0.061, 0.093))
 lid = part("lid", (0.81, 0.732, 0.56))
-if not universal:
-    cap = part("mode", (0.98, 0.113, 0.019))
 b.ops.object.camera_add()
 cam = b.context.object
 scene.camera = cam
@@ -109,11 +102,9 @@ def shoot(name, offset, target, scale):
 shoot("hero", (46, -80, 91), (16, -19.5, 3), 88)
 shoot("ports", (95, -36, 49), (16, -19.5, 3), 86)
 lid.location.z += 36
-if not universal:
-    cap.location.z += 15
 base.location.z -= 15
 plane.location.z -= 15
-if universal and ch32:
+if ch32:
     light((0, -62, -60), 45, 57000)
     plane.location.z = 60
     base.location.z -= 12

@@ -1,6 +1,6 @@
 /* Copyright 2026 (c) Ilya Maslennikov aka xrip (https://xrip.ru) */
-#ifndef PY32VOX_OPL2_FAST_H
-#define PY32VOX_OPL2_FAST_H
+#ifndef SND2LPT_OPL2_FAST_H
+#define SND2LPT_OPL2_FAST_H
 
 #include <stdint.h>
 
@@ -83,4 +83,4 @@ void opl2_fast_reset(opl2_fast_t *chip);
 void opl2_fast_write(opl2_fast_t *chip, uint8_t reg, uint8_t val);
 void opl2_fast_render16(opl2_fast_t *chip, int16_t out[OPL2F_BLOCK_SAMPLES]);
 
-#endif /* PY32VOX_OPL2_FAST_H */
+#endif /* SND2LPT_OPL2_FAST_H */
