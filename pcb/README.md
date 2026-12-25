@@ -67,7 +67,7 @@ The square pad marks J4 pin 1. **Disconnect the DB25 before you connect a progra
 | 5 | SWIO | Leave open | PD1 to WCH-LinkE |
 | 6 | BOOT | PF4, active high | PA2, active low in the VOXF loader |
 
-Use [UART for PY32](../README.md#install-py32-firmware) or [SWIO for CH32](../ch32/README.md#initial-programming-with-wch-linke). J4 has no reset pin. Disconnect the programmer and leave BOOT open for normal operation.
+Use [UART for PY32](../README.md#install-py32-firmware) or [SWIO for CH32](../README.md#install-ch32-firmware). J4 has no reset pin. Disconnect the programmer and leave BOOT open for normal operation.
 
 For [updates from DOS](../README.md#update-firmware-from-dos), connect only the LPT cable and the J2 supply.
 

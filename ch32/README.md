@@ -4,30 +4,42 @@ The CH32 has 16 KiB of application flash and 2 KiB of SRAM. Choose one [applicat
 
 ## Initial programming with WCH-LinkE
 
-1. Disconnect the DB25 and power. Leave the programmer power lead open.
-2. Connect programmer ground to [J4](../pcb/README.md#programming-and-recovery) pin 4. Connect SWIO to pin 5 (PD1). Leave BOOT open.
-3. Supply 5 V through J2. Select RISC-V mode on WCH-LinkE.
-4. Check that the programmer detects CH32V003F4P6.
-5. For DOS updates, back up the original loader. Stop if the backup fails.
-6. For DOS updates, write [CH32BOOT.BIN](../docs/firmware/CH32BOOT.BIN) to the 1,920-byte boot region at `0x1FFFF000`. This replaces the original loader.
-7. Write **one** application to user flash at `0x08000000`. Check the result.
-8. Reset the board. Disconnect the programmer before you connect the LPT host.
+Follow [Install CH32 firmware](../README.md#install-ch32-firmware) for the files, J4 connections and application commands. You can change editions at any time with WCH-LinkE. Each application starts at `0x08000000`.
 
-The following [minichlink](https://github.com/cnlohr/ch32fun/tree/master/minichlink) example saves the loader, installs VOXF and selects OPL2. Use a programmer that supports the CH32V003 boot region. Keep the backup in a separate location. Stop if the backup or a write fails.
+## Optional VOXF loader
+
+Install this loader only if you want to update the application from DOS. **This procedure replaces the factory loader** in the [1,920-byte boot region](https://github.com/cnlohr/ch32fun/blob/master/minichlink/chips.c#L2-L19) at `0x1FFFF000`.
+
+Keep the DB25 disconnected and WCH-LinkE connected. Use the same terminal and directory as for the application. Stop if any command fails.
+
+1. Download [CH32BOOT.BIN](https://github.com/xrip/SND2LPT/releases/download/SND2LPT/CH32BOOT.BIN) separately. Put it next to the application files.
+2. Back up the original loader. Use a new filename if `original-boot.bin` already exists.
 
 ```sh
 minichlink -r original-boot.bin bootloader 1920
-minichlink -w docs/firmware/CH32BOOT.BIN bootloader
-minichlink -w docs/firmware/CH32OPL2.BIN flash -b
 ```
 
-For another edition, use `CH32PSG.BIN` or `CH32MIDI.BIN` in the last command. Build the images with the [CMake presets](../README.md#build-and-test).
+3. Check that the backup contains exactly 1,920 bytes. Save a copy in a separate location.
+4. Write VOXF to the boot region. Use the [minichlink](https://github.com/cnlohr/ch32fun/tree/master/minichlink) destination `bootloader` for this file.
 
-## Change editions from DOS
+```sh
+minichlink -w CH32BOOT.BIN bootloader
+```
 
-Use [SND2LPT FLASH](../README.md#update-firmware-from-dos) with a CH32 application image. The running application requests a software reset into the VOXF loader. The loader receives bytes on PC0–PC7 and uses INIT and ACK for timing. It checks each 64-byte page.
+5. Read back the number of bytes in `CH32BOOT.BIN`. Compare the two files. In Windows Command Prompt, run these commands.
 
-When the loader starts, a low level on PA2 requests recovery. Link J4 pin 6 to pin 4 for this purpose. This link alone cannot start the loader. Use SWIO if the application or loader stops responding.
+```bat
+for %I in (CH32BOOT.BIN) do minichlink -r check-boot.bin bootloader %~zI
+fc.exe /b CH32BOOT.BIN check-boot.bin
+```
+
+6. If the files match, return to [step 7](../README.md#install-ch32-firmware). Write one application to `flash`. The loader alone cannot play sound.
+
+## Updates and recovery
+
+Use [SND2LPT FLASH](../README.md#update-firmware-from-dos) to change editions without a programmer. The running application starts VOXF. If the application cannot start the loader, use WCH-LinkE to write the application again.
+
+VOXF checks PA2 at startup. A link from J4 pin 6 to pin 4 keeps VOXF active **only if it starts**. This link cannot start the loader. Leave pin 6 open for normal use.
 
 ## Wiring and checks
 

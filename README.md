@@ -1,6 +1,6 @@
 # SND2LPT
 
-SND2LPT connects a DOS parallel port to a stereo line input. One PCB accepts either MCU. Both use [SND2LPT.COM](dos/SND2LPT.COM) for mode selection and [firmware updates from DOS](#update-firmware-from-dos).
+SND2LPT is a stereo sound card for the DOS parallel port. Use [SND2LPT.COM](dos/SND2LPT.COM) to select a sound mode.
 
 **Fit only one MCU.** PY32 supports all ten modes in one image. CH32 uses three separate firmware editions.
 
@@ -9,14 +9,14 @@ SND2LPT connects a DOS parallel port to a stereo line input. One PCB accepts eit
 | PY32F003F18P6TU · U1 on the front | CH32V003F4P6 · U2 on the back |
 | --- | --- |
 | [![Front with U1](docs/renders/top.png)](https://xrip.github.io/SND2LPT/docs/viewer.html?chip=py32) | [![Back with U2](docs/renders/bottom.png)](https://xrip.github.io/SND2LPT/docs/viewer.html?chip=ch32) |
-| [First installation](#install-py32-firmware) | [First installation](ch32/README.md) |
+| [Install PY32 firmware via UART](#install-py32-firmware) | [Install CH32 firmware via SWIO](#install-ch32-firmware) |
 
 [3D viewer and interactive BOM](https://xrip.github.io/SND2LPT/docs/viewer.html) · [Parts list](docs/bom.csv) · [PCB assembly](pcb/README.md) · [Schematic](docs/schematic.pdf) · [Pin map](docs/pinout.svg) · [Case](case/README.md)
 
 ## Start here
 
 1. Assemble the [41.5 × 39 mm PCB](pcb/README.md).
-2. Install the firmware for your MCU. Use [UART for PY32](#install-py32-firmware) or [SWIO for CH32](ch32/README.md).
+2. Install the firmware. Use a [UART adapter for PY32](#install-py32-firmware) or [WCH-LinkE for CH32](#install-ch32-firmware).
 3. Disconnect the programmer. Connect the DB25 to a compatible LPT port. Supply 5 V through J2.
 4. Connect J3 to powered speakers or a line input. Start at low volume.
 5. Copy [SND2LPT.COM](dos/SND2LPT.COM) to the DOS PC. Run `SND2LPT LIST`.
@@ -25,30 +25,6 @@ SND2LPT connects a DOS parallel port to a stereo line input. One PCB accepts eit
 If you used the previous DOS driver, unload it with the old utility or restart DOS first. The new utility uses a different resident driver ID.
 
 The board connects directly to the host. Check the host output levels and the voltage tolerance of its status inputs. At a 5 V supply, the PY32 requires at least 3.5 V for a logic high. Use level conversion if necessary. The prototype still needs physical checks for LPT timing, audio noise and enclosure fit.
-
-## Update firmware from DOS
-
-Use **`SND2LPT FLASH`** over LPT. A blank chip needs initial programming. PY32 requires firmware with the LPT updater. CH32 requires the VOXF bootloader and a compatible application.
-
-1. Stop playback. Keep the DB25 connected. Leave BOOT open. Disconnect any UART or SWIO adapter.
-2. Copy [SND2LPT.COM](dos/SND2LPT.COM) and **one** application image from the table to the same DOS directory.
-3. Run the command for that image. Keep power and the cable connected until the command finishes.
-4. Check the result. After a successful update, select the sound mode again.
-
-| MCU | Download | Command for LPT1 |
-| --- | --- | --- |
-| PY32 · all modes | [SND2LPT.BIN](docs/firmware/SND2LPT.BIN) | `SND2LPT FLASH SND2LPT.BIN` |
-| CH32 · PSG | [CH32PSG.BIN](docs/firmware/CH32PSG.BIN) | `SND2LPT FLASH CH32PSG.BIN` |
-| CH32 · OPL2 | [CH32OPL2.BIN](docs/firmware/CH32OPL2.BIN) | `SND2LPT FLASH CH32OPL2.BIN` |
-| CH32 · MIDI | [CH32MIDI.BIN](docs/firmware/CH32MIDI.BIN) | `SND2LPT FLASH CH32MIDI.BIN` |
-
-For another port, put the port before `FLASH`. For example, use `SND2LPT LPT2 FLASH CH32MIDI.BIN`. **Use CH32BOOT.BIN only with the SWIO programmer.**
-
-The utility unloads the resident driver. It checks the target ID, page size, image size and initial instruction or stack address. The MCU checks each page after writing it. The final reply means the loader accepted the restart command. Check playback after restart.
-
-**If an update fails**, keep the board powered. Check the filename, port and firmware version. If the loader still responds, repeat the command. If it does not respond, disconnect the DB25. Recover PY32 with the ROM loader or CH32 with SWIO. An interrupted write can leave an incomplete application.
-
-A simulated LPT device received all four images from the DOS utility. We still need to test updates through a physical DOS parallel port.
 
 ## Sound modes
 
@@ -73,7 +49,7 @@ See the [DOS guide](dos/README.md) for port trapping, diagnostics, MIDI mapping 
 
 ## Install PY32 firmware
 
-Use the [web flasher](https://xrip.github.io/SND2LPT/docs/flasher.html) or Python 3 with pyserial. The flasher erases the application flash. Save any firmware you need to keep first.
+Use [SND2LPT.BIN](docs/firmware/SND2LPT.BIN) with the [PY32 web flasher](https://xrip.github.io/SND2LPT/docs/flasher.html) or Python 3 with pyserial. The flasher erases the application flash. Save any firmware you need to keep first.
 
 **Disconnect the DB25 first.** The UART uses LPT data lines D2 and D3. The adapter RX input must tolerate 5 V. Its TX output must supply at least 3.5 V for a logic high.
 
@@ -88,6 +64,53 @@ python tools/py32_flash.py COM4 docs/firmware/SND2LPT.BIN
 ```
 
 The firmware attempts a 48 MHz overclock. [Puya specifies a maximum of 32 MHz](https://www.puyasemi.com/download_path/%E6%95%B0%E6%8D%AE%E6%89%8B%E5%86%8C/MCU%20%E5%BE%AE%E5%A4%84%E7%90%86%E5%99%A8/PY32F003_Datasheet_V1.10.pdf). If the PLL fails to lock, the firmware uses 24 MHz. High loads can then cause audio underruns.
+
+## Install CH32 firmware
+
+Use a **WCH-LinkE** programmer in RISC-V mode and [minichlink](https://github.com/cnlohr/ch32fun/tree/master/minichlink). The PY32 web flasher cannot program the CH32V003.
+
+1. Extract [SND2LPT-DOS.zip](https://github.com/xrip/SND2LPT/releases/download/SND2LPT/SND2LPT-DOS.zip) on the programming PC. Open a terminal in that directory. In a source checkout, use `docs/firmware`.
+2. On Windows, put [minichlink.exe](https://github.com/cnlohr/ch32fun/blob/master/minichlink/minichlink.exe) and [libusb-1.0.dll](https://github.com/cnlohr/ch32fun/blob/master/minichlink/libusb-1.0.dll) in that directory. Use Command Prompt.
+3. Disconnect the DB25 and power. Find the square pad at [J4](pcb/README.md#programming-and-recovery) pin 1.
+4. Connect WCH-LinkE **GND to J4 pin 4** and **SWIO to J4 pin 5**. Leave pins 1, 2, 3 and 6 open.
+5. Supply 5 V through J2. Run `minichlink -i`. Stop if the programmer does not detect a CH32V003.
+6. To enable later DOS updates, [install the VOXF loader once](ch32/README.md#optional-voxf-loader). Skip this step if you always use WCH-LinkE.
+7. Run **one** command from the table. It replaces the application and restarts the MCU.
+
+| Sound modes in addition to the four DAC modes | WCH-LinkE command |
+| --- | --- |
+| Tandy, Game Blaster and dual AY | `minichlink -w CH32PSG.BIN flash -b` |
+| AdLib OPL2 | `minichlink -w CH32OPL2.BIN flash -b` |
+| General MIDI | `minichlink -w CH32MIDI.BIN flash -b` |
+
+Check for `Image written.` and no errors. Disconnect power and WCH-LinkE. Connect the DB25 and restore power through J2. Test playback in a [supported mode](#sound-modes).
+
+## Update firmware from DOS
+
+Use this option for an update or a retry **when you have no programmer**. A blank MCU needs [UART](#install-py32-firmware) or [SWIO](#install-ch32-firmware) first.
+
+- **PY32** requires an application with the LPT updater.
+- **CH32** requires the VOXF loader and an application that can start it. Use SWIO to install `CH32BOOT.BIN`.
+
+1. Stop playback. Disconnect the programmer. Leave BOOT open.
+2. Connect the DB25 and supply power through J2.
+3. Copy `SND2LPT.COM` and one application from [SND2LPT-DOS.zip](https://github.com/xrip/SND2LPT/releases/download/SND2LPT/SND2LPT-DOS.zip) to the same DOS directory.
+4. Run the command for your application. Keep power and the cable connected until the command finishes.
+
+| Application | Command for LPT1 |
+| --- | --- |
+| PY32 · all modes | `SND2LPT FLASH SND2LPT.BIN` |
+| CH32 · PSG | `SND2LPT FLASH CH32PSG.BIN` |
+| CH32 · OPL2 | `SND2LPT FLASH CH32OPL2.BIN` |
+| CH32 · MIDI | `SND2LPT FLASH CH32MIDI.BIN` |
+
+For another port, put the port before `FLASH`. For example, use `SND2LPT LPT2 FLASH CH32MIDI.BIN`.
+
+The utility unloads the resident driver. After the restart, select the sound mode again and check playback.
+
+**If the update fails**, keep power connected. Check the [error message](dos/README.md#firmware-updates). Retry while the loader responds. If the loader does not respond, disconnect the DB25 and use the programmer for your MCU.
+
+The DOS utility sent all four applications to a simulated loader. Updates through a physical DOS parallel port still need a test.
 
 ## Build and test
 

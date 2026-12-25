@@ -6,9 +6,9 @@ Copy [SND2LPT.COM](SND2LPT.COM) to the DOS PC. The same file supports both chips
 
 ```text
 SND2LPT [LPT1|LPT2|LPT3|ADDRxxx] [SET] <DEVICE> [PORTxxx] [ENT] [NOTSR]
-SND2LPT [LPT1|LPT2|LPT3|ADDRxxx] FLASH <FILE.BIN>
 SND2LPT [LPT1|LPT2|LPT3|ADDRxxx] DIAG | PINS
 SND2LPT STATUS | UNLOAD | LIST | HELP
+SND2LPT [LPT1|LPT2|LPT3|ADDRxxx] FLASH <FILE.BIN>
 ```
 
 LPT1 is the default. Use `LPT2` or `LPT3` for another BIOS port. Use `ADDR378` to specify the physical LPT address in hexadecimal. `PORTxxx` sets the emulated sound card address. A bare hexadecimal number also works.
@@ -20,20 +20,6 @@ SND2LPT UNLOAD
 ```
 
 `STATUS` reads the resident driver configuration. It cannot read the active hardware mode. A mode request can succeed on the PC even if the board has no power.
-
-## Firmware updates
-
-Follow the [DOS update procedure](../README.md#update-firmware-from-dos) for image files, commands and recovery.
-
-The command uses the eight data lines, INIT and ACK. The MCU reports the target and page size. The loader checks each page after writing it. PY32 uses 128-byte pages. CH32 uses 64-byte pages.
-
-| Message | Action |
-| --- | --- |
-| No LPT loader reply | Check the port, cable and installed firmware. Use the initial programmer if the loader cannot start. |
-| Invalid device information | Check INIT, ACK and ground. Check the loader version. |
-| Firmware architecture does not match | Select the correct image. The target may still be in the loader. |
-| Page check failed | Record the page number. Keep power connected. Retry if the loader responds. |
-| No valid restart reply | Check whether the application starts before you select a mode. |
 
 ## Resident driver
 
@@ -83,3 +69,17 @@ BUSY and PE share PA14. DIAG cannot detect a swap between these two wires. A mis
 MIDI starts in General MIDI mode. The prefix `F0 41 xx 16 12` selects approximate GM instruments for subsequent MT-32 Program Change messages. The default pitch bend range changes from 2 to 12 semitones. The parser ignores custom timbre data and checksums.
 
 GS (`F0 41 xx 42 12`), GM On (`F0 7E xx 09 01`), GM2 On (`F0 7E xx 09 03`) and the MPU reset command restore GM mapping. Here `xx` is the device ID.
+
+## Firmware updates
+
+Use this command only on a board that already has a compatible LPT loader. For a blank chip, use [PY32 UART](../README.md#install-py32-firmware) or [CH32 SWIO](../README.md#install-ch32-firmware). See the [DOS update procedure](../README.md#update-firmware-from-dos) for files, commands and recovery.
+
+The command uses the eight data lines, INIT and ACK. The MCU reports the target and page size. The loader checks each page after writing it. PY32 uses 128-byte pages. CH32 uses 64-byte pages.
+
+| Message | Action |
+| --- | --- |
+| No LPT loader reply | Check the port, cable and installed firmware. Use the initial programmer if the loader cannot start. |
+| Invalid device information | Check INIT, ACK and ground. Check the loader version. |
+| Firmware architecture does not match | Select the correct image. The target may still be in the loader. |
+| Page check failed | Record the page number. Keep power connected. Retry if the loader responds. |
+| No valid restart reply | Check whether the application starts before you select a mode. |
