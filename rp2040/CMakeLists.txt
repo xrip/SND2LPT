@@ -7,6 +7,7 @@ set(FIRMWARE_SOURCES
     main.c
     rp2040_hal.c
     rp2040_devices.c
+    rp2040_lpt_flash.c
     ../py32/square_synth.c
     ../py32/ay_synth.c
     ../py32/sid_synth.c
@@ -25,7 +26,8 @@ add_executable(SND2LPT
 )
 target_include_directories(SND2LPT PRIVATE . ../py32)
 pico_generate_pio_header(SND2LPT ${CMAKE_CURRENT_LIST_DIR}/snd2lpt.pio)
-target_link_libraries(SND2LPT PRIVATE pico_stdlib hardware_dma hardware_pio)
+target_link_libraries(SND2LPT PRIVATE pico_stdlib hardware_dma hardware_flash hardware_pio hardware_watchdog)
+set_target_properties(SND2LPT PROPERTIES OUTPUT_NAME RP2040) # SND2LPT.BIN is the PY32 image.
 
 # 12 MHz x 128 / 5 / 2 = 153.6 MHz = 1600 x 96 kHz. The audio clock then needs no fractional divider.
 target_compile_definitions(SND2LPT PRIVATE

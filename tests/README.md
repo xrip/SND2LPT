@@ -18,7 +18,7 @@ The C tests cover AY timers and envelopes, MIDI parsing and MT-32 program mappin
 
 The DIAG test runs the DOS utility and the PY32 firmware with a simulated cable. It checks 66 input swaps, 24 fixed input levels, missing replies, status wiring and manual entry. It does not measure electrical levels or real port timing.
 
-The FLASH test runs SND2LPT.COM against a simulated loader. It checks the four application images, page checksums, image rejection and the final restart reply. It does not write to a physical device.
+The FLASH test runs SND2LPT.COM against a simulated loader. It checks the four application images, a test image for RP2040, page checksums, image rejection and the final restart reply. It does not write to a physical device.
 
 The RP2040 tests run the firmware image in [rp2040js](https://github.com/wokwi/rp2040js) and need Node.js. The file headers list the other tools and downloads.
 
@@ -28,7 +28,7 @@ node tests/rp2040/bus.mjs b2.bin
 node tests/rp2040/dosbox.mjs b2.bin dosbox-x.exe jemm
 ```
 
-The bus test replays the DOS driver port writes and checks the captured writes, status lines, audio pitch and DIAG echo. The DOSBox test runs `SND2LPT.COM` in DOSBox-X on Windows with LPT1 connected to the emulated RP2040. It checks DIAG, all mode commands and the six resident drivers. These tests do not measure electrical levels.
+The bus test replays the DOS driver port writes and checks the captured writes, status lines, audio pitch, DIAG echo and firmware update. The DOSBox test runs `SND2LPT.COM` in DOSBox-X on Windows with LPT1 connected to the emulated RP2040. It checks DIAG, all mode commands, `FLASH` and the six resident drivers. These tests do not measure electrical levels.
 
 Build all CH32 presets separately. The Arm tests do not execute RISC-V instructions. For measured workloads, see [Performance](../README.md#performance) and [LPT load measurements](../docs/LPT_STRESS.md).
 

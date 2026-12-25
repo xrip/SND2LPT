@@ -2,7 +2,7 @@
 
 English · [Русский](README.ru.md)
 
-Copy [SND2LPT.COM](SND2LPT.COM) to the DOS PC. The same file supports both chips. Run `SND2LPT LIST` for device names. Check the [mode table](../README.md#sound-modes) for your firmware edition.
+Copy [SND2LPT.COM](SND2LPT.COM) to the DOS PC. The same file supports PY32, CH32 and RP2040. Run `SND2LPT LIST` for device names. Check the [mode table](../README.md#sound-modes) for your firmware edition.
 
 ## Commands
 
@@ -74,9 +74,11 @@ GS (`F0 41 xx 42 12`), GM On (`F0 7E xx 09 01`), GM2 On (`F0 7E xx 09 03`) and t
 
 ## Firmware updates
 
-Use this command only on a board that already has a compatible LPT loader. For a blank chip, use [PY32 UART](../README.md#install-py32-firmware) or [CH32 SWIO](../README.md#install-ch32-firmware). See the [DOS update procedure](../README.md#update-firmware-from-dos) for files, commands and recovery.
+Use this command only on a board that already has a compatible LPT loader. For a blank chip, use [PY32 UART](../README.md#install-py32-firmware) or [CH32 SWIO](../README.md#install-ch32-firmware). For a blank RP2040, hold BOOTSEL, connect USB and copy `RP2040.uf2` to the new drive. See the [DOS update procedure](../README.md#update-firmware-from-dos) for files, commands and recovery.
 
 The command uses the eight data lines, INIT and ACK. The MCU reports the target and page size. The loader checks each written page. PY32 uses 128-byte pages. CH32 uses 64-byte pages.
+
+For RP2040, run `SND2LPT FLASH RP2040.BIN`. The board first receives the complete image in RAM. Then it writes and checks the flash and restarts. If the transfer stops, the board returns to its installed firmware after 5 seconds. The image limit is 64 KB.
 
 | Message | Action |
 | --- | --- |
@@ -84,4 +86,5 @@ The command uses the eight data lines, INIT and ACK. The MCU reports the target 
 | Invalid device information | Check INIT, ACK and ground. Check the loader version. |
 | Firmware architecture does not match | Select the correct image. The target may still be in the loader. |
 | Page check failed | Record the page number. Keep power connected. Retry if the loader responds. |
+| Flash write failed | RP2040 only. Keep the power on and run `FLASH` again. If the board lost power, use BOOTSEL. |
 | No valid restart reply | Check whether the application starts before you select a mode. |

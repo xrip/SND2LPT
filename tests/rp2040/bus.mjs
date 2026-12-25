@@ -8,6 +8,7 @@
  * https://github.com/raspberrypi/pico-bootrom-rp2040/releases (convert the ELF to binary).
  * Set ONLY=name,name to run some tests and VERBOSE=1 to print all results.
  */
+import { readFileSync } from 'node:fs';
 import { Board, PIN, TONES, check, failures, near, pitch } from './board.mjs';
 
 const [bootrom, buildDir = 'build/rp2040/rp2040'] = process.argv.slice(2);
@@ -87,6 +88,46 @@ function tone(b, name) {
     check('minimum ring fill', b.minFill, (n) => n >= 128);
     check('left pitch', pitch(b.frames, 0), near(expected[0], 2));
     check('right pitch', pitch(b.frames, 1), near(expected[1], 2));
+}
+
+/* The transfer functions in dos/snd2lpt/flash.inc */
+class Updater {
+    constructor(board) {
+        this.board = board;
+        command(board, 0xED);
+        this.clock = 0;
+        this.send('VOXF');
+        this.info = [this.receive(), this.receive(), this.receive(), this.receive()];
+    }
+    send(bytes) {
+        for (const byte of Buffer.from(bytes)) {
+            const { board } = this;
+            this.clock ^= 1;
+            board.outb(0, byte);
+            board.outb(2, this.clock ? 0x0F : 0x0B);
+            const start = board.ns;
+            while ((board.status() >> 6 & 1) !== this.clock) {
+                if (board.ns - start > 100e6) { throw new Error('no ACK'); }
+            }
+        }
+    }
+    receive() {
+        let value = 0;
+        for (let bit = 0; bit < 8; ++bit) {
+            this.board.outb(2, 0x0F);
+            this.board.run(63 * this.board.ioNs);
+            value |= (this.board.status() >> 6 & 1) << bit;
+            this.board.outb(2, 0x0B);
+            this.board.run(32 * this.board.ioNs);
+        }
+        return value;
+    }
+    page(index, data, damage = 0) {
+        const bytes = [index & 255, index >> 8, ...data];
+        const sums = [bytes.reduce((a, b) => a ^ b), bytes.reduce((a, b) => a + b) & 255];
+        this.send(['P'.charCodeAt(0), index & 255, index >> 8, 0, data[0] ^ damage, ...data.subarray(1), ...sums]);
+        return this.receive();
+    }
 }
 
 const peak = (frames) => Math.max(...frames.flat().map(Math.abs));
@@ -202,6 +243,33 @@ const tests = {
         drive(0);
         b.run(650e6);
         selectMode(b, 6); /* The board takes commands again after the echo timeout. */
+    },
+
+    flash(b) {
+        const installed = b.mcu.flash.slice(0, 65536);
+        /* A new image with a different size: the firmware and 300 more bytes. */
+        const image = Buffer.concat([readFileSync(buildDir + '/RP2040.bin'), Buffer.alloc(300, 0xA5)]);
+        const pages = Array.from({ length: Math.ceil(image.length / 128) }, (_, i) =>
+            Buffer.concat([image.subarray(i * 128, i * 128 + 128), Buffer.alloc(128, 0xFF)]).subarray(0, 128));
+
+        const broken = new Updater(b);
+        check('device information', broken.info, [0x40, 7, 64, 0x40 ^ 7 ^ 64 ^ 0xA5]);
+        check('page', broken.page(0, pages[1]), 0x5A);
+        b.clock.tick(5e9); /* The host stops here. */
+        b.run(1e6);
+        selectMode(b, 6);
+        check('flash after a broken transfer', Buffer.compare(installed, b.mcu.flash.slice(0, 65536)), 0);
+
+        const update = new Updater(b);
+        check('damaged page', update.page(0, pages[0], 1), 0xE1);
+        check('page out of range', update.page(512, pages[0]), 0xE3);
+        check('all pages', new Set(pages.map((data, i) => update.page(i, data))), (s) => s.size === 1 && s.has(0x5A));
+        update.send('GO');
+        check('flash write status', update.receive(), 0x5A);
+        check('new image in flash', Buffer.compare(image, b.mcu.flash.slice(0, image.length)), 0);
+        b.run(1e6);
+        check('mode after restart', b.mode, 4);
+        selectMode(b, 5);
     },
 
     button(b) {

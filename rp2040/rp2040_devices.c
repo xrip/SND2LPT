@@ -6,6 +6,7 @@
 #include "py32_config.h"
 #include "rp2040_devices.h"
 #include "rp2040_hal.h"
+#include "rp2040_lpt_flash.h"
 #include "square_synth.h"
 #include "ay_synth.h"
 #include "sid_synth.h"
@@ -155,6 +156,13 @@ static void route_status_lines(vox_dev_id_t dev) {
     gpio_set_function(PIN_LPT_PE, dev == VOX_DEV_FTL ? LPT_PIO_FUNC : GPIO_FUNC_SIO);
 }
 
+/* Gives all status lines to software and stops the sound. vox_device_select starts a device again. */
+static void vox_device_stop(void) {
+    irq_set_enabled(LPT_PIO_IRQ, false);
+    route_status_lines(VOX_DEV_COVOX);
+    audio_reset();
+}
+
 static void vox_device_select(vox_dev_id_t dev) {
     irq_set_enabled(LPT_PIO_IRQ, false);
     g_active_dev = dev;
@@ -198,9 +206,7 @@ enum { ECHO_TIMEOUT_MS = 600u };
 /* SND2LPT DIAG: after 8 ms of quiet, any input change clocks out the previous levels.
  * Toggling the whole bus avoids dependence on one correctly wired clock pin. */
 static void lpt_echo(uint32_t timeout_ms) {
-    irq_set_enabled(LPT_PIO_IRQ, false);
-    route_status_lines(VOX_DEV_COVOX);
-    audio_reset();
+    vox_device_stop();
 
     uint32_t previous = lpt_levels(), sample = 0u, bit = 16u;
     uint32_t start = time_us_32(), last_change = start;
@@ -271,6 +277,10 @@ static void poll_mode_command(void) {
     uint8_t cmd = (uint8_t)levels;
     if (cmd == 0xEBu) {
         lpt_echo(ECHO_TIMEOUT_MS);
+    } else if (cmd == 0xEDu) {
+        vox_device_stop();
+        lpt_flash();
+        vox_device_select(g_active_dev);
     } else if (!__builtin_parity(cmd) && (cmd >> 6) == 3u) {
         uint32_t wanted = ((cmd >> 1) & 31u) - 2u;
         if (wanted < VOX_DEV_COUNT) {

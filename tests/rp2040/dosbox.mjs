@@ -1,7 +1,7 @@
 /* Copyright 2026 (c) Ilya Maslennikov aka xrip (https://xrip.ru) */
 /*
  * Runs SND2LPT.COM in DOSBox-X with LPT1 connected to the RP2040 firmware in rp2040js.
- * Checks DIAG, all mode commands, and sound card writes through the resident drivers.
+ * Checks DIAG, all mode commands, the firmware update, and sound card writes through the resident drivers.
  *
  * Usage: node tests/rp2040/dosbox.mjs <bootrom.bin> <dosbox-x.exe> <JEMM directory> [build directory]
  * Needs 64-bit Windows, nasm, a 64-bit MinGW gcc, the items for bus.mjs, and JEMM386 with QPIEMU from
@@ -17,6 +17,8 @@ const [bootrom, dosbox, jemm, buildDir = 'build/rp2040/rp2040'] = process.argv.s
 const sources = import.meta.dirname;
 const work = resolve('build/rp2040-dosbox');
 const driveC = join(work, 'c');
+/* A new image with a different size: the firmware and 300 more bytes. */
+const image = Buffer.concat([readFileSync(buildDir + '/RP2040.bin'), Buffer.alloc(300, 0xA5)]);
 
 /* The sound card port for each captured word. The resident drivers must give back the same words. */
 const cardWrites = {
@@ -61,6 +63,7 @@ function prepare() {
     copyFileSync(dosbox, join(work, 'dosbox-x.exe')); /* It loads the DLL from its own directory. */
     execFileSync('gcc', ['-shared', '-static', '-O2', '-Wall', '-o', join(work, 'inpoutx64.dll'), join(sources, 'inpoutx64.c'), '-lws2_32']);
     copyFileSync('dos/SND2LPT.COM', join(driveC, 'SND2LPT.COM'));
+    writeFileSync(join(driveC, 'RP2040.BIN'), image);
     for (const name of ['JEMM386.EXE', 'JLOAD.EXE', 'QPIEMU.DLL']) { copyFileSync(join(jemm, name), join(driveC, name)); }
     assemble(join(sources, 'qemmdev.asm'), 'QEMMDEV.COM');
     for (const [name, { words }] of Object.entries(TONES)) {
@@ -71,6 +74,7 @@ function prepare() {
     const commands = [
         'SND2LPT DIAG',
         ...['COVOX', 'STEREO', 'FTL', 'DSS'].map((name) => 'SND2LPT ' + name),
+        'SND2LPT FLASH RP2040.BIN',
         'JEMM386 LOAD NOVMW',
         'JLOAD QPIEMU.DLL',
         'QEMMDEV',
@@ -108,6 +112,8 @@ function verify() {
     const output = readFileSync(join(driveC, 'OUTPUT.TXT'), 'latin1');
     check('DIAG', output.includes('PASS: 12 inputs and 3 status connections responded.'), true);
     check('modes', visits.map((visit) => visit.mode), [4, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    check('update', output.includes('Loader accepted the restart command.'), true);
+    check('new image in flash', Buffer.compare(image, board.mcu.flash.slice(0, image.length)), 0);
     check('drivers unloaded', output.split('SND2LPT TSR unloaded.').length - 1, Object.keys(TONES).length);
     for (const [name, { mode, words, pitch: expected }] of Object.entries(TONES)) {
         const visit = visits.findLast((v) => v.mode === mode);

@@ -96,7 +96,7 @@ msg_no386:        db '8086/286 CPU: mode request sent without TSR (TSR requires 
 msg_no_emm:       db 'Error: TSR requires EMM386 4.46+ or QEMM 7.03+ (use NOTSR for mode only).', 13, 10, '$'
 msg_no_amis:      db 'Error: No free AMIS multiplex ID.', 13, 10, '$'
 
-msg_usage:      db 'SND2LPT 2.0 - DOS driver and LPT firmware updater for PY32 and CH32', 13, 10
+msg_usage:      db 'SND2LPT 2.0 - DOS driver and LPT firmware updater for PY32, CH32 and RP2040', 13, 10
                 db 'Copyright 2026 (c) Ilya Maslennikov aka xrip (https://xrip.ru)', 13, 10
                 db 'Usage: SND2LPT [LPT1|LPT2|LPT3|ADDRxxx] [SET] <DEVICE> [PORTxxx] [ENT] [NOTSR]', 13, 10
                 db '       SND2LPT [LPT1|LPT2|LPT3|ADDRxxx] DIAG | PINS | FLASH <FILE.BIN>', 13, 10

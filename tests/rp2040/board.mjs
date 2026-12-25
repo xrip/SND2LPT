@@ -9,33 +9,62 @@ const FIFO_SIZE = 256;
 
 export class Board {
     constructor(bootromPath, buildDir) {
-        const nm = execFileSync('arm-none-eabi-nm', [buildDir + '/SND2LPT.elf'], { encoding: 'utf8', maxBuffer: 1 << 26 });
+        const nm = execFileSync('arm-none-eabi-nm', [buildDir + '/RP2040.elf'], { encoding: 'utf8', maxBuffer: 1 << 26 });
         this.symbols = Object.fromEntries(nm.split(/\r?\n/).map((line) => line.split(' ')).filter((f) => f.length === 3)
             .map(([address, , name]) => [name, parseInt(address, 16)]));
+        this.bootrom = new Uint32Array(new Uint8Array(readFileSync(bootromPath)).buffer);
 
+        this.ns = 0;
+        this.ioNs = 1000; /* Time of one PC port access. */
+        this.inputs = 1 << PIN.BUTTON;
+        this.frames = [];
+        this.shift = this.bclk = this.lrclk = this.left = 0;
+        this.minFill = Infinity;
+        this.start(readFileSync(buildDir + '/RP2040.bin'));
+    }
+
+    start(flash) {
         const { clock, rp2040 } = new Simulator();
         this.clock = clock;
         this.mcu = rp2040;
         this.mcu.logger = new ConsoleLogger(LogLevel.Error, false);
-        this.mcu.loadBootrom(new Uint32Array(new Uint8Array(readFileSync(bootromPath)).buffer));
-        this.mcu.flash.set(readFileSync(buildDir + '/SND2LPT.bin'));
+        this.mcu.loadBootrom(this.bootrom);
+        this.mcu.flash.set(flash);
         this.mcu.core.PC = 0x10000000;
         /* The emulator steps PIO from timers. Step it here to keep the real clock ratios. */
         for (const pio of this.mcu.pio) { pio.run = () => {}; }
-        this.inputs = 1 << PIN.BUTTON;
         Object.defineProperty(this.mcu, 'gpioValues', { get: () => this.inputs });
-
+        this.mcu.peripherals[0x40058].onWatchdogTrigger = () => { this.restart = true; };
+        this.romErase = this.romFunction('RE');
+        this.romProgram = this.romFunction('RP');
+        this.restart = false;
         this.cycle = 0;
-        this.ioNs = 1000; /* Time of one PC port access. */
-        this.frames = [];
-        this.shift = this.bclk = this.lrclk = this.left = 0;
-        this.minFill = Infinity;
         this.fifoSeen = 0;
-        this.outb(2, 0x0B);
-        this.run(20e6);
+        this.run(20e6); /* Boot time */
     }
 
-    get ns() { return this.clock.nanos; }
+    romFunction(code) {
+        const wanted = code.charCodeAt(0) | code.charCodeAt(1) << 8;
+        let entry = this.mcu.readUint16(0x14);
+        while (this.mcu.readUint16(entry) !== wanted) { entry += 4; }
+        return this.mcu.readUint16(entry + 2) & ~1;
+    }
+
+    /* The emulator has no flash writes. Do the work of the two boot ROM functions here. */
+    emulateFlashRom() {
+        const { core, flash, sram } = this.mcu;
+        const [offset, second, third] = core.registers;
+        if (core.PC === this.romErase) {
+            flash.fill(0xFF, offset, offset + second);
+        } else if (core.PC === this.romProgram) {
+            const source = second - 0x20000000;
+            for (let i = 0; i < third; ++i) { flash[offset + i] &= sram[source + i]; }
+        } else {
+            return;
+        }
+        core.PC = core.LR & ~1;
+    }
+
     get mode() { return this.mcu.readUint8(this.symbols.g_active_dev); }
     word(name) { return this.mcu.readUint32(this.symbols[name]); }
     pin(n) { return this.mcu.gpio[n].outputValue ? 1 : 0; }
@@ -57,11 +86,15 @@ export class Board {
 
     run(ns) {
         const end = this.ns + ns;
-        const { mcu } = this;
         while (this.ns < end) {
+            if (this.restart) { this.start(this.mcu.flash); }
+            const { mcu } = this;
+            if (mcu.core.PC < 0x4000) { this.emulateFlashRom(); }
             const cycles = mcu.core.executeInstruction();
+            const elapsed = cycles * 1e9 / mcu.clkSys;
             this.cycle += cycles;
-            this.clock.tick(cycles * 1e9 / mcu.clkSys);
+            this.ns += elapsed;
+            this.clock.tick(elapsed);
             for (const pio of mcu.pio) {
                 for (const sm of pio.machines) {
                     if (!sm.enabled) { continue; }

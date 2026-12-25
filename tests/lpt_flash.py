@@ -19,7 +19,7 @@ def run(name, data, chip, shift, go=0x5A):
     args = b" FLASH " + name.encode()
     u.mem_write(0x10080, bytes([len(args)]) + args + b"\r")
     u.mem_write(0x408, struct.pack("<H", 0x378))
-    cursor = tick = last = ack = 0
+    cursor = tick = last = ack = late = 0
     sent = bytearray()
     stream = bytearray()
     result = []
@@ -59,7 +59,7 @@ def run(name, data, chip, shift, go=0x5A):
             bits.extend([(val >> i) & 1 for i in range(8)])
 
     def write(cpu, port, size, value, user):
-        nonlocal last, ack
+        nonlocal last, ack, late
         if port == 0x378:
             last = value
             return
@@ -80,10 +80,12 @@ def run(name, data, chip, shift, go=0x5A):
         ack = (value >> 2) & 1
         sent.append(last)
         if sent == b"VOXF":
-            k = 64 if chip == 0x32 else 16
+            k = 16 if chip == 0x33 else 64
             reply([chip, shift, k, chip ^ shift ^ k ^ 0xA5])
             sent.clear()
         elif sent == b"GO":
+            # RP2040 writes the complete image before this ACK. One read takes one tick here.
+            late = 100 if chip == 0x40 else 0
             reply([go])
             sent.clear()
         elif sent[0] == ord("P") and len(sent) == (1 << shift) + 6:
@@ -96,7 +98,11 @@ def run(name, data, chip, shift, go=0x5A):
             reply([0x5A])
 
     def read(cpu, port, size, user):
+        nonlocal late
         assert port == 0x379
+        if late:
+            late -= 1
+            return (ack ^ 1) << 6
         return ack << 6
 
     def clock(cpu, access, addr, size, val, user):
@@ -115,19 +121,28 @@ def run(name, data, chip, shift, go=0x5A):
 
 
 def check():
-    for name in ["CH32PSG.BIN", "CH32OPL2.BIN", "CH32MIDI.BIN", "SND2LPT.BIN"]:
-        data = (Path("docs/firmware") / name).read_bytes()
-        chip, shift = (0x32, 7) if name == "SND2LPT.BIN" else (0x33, 6)
+    pico = b"\x00\xb5" + bytes(range(256)) * 3
+    images = {
+        name: (Path("docs/firmware") / name).read_bytes()
+        for name in ["CH32PSG.BIN", "CH32OPL2.BIN", "CH32MIDI.BIN", "SND2LPT.BIN"]
+    }
+    images["RP2040.BIN"] = pico
+    targets = {"SND2LPT.BIN": (0x32, 7), "RP2040.BIN": (0x40, 7)}
+    for name, data in images.items():
+        chip, shift = targets.get(name, (0x33, 6))
         rc, received = run(name, data, chip, shift)
         assert rc == 0x4C00
         size = 1 << shift
         assert received == data.ljust((len(data) + size - 1) // size * size, b"\xff")
-    arm = (Path("docs/firmware") / "SND2LPT.BIN").read_bytes()[:128]
+    arm = images["SND2LPT.BIN"][:128]
     boot = Path("docs/firmware/CH32BOOT.BIN").read_bytes()
     assert run("INVALID.BIN", arm, 0x32, 8) == (0x4C01, b"")
     assert run("INVALID.BIN", arm, 0x33, 6) == (0x4C01, b"")
     assert run("CH32BOOT.BIN", boot, 0x33, 6) == (0x4C01, b"")
     assert run("TEST.BIN", arm, 0x32, 7, 0)[0] == 0x4C01
+    assert run("SND2LPT.BIN", arm, 0x40, 7) == (0x4C01, b"")
+    assert run("RP2040.BIN", pico, 0x32, 7) == (0x4C01, b"")
+    assert run("RP2040.BIN", pico, 0x40, 7, 0xE2)[0] == 0x4C01
 
 
 if __name__ == "__main__":
