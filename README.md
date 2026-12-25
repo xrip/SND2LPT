@@ -4,6 +4,8 @@ SND2LPT connects a DOS parallel port to a stereo line input. One PCB accepts eit
 
 **Fit only one MCU.** PY32 supports all ten modes in one image. CH32 uses three separate firmware editions.
 
+[Gerbers and drill files](https://github.com/xrip/SND2LPT/releases/download/SND2LPT/SND2LPT-Gerbers.zip) · [KiCad project](https://github.com/xrip/SND2LPT/releases/download/SND2LPT/SND2LPT-KiCad.zip) · [DOS utility and firmware](https://github.com/xrip/SND2LPT/releases/download/SND2LPT/SND2LPT-DOS.zip) · [All downloads](https://github.com/xrip/SND2LPT/releases/tag/SND2LPT)
+
 | PY32F003F18P6TU · U1 on the front | CH32V003F4P6 · U2 on the back |
 | --- | --- |
 | [![Front with U1](docs/renders/top.png)](https://xrip.github.io/SND2LPT/docs/viewer.html?chip=py32) | [![Back with U2](docs/renders/bottom.png)](https://xrip.github.io/SND2LPT/docs/viewer.html?chip=ch32) |

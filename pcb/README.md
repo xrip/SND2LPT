@@ -2,11 +2,17 @@
 
 [KiCad project](SND2LPT.kicad_pro) · [Schematic](SND2LPT.kicad_sch) · [PCB](SND2LPT.kicad_pcb) · [Circuit PDF](../docs/schematic.pdf) · [Pin map](../docs/pinout.svg) · [Case](../case/print.3mf)
 
-Both variants use the same 41.5 × 39.0 mm board. Use two copper layers and 1.6 mm FR-4. Keep the project libraries next to the KiCad files.
+## Order the PCB
 
-**Install one MCU only.** U1 and U2 share signal lines. If you install both chips, their outputs can drive the same line to opposite levels.
+1. Upload [SND2LPT-Gerbers.zip](https://github.com/xrip/SND2LPT/releases/download/SND2LPT/SND2LPT-Gerbers.zip) to the manufacturer. Both MCUs use the same board.
+2. Select two copper layers and 1.6 mm FR-4.
+3. Check the preview. The outline must measure 41.5 × 39 mm. Check the four plated slots at J2 and the pads on both sides at J1.
+
+To edit the design, extract [SND2LPT-KiCad.zip](https://github.com/xrip/SND2LPT/releases/download/SND2LPT/SND2LPT-KiCad.zip). Open `SND2LPT.kicad_pro` in KiCad 10. Keep the project libraries next to the KiCad files.
 
 ## Select the assembly
+
+**Install one MCU only.** U1 and U2 share signal lines. If you install both chips, their outputs can drive the same line to opposite levels.
 
 | KiCad variant | PY32 | CH32 |
 | --- | --- | --- |
@@ -18,7 +24,7 @@ Both variants use the same 41.5 × 39.0 mm board. Use two copper layers and 1.6 
 
 The [shared BOM](../docs/bom.csv) lists the quantity for each variant. A zero means leave the footprint empty. The [interactive BOM](https://xrip.github.io/SND2LPT/docs/ibom.html) shows one variant at a time.
 
-Select PY32 or CH32 in KiCad 10 before you export the bill of materials (BOM). Use the same variant for the placement file and assembly model. Exclude parts marked DNP (do not populate). The default population matches PY32. Both variants use the same copper and drill files.
+Select PY32 or CH32 in KiCad 10 before you export the bill of materials (BOM). Use the same variant for the placement file and assembly model. Exclude parts marked DNP (do not populate). The default variant is PY32.
 
 ## Assemble the board
 
