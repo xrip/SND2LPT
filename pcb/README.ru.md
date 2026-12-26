@@ -4,6 +4,8 @@
 
 [Проект KiCad](SND2LPT.kicad_pro) · [Принципиальная схема](SND2LPT.kicad_sch) · [Плата](SND2LPT.kicad_pcb) · [Схема PDF](../docs/schematic.pdf) · [Схема выводов](../docs/pinout.svg) · [Корпус](../case/print.3mf)
 
+Эта плата предназначена для PY32 и CH32. Для модуля RP2040 есть [отдельная плата](rp2040/README.ru.md).
+
 ## Заказ платы
 
 1. Загрузите [SND2LPT-Gerbers.zip](https://github.com/xrip/SND2LPT/releases/download/SND2LPT/SND2LPT-Gerbers.zip) производителю. Оба микроконтроллера (МК) используют одну плату.

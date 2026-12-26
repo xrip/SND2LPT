@@ -4,6 +4,8 @@ English · [Русский](README.ru.md)
 
 [KiCad project](SND2LPT.kicad_pro) · [Schematic](SND2LPT.kicad_sch) · [PCB](SND2LPT.kicad_pcb) · [Circuit PDF](../docs/schematic.pdf) · [Pin map](../docs/pinout.svg) · [Case](../case/print.3mf)
 
+This board is for PY32 and CH32. The RP2040 module has a [separate board](rp2040/README.md).
+
 ## Order the PCB
 
 1. Upload [SND2LPT-Gerbers.zip](https://github.com/xrip/SND2LPT/releases/download/SND2LPT/SND2LPT-Gerbers.zip) to the manufacturer. Both MCUs use the same board.

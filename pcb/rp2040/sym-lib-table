@@ -1,0 +1,4 @@
+(sym_lib_table
+  (version 7)
+  (lib (name "SND2LPT")(type "KiCad")(uri "${KIPRJMOD}/../SND2LPT.kicad_sym")(options "")(descr "SND2LPT MCU symbols"))
+)
