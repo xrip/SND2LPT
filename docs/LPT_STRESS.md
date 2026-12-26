@@ -2,7 +2,7 @@
 
 English · [Русский](LPT_STRESS.ru.md)
 
-This document records synthetic LPT input sweeps for both MCUs. For isolated synthesis costs, see [Performance](../README.md#performance).
+This document records synthetic LPT input sweeps for PY32 and CH32. For isolated synthesis costs, see [Performance](../README.md#performance).
 
 ## PY32F003F18P6TU input load
 

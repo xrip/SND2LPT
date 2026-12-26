@@ -272,17 +272,6 @@ const tests = {
         selectMode(b, 5);
     },
 
-    button(b) {
-        b.inputs &= ~(1 << PIN.BUTTON);
-        b.run(15e6);
-        check('before 20 ms', b.mode, 4);
-        b.run(10e6);
-        check('after 20 ms', b.mode, 5);
-        b.inputs |= 1 << PIN.BUTTON;
-        b.run(30e6);
-        check('release', b.mode, 5);
-    },
-
     /* Back-to-back OPL2 writes with short port cycles. */
     fast(b) {
         for (const ns of [500, 350]) {

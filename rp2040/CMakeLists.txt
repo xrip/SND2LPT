@@ -24,10 +24,19 @@ add_executable(SND2LPT
     ../py32/midi_kernel_m0.S
     ../py32/opl2_kernels_m0.S
 )
+option(SND2LPT_RP2040_PWM "Use 96 kHz stereo PWM on GP26/GP27 instead of I2S" OFF)
+
 target_include_directories(SND2LPT PRIVATE . ../py32)
 pico_generate_pio_header(SND2LPT ${CMAKE_CURRENT_LIST_DIR}/snd2lpt.pio)
 target_link_libraries(SND2LPT PRIVATE pico_stdlib hardware_dma hardware_flash hardware_pio hardware_watchdog)
-set_target_properties(SND2LPT PROPERTIES OUTPUT_NAME RP2040) # SND2LPT.BIN is the PY32 image.
+if(SND2LPT_RP2040_PWM)
+    target_link_libraries(SND2LPT PRIVATE hardware_pwm)
+    target_compile_definitions(SND2LPT PRIVATE SND2LPT_RP2040_PWM=1)
+    set_target_properties(SND2LPT PROPERTIES OUTPUT_NAME RP2040_PWM)
+else()
+    target_compile_definitions(SND2LPT PRIVATE SND2LPT_RP2040_PWM=0)
+    set_target_properties(SND2LPT PROPERTIES OUTPUT_NAME RP2040) # SND2LPT.BIN is the PY32 image.
+endif()
 
 # 12 MHz x 128 / 5 / 2 = 153.6 MHz = 1600 x 96 kHz. The audio clock then needs no fractional divider.
 target_compile_definitions(SND2LPT PRIVATE

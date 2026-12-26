@@ -20,7 +20,9 @@ enum {
     PIN_LPT_BUSY     = 15,
     PIN_LPT_PE       = 16,
     PIN_LPT_SELECT   = 17,
-    PIN_MODE_BUTTON  = 18, /* Closes to ground. */
+    /* I2S and PWM share GP26 and GP27. Only one audio output is built. */
+    PIN_PWM_L        = 26, /* PWM5_A: left RC filter output. */
+    PIN_PWM_R        = 27, /* PWM5_B: right RC filter output. */
     PIN_I2S_DATA     = 26,
     PIN_I2S_BCLK     = 27,
     PIN_I2S_LRCLK    = 28,

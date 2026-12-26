@@ -2,27 +2,27 @@
 
 English · [Русский](README.ru.md)
 
-SND2LPT is a stereo sound card for the DOS parallel port. Use [SND2LPT.COM](dos/SND2LPT.COM) to select a sound mode.
+SND2LPT is a stereo sound card for the DOS and Windows 3.1/95/98 parallel port. Use [SND2LPT.COM](dos/SND2LPT.COM) in DOS or the [Windows driver kit](win/README.md) in Windows to select a sound mode.
 
-**Install only one MCU.** PY32 supports all ten modes in one image. CH32 uses three separate firmware editions.
+PY32 and CH32 share the 41.5 × 39 mm PCB (**install only one MCU on that board**). RP2040 uses a separate 65 × 42 mm board with a YD-RP2040 module and either a GY-PCM5102 I2S DAC module or a stereo PWM RC filter (shared `GP26`/`GP27` pins). PY32 and RP2040 support all ten modes in one image. CH32 uses three separate firmware editions.
 
 [Gerbers and drill files](https://github.com/xrip/SND2LPT/releases/download/SND2LPT/SND2LPT-Gerbers.zip) · [KiCad project](https://github.com/xrip/SND2LPT/releases/download/SND2LPT/SND2LPT-KiCad.zip) · [DOS utility and firmware](https://github.com/xrip/SND2LPT/releases/download/SND2LPT/SND2LPT-DOS.zip) · [All downloads](https://github.com/xrip/SND2LPT/releases/tag/SND2LPT)
 
-| PY32F003F18P6TU · U1 on the front | CH32V003F4P6 · U2 on the back |
-| --- | --- |
-| [![Front with U1](docs/renders/top.png)](https://xrip.github.io/SND2LPT/docs/viewer.html?chip=py32) | [![Back with U2](docs/renders/bottom.png)](https://xrip.github.io/SND2LPT/docs/viewer.html?chip=ch32) |
-| [Install PY32 firmware via UART](#install-py32-firmware) | [Install CH32 firmware via SWIO](#install-ch32-firmware) |
-| [PY32 to DB25 wiring diagram](docs/wiring-py32.svg) | [CH32 to DB25 wiring diagram](docs/wiring-ch32.svg) |
+| PY32F003F18P6TU · U1 on the front | CH32V003F4P6 · U2 on the back | RP2040 · YD-RP2040 + GY-PCM5102 / PWM |
+| --- | --- | --- |
+| [![Front with U1](docs/renders/top.png)](https://xrip.github.io/SND2LPT/docs/viewer.html?chip=py32) | [![Back with U2](docs/renders/bottom.png)](https://xrip.github.io/SND2LPT/docs/viewer.html?chip=ch32) | [![RP2040 board](pcb/rp2040/board.png)](pcb/rp2040/README.md) |
+| [Install PY32 firmware via UART](#install-py32-firmware) | [Install CH32 firmware via SWIO](#install-ch32-firmware) | [Install RP2040 firmware via USB](#install-rp2040-firmware) |
+| [PY32 to DB25 wiring diagram](docs/wiring-py32.svg) | [CH32 to DB25 wiring diagram](docs/wiring-ch32.svg) | [RP2040 PCB assembly](pcb/rp2040/README.md) |
 
-[3D viewer and interactive BOM](https://xrip.github.io/SND2LPT/docs/viewer.html) · [Parts list](docs/bom.csv) · [PCB assembly](pcb/README.md) · [Schematic](docs/schematic.pdf) · [Pin map](docs/pinout.svg) · [Case](case/README.md)
+[3D viewer and interactive BOM](https://xrip.github.io/SND2LPT/docs/viewer.html) · [Parts list](docs/bom.csv) · [PY32/CH32 PCB](pcb/README.md) · [RP2040 PCB](pcb/rp2040/README.md) · [Windows 3.1/95/98 drivers](win/README.md) · [Schematic](docs/schematic.pdf) · [Pin map](docs/pinout.svg) · [Case](case/README.md)
 
 ## Start here
 
-1. Assemble the [41.5 × 39 mm PCB](pcb/README.md) or follow the [DIY wiring guide](pcb/README.md#diy-wiring).
-2. Install the firmware. Use a [UART adapter for PY32](#install-py32-firmware) or [WCH-LinkE for CH32](#install-ch32-firmware).
-3. Disconnect the programmer. Connect the DB25 to a compatible LPT port. Supply 5 V through J2.
-4. Connect J3 to powered speakers or a line input. Start at low volume.
-5. Copy [SND2LPT.COM](dos/SND2LPT.COM) to the DOS PC. Run `SND2LPT LIST`.
+1. Assemble the [41.5 × 39 mm PY32/CH32 PCB](pcb/README.md), follow the [DIY wiring guide](pcb/README.md#diy-wiring), or assemble the [65 × 42 mm RP2040 PCB](pcb/rp2040/README.md).
+2. Install the firmware. Use a [UART adapter for PY32](#install-py32-firmware), [WCH-LinkE for CH32](#install-ch32-firmware), or [USB BOOTSEL for RP2040](#install-rp2040-firmware).
+3. Disconnect the programmer. Connect the DB25 to a compatible LPT port. Supply 5 V through J2 (PY32/CH32) or the YD-RP2040 USB-C port (RP2040).
+4. Connect J3 (PY32/CH32) or J2 (RP2040) to powered speakers or a line input. Start at low volume.
+5. In DOS, copy [SND2LPT.COM](dos/SND2LPT.COM) to the PC and run `SND2LPT LIST`. In Windows 3.1/95/98, install the [Windows driver kit](win/README.md).
 6. Select a [sound mode](#sound-modes) that your firmware supports. For example, run `SND2LPT COVOX` for LPT1.
 
 If you used the previous DOS driver, unload it with the old utility or restart DOS first. The new utility uses a different resident driver ID.
@@ -33,20 +33,20 @@ The board connects directly to the host. Check the host output levels and the vo
 
 An unsupported request leaves CH32 in its previous mode. The DOS utility sends mode requests and does not wait for confirmation.
 
-| ID | DOS command | Device | PY32 | CH32 edition and rate |
-| --- | --- | --- | --- | --- |
-| 0 | `SND2LPT COVOX` | Covox Speech Thing | 96 kHz | All · 96 kHz |
-| 1 | `SND2LPT STEREO` | Stereo-On-1 | 96 kHz | All · 96 kHz |
-| 2 | `SND2LPT FTL` | FTL Sound Adapter | 96 kHz | All · 96 kHz |
-| 3 | `SND2LPT DSS` | Disney Sound Source | 7 kHz | All · 7 kHz |
-| 4 | `SND2LPT OPL2` | AdLib / OPL2LPT | 32 kHz | OPL2 · 24 kHz |
-| 5 | `SND2LPT TND` | Tandy 3-Voice | 48 kHz | PSG · 48 kHz |
-| 6 | `SND2LPT CMS` | Game Blaster (CMS) | 48 kHz | PSG · 48 kHz |
-| 7 | `SND2LPT MIDI` | General MIDI | 24 kHz | MIDI · 24 kHz |
-| 8 | `SND2LPT SID` | Innovation SSI-2001 | 32 kHz | Unavailable |
-| 9 | `SND2LPT AY` | Covox Sound Master / dual AY8930 | 32 kHz | PSG · 32 kHz |
+| ID | DOS command | Device | PY32 (48 MHz) | CH32 edition and rate | RP2040 (96 kHz I2S) |
+| --- | --- | --- | --- | --- | --- |
+| 0 | `SND2LPT COVOX` | Covox Speech Thing | 96 kHz | All · 96 kHz | 96 kHz |
+| 1 | `SND2LPT STEREO` | Stereo-On-1 | 96 kHz | All · 96 kHz | 96 kHz |
+| 2 | `SND2LPT FTL` | FTL Sound Adapter | 96 kHz | All · 96 kHz | 96 kHz |
+| 3 | `SND2LPT DSS` | Disney Sound Source | 7 kHz | All · 7 kHz | 7 kHz |
+| 4 | `SND2LPT OPL2` | AdLib / OPL2LPT | 32 kHz | OPL2 · 24 kHz | 32 kHz |
+| 5 | `SND2LPT TND` | Tandy 3-Voice | 48 kHz | PSG · 48 kHz | 48 kHz |
+| 6 | `SND2LPT CMS` | Game Blaster (CMS) | 48 kHz | PSG · 48 kHz | 48 kHz |
+| 7 | `SND2LPT MIDI` | General MIDI | 24 kHz | MIDI · 24 kHz | 24 kHz |
+| 8 | `SND2LPT SID` | Innovation SSI-2001 | 32 kHz | Unavailable | 32 kHz |
+| 9 | `SND2LPT AY` | Covox Sound Master / dual AY8930 | 32 kHz | PSG · 32 kHz | 32 kHz |
 
-The rates assume a 48 MHz clock. PY32 starts in OPL2 mode. CH32 starts in Tandy, OPL2 or MIDI mode according to the edition. Select Stereo-On-1 and FTL manually on CH32. Only PY32 drives BUSY and PE through R3 and R4.
+PY32 and CH32 rates assume a 48 MHz clock. RP2040 runs at 153.6 MHz and repeats each synth sample to a fixed 96 kHz I2S output stream. PY32 and RP2040 include all ten modes in one image, start in OPL2 mode, and drive ACK, BUSY, and PE. CH32 starts in Tandy, OPL2, or MIDI mode according to the edition and drives ACK only. Select Stereo-On-1 and FTL manually on CH32.
 
 > [!NOTE]
 > The CH32V003F4P6 has 16 KiB of application flash and 2 KiB of SRAM. Because of this memory limit, CH32 firmware splits into three editions: `CH32PSG.BIN`, `CH32OPL2.BIN` and `CH32MIDI.BIN`. All three editions include the four DAC modes. None includes SID. You can change editions with WCH-LinkE or from DOS with the VOXF loader.
@@ -125,19 +125,32 @@ fc.exe /b CH32BOOT.BIN check-boot.bin
 
 </details>
 
+## Install RP2040 firmware
+
+Use `RP2040.uf2` (I2S `GY-PCM5102` variant) or `RP2040_PWM.uf2` (stereo PWM variant) with the **YD-RP2040** module on the [RP2040 PCB](pcb/rp2040/README.md). No external programmer is required.
+
+1. Hold the `BOOT` button on the YD-RP2040 module.
+2. Connect the USB-C port of the module to your PC.
+3. Release `BOOT` after the USB mass-storage drive appears.
+4. Copy `RP2040.uf2` (I2S) or `RP2040_PWM.uf2` (PWM) to that drive. The board restarts into OPL2 mode.
+5. Connect the DB25 to a compatible LPT port. Connect the GY-PCM5102 jack (I2S) or `J2` (PWM) to powered speakers or a line input.
+
+The RP2040 board connects DB25 directly to digital pins `GP1`–`GP17` (without a level shifter). Both audio variants share `GP26` (`I2S_DATA` / `PWM_L`) and `GP27` (`I2S_BCLK` / `PWM_R`), and I2S adds `GP28` (`I2S_LRCLK`). Populate only one variant on the board. See the [RP2040 PCB guide](pcb/rp2040/README.md) for assembly details and pin mapping.
+
 ## Update firmware from DOS
 
-Update an existing application over LPT **when you have no programmer**. A blank MCU needs [UART](#install-py32-firmware) or [SWIO](#install-ch32-firmware) first.
+Update an existing application over LPT **when you have no programmer**. A blank MCU needs [UART](#install-py32-firmware), [SWIO](#install-ch32-firmware), or [USB BOOTSEL](#install-rp2040-firmware) first.
 
 <details>
 <summary>DOS update steps, commands and recovery</summary>
 
 - **PY32** requires an application with the LPT updater.
 - **CH32** requires the VOXF loader and an application that can start it. Install VOXF via SWIO in [Install CH32 firmware](#install-ch32-firmware) first.
+- **RP2040** includes the RAM-staged VOXF updater in its application. It accepts images up to 64 KiB and returns to the installed firmware after 5 seconds if a transfer stops.
 
 1. Stop playback. Disconnect the programmer. Leave BOOT open.
-2. Connect the DB25. Supply 5 V through J2.
-3. Copy `SND2LPT.COM` and one application from [SND2LPT-DOS.zip](https://github.com/xrip/SND2LPT/releases/download/SND2LPT/SND2LPT-DOS.zip) to the same DOS directory.
+2. Connect the DB25. Supply 5 V through J2 (PY32/CH32) or USB-C (RP2040).
+3. Copy `SND2LPT.COM` and one application image to the same DOS directory.
 4. Run the command for your application. Keep power and the cable connected until the command finishes.
 
 | Application | Command for LPT1 |
@@ -146,44 +159,47 @@ Update an existing application over LPT **when you have no programmer**. A blank
 | CH32 · PSG | `SND2LPT FLASH CH32PSG.BIN` |
 | CH32 · OPL2 | `SND2LPT FLASH CH32OPL2.BIN` |
 | CH32 · MIDI | `SND2LPT FLASH CH32MIDI.BIN` |
+| RP2040 · all modes | `SND2LPT FLASH RP2040.BIN` |
 
 For another port, put the port before `FLASH`. For example, use `SND2LPT LPT2 FLASH CH32MIDI.BIN`.
 
 The utility unloads the resident driver. After the restart, select the sound mode again. Check playback.
 
-**If the update fails**, keep power connected. Check the [error message](dos/README.md#firmware-updates). Retry while the loader responds. If the loader does not respond, disconnect the DB25. Then use the programmer for your MCU.
+**If the update fails**, keep power connected. Check the [error message](dos/README.md#firmware-updates). Retry while the loader responds. If the loader does not respond, disconnect the DB25. Then use UART (PY32), WCH-LinkE (CH32), or USB BOOTSEL (RP2040).
 
 On CH32, the active application starts VOXF, and VOXF checks PA2 at startup. A link from J4 pin 6 to pin 4 keeps VOXF active **only if VOXF starts**. This link cannot start VOXF. Leave pin 6 open for normal use.
 
-The DOS utility sent all four applications to a simulated loader. Updates through a physical parallel port on a DOS PC still need a test.
+The DOS utility sent PY32, CH32, and RP2040 images to simulated loaders and passed a DOSBox-X test with the emulated RP2040. Updates through a physical parallel port on a DOS PC still need a test.
 
 </details>
 
 ## Build and test
 
-Build firmware with CMake 3.21 or later, Ninja and Arm or RISC-V GCC. Build the DOS utility with NASM. Run the [host tests](tests/README.md).
+Build firmware with CMake 3.21 or later, Ninja, and Arm or RISC-V GCC (plus Pico SDK for RP2040). Build the DOS utility with NASM. Build the Windows driver kit with Open Watcom 2.0. Run the [host tests](tests/README.md).
 
 <details>
 <summary>Build commands and image sizes</summary>
 
-Install Arm GNU tools for PY32 or xPack RISC-V GCC for CH32. Run the commands from the repository root.
+Install Arm GNU tools for PY32 and RP2040 (plus Pico SDK with `PICO_SDK_PATH` set for RP2040), or xPack RISC-V GCC for CH32. Run the commands from the repository root.
 
 ```sh
 cmake --preset release
 cmake --build --preset release
 ```
 
-For CH32, replace `release` in both commands with the preset in the table. Each target has a separate build directory.
+For CH32 or RP2040, replace `release` in both commands with the preset in the table. Each target has a separate build directory.
 
 | Preset | Output | Image bytes | Static SRAM bytes | SRAM left for stack |
 | --- | --- | ---: | ---: | ---: |
 | `release` | `build/release/SND2LPT.bin` | 45,508 | 7,228 | 964 |
+| `rp2040` | `build/rp2040/rp2040/RP2040.uf2`, `RP2040.bin` | 52,424 | — | 264 KiB SRAM |
+| `rp2040-pwm` | `build/rp2040-pwm/rp2040/RP2040_PWM.uf2`, `RP2040_PWM.bin` | 52,412 | — | 264 KiB SRAM |
 | `ch32-psg` | `build/ch32-psg/CH32PSG.bin` | 12,416 | 1,308 | 740 |
 | `ch32-opl2` | `build/ch32-opl2/CH32OPL2.bin` | 11,496 | 1,640 | 408 |
 | `ch32-midi` | `build/ch32-midi/CH32MIDI.bin` | 14,708 | 1,460 | 588 |
 | `ch32-boot` | `build/ch32-boot/CH32BOOT.bin` | 1,032 | 0 | Separate boot stack |
 
-These sizes use Arm GCC 15.2.1 and RISC-V GCC 15.2.0. The CH32 loader uses a separate 1,920-byte boot region. The application images use the main flash.
+PY32 and CH32 sizes use Arm GCC 15.2.1 and RISC-V GCC 15.2.0. The `rp2040` and `rp2040-pwm` builds copy code and data into RAM (`copy_to_ram`) so LPT flash updates can erase flash safely. The CH32 loader uses a separate 1,920-byte boot region. The application images use the main flash.
 
 Build the DOS utility with NASM.
 
@@ -191,11 +207,18 @@ Build the DOS utility with NASM.
 nasm -f bin -I dos/ -Wall -Wno-reloc-abs-word -Werror -o dos/SND2LPT.COM dos/snd2lpt.asm
 ```
 
+Build and check the Windows 3.1/95/98 driver kit on Windows with Open Watcom 2.0 (default `E:\WATCOM`) and Python 3.
+
+```powershell
+pwsh -File win\build.ps1
+python win\tests\check_binaries.py build\win
+```
+
 </details>
 
 ## Performance
 
-The table below compares synthesis load at 48 MHz on one test chip per MCU. PY32 figures exclude PWM interrupt overhead. CH32 figures include approximately 85 cycles per PWM interrupt. For sustained and burst LPT load sweeps on both MCUs, see [LPT load measurements](docs/LPT_STRESS.md).
+The table below compares synthesis load at 48 MHz on one test chip per MCU for PY32 and CH32. PY32 figures exclude PWM interrupt overhead. CH32 figures include approximately 85 cycles per PWM interrupt. RP2040 runs the same Cortex-M0+ assembly kernels from RAM at 153.6 MHz with PIO bus capture and DMA I2S output. For sustained and burst LPT load sweeps on PY32 and CH32, see [LPT load measurements](docs/LPT_STRESS.md).
 
 | Mode | Workload | PY32 (synth only) | CH32 (synth + PWM ISR) |
 | --- | --- | --- | --- |
@@ -268,4 +291,4 @@ Select **PCB only** to see the populated side. Select a part in the BOM to highl
 - The General MIDI synthesizer uses sine synthesis based on [embedded-midi-synth](https://github.com/xrip/embedded-midi-synth), with six wavetables, drums, and MT-32 preset remapping for DreamBlaster S2P. It works with Peter De Wachter's [softmpu](https://github.com/pdewacht/softmpu) (fork of [bjt42/softmpu](https://github.com/bjt42/softmpu)) and [s2ptools](https://github.com/pdewacht/s2ptools).
 - The DOS utility uses I/O virtualization patterns for EMM386 and QEMM from Peter De Wachter's [adlipt](https://github.com/pdewacht/adlipt), [tndlpt](https://github.com/pdewacht/tndlpt), and [cmslpt](https://github.com/pdewacht/cmslpt).
 - The PY32 register definitions use layouts checked against `py32f003x8.h` from [IOsetting/py32f0-template](https://github.com/IOsetting/py32f0-template).
-- The PCB, case, viewer, and test tools use [KiCad](https://www.kicad.org/), [InteractiveHtmlBom](https://github.com/openscopeproject/InteractiveHtmlBom), [CadQuery](https://github.com/CadQuery/cadquery), [Three.js](https://threejs.org/), and [Unicorn Engine](https://www.unicorn-engine.org/).
+- The PCB, case, viewer, Windows driver kit, and test tools use [KiCad](https://www.kicad.org/), [InteractiveHtmlBom](https://github.com/openscopeproject/InteractiveHtmlBom), [CadQuery](https://github.com/CadQuery/cadquery), [Three.js](https://threejs.org/), [Unicorn Engine](https://www.unicorn-engine.org/), the [Raspberry Pi Pico SDK](https://github.com/raspberrypi/pico-sdk), [rp2040js](https://github.com/wokwi/rp2040js), and [Open Watcom 2.0](https://github.com/open-watcom/open-watcom-v2).

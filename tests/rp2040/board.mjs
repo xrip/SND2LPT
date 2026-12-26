@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { Simulator, ConsoleLogger, LogLevel } from 'rp2040js';
 
-export const PIN = { DIR: 0, D0: 1, SELIN: 12, ERROR: 13, ACK: 14, BUSY: 15, PE: 16, SELECT: 17, BUTTON: 18, UNMUTE: 29 };
+export const PIN = { DIR: 0, D0: 1, SELIN: 12, ERROR: 13, ACK: 14, BUSY: 15, PE: 16, SELECT: 17, UNMUTE: 29 };
 const FIFO_SIZE = 256;
 
 export class Board {
@@ -16,7 +16,7 @@ export class Board {
 
         this.ns = 0;
         this.ioNs = 1000; /* Time of one PC port access. */
-        this.inputs = 1 << PIN.BUTTON;
+        this.inputs = 0;
         this.frames = [];
         this.shift = this.bclk = this.lrclk = this.left = 0;
         this.minFill = Infinity;

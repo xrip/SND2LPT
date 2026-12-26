@@ -33,10 +33,10 @@ Modes 0–3 use direct LPT output. Modes 4–9 can use a resident driver (TSR) f
 | TND | 0C0 | Alias TANDY |
 | CMS | 220–22F | Game Blaster |
 | MIDI | 330–331 | Alias S2P. Use [SoftMPU](https://github.com/pdewacht/softmpu) for intelligent mode. |
-| SID | 280–29F | PY32 only. Alias SSI. Add ENT for port 200. |
+| SID | 280–29F | PY32 and RP2040. Alias SSI. Add ENT for port 200. |
 | AY | 220–22F | Aliases CSM and SM |
 
-The utility unloads an existing SND2LPT driver before it selects a new mode. Use `NOTSR` for native LPT software or external drivers. On older CPUs, the utility skips TSR installation. Some protected-mode games bypass I/O traps.
+The utility unloads an existing SND2LPT driver before it selects a new mode. Use `NOTSR` for native LPT software or external drivers. On older CPUs, the utility skips TSR installation. Some protected-mode games bypass I/O traps. For DOS games running inside Windows 3.1/95/98, use the [Windows driver kit](../win/README.md) instead of this TSR.
 
 ```bat
 SND2LPT AY 240
@@ -49,8 +49,8 @@ SOFTMPU.EXE /MPU:330 /OUTPUT:LPT1
 
 Stop playback. Reduce the volume. Disconnect the programmer before you connect the LPT port.
 
-- **Both chips**. Run `SND2LPT PINS` to drive one output high at a time. Measure the DB25 pin relative to ground. Press a key to advance. Press Esc to finish. On CH32, use the [pin map](../docs/pinout.svg) instead of the PY32 GPIO labels.
-- **PY32 only**. Run `SND2LPT DIAG` to check the 12 inputs and three status connections. The test interrupts playback. After the test, DOS requests the resident driver mode or OPL2 if the port has no driver.
+- **All MCUs**. Run `SND2LPT PINS` to drive one output high at a time. Measure the DB25 pin relative to ground. Press a key to advance. Press Esc to finish. On CH32, use the [pin map](../docs/pinout.svg) instead of the PY32 GPIO labels. On RP2040, check the pin mapping in [rp2040_hal.h](../rp2040/rp2040_hal.h).
+- **PY32 and RP2040**. Run `SND2LPT DIAG` to check the 12 inputs and three status connections. The test interrupts playback. After the test, DOS requests the resident driver mode or OPL2 if the port has no driver.
 
 | Result | Meaning |
 | --- | --- |
@@ -74,9 +74,9 @@ GS (`F0 41 xx 42 12`), GM On (`F0 7E xx 09 01`), GM2 On (`F0 7E xx 09 03`) and t
 
 ## Firmware updates
 
-Use this command only on a board that already has a compatible LPT loader. For a blank chip, use [PY32 UART](../README.md#install-py32-firmware) or [CH32 SWIO](../README.md#install-ch32-firmware). For a blank RP2040, hold BOOTSEL, connect USB and copy `RP2040.uf2` to the new drive. See the [DOS update procedure](../README.md#update-firmware-from-dos) for files, commands and recovery.
+Use this command only on a board that already has a compatible LPT loader. For a blank chip, use [PY32 UART](../README.md#install-py32-firmware), [CH32 SWIO](../README.md#install-ch32-firmware), or [RP2040 USB BOOTSEL](../README.md#install-rp2040-firmware). See the [DOS update procedure](../README.md#update-firmware-from-dos) for files, commands and recovery.
 
-The command uses the eight data lines, INIT and ACK. The MCU reports the target and page size. The loader checks each written page. PY32 uses 128-byte pages. CH32 uses 64-byte pages.
+The command uses the eight data lines, INIT and ACK. The MCU reports the target and page size. The loader checks each written page. PY32 and RP2040 use 128-byte pages. CH32 uses 64-byte pages.
 
 For RP2040, run `SND2LPT FLASH RP2040.BIN`. The board first receives the complete image in RAM. Then it writes and checks the flash and restarts. If the transfer stops, the board returns to its installed firmware after 5 seconds. The image limit is 64 KB.
 

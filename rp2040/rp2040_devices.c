@@ -53,12 +53,8 @@ static volatile uint32_t g_dss_tail;
 static uint32_t          g_dss_phase;
 static uint8_t           g_dss_sample;
 
-/* Mode switch state (button and LPT command). */
-static bool     g_btn_candidate;
-static bool     g_btn_state;
-static bool     g_btn_held;
-static uint32_t g_btn_since;
-static bool     g_pcvx_armed;
+/* Mode switch state (LPT command). */
+static bool g_pcvx_armed;
 
 /* ---------------- LPT capture ---------------- */
 
@@ -237,26 +233,6 @@ static void lpt_echo(uint32_t timeout_ms) {
     vox_device_select(g_active_dev);
 }
 
-static void poll_button(void) {
-    uint32_t now = time_us_32();
-    bool pressed = !gpio_get(PIN_MODE_BUTTON);
-    if (pressed != g_btn_candidate) {
-        g_btn_candidate = pressed;
-        g_btn_since = now;
-    } else if (pressed != g_btn_state) {
-        if (now - g_btn_since >= 20000u) {
-            g_btn_state = pressed;
-            g_btn_held = false;
-            if (pressed) {
-                vox_device_select((vox_dev_id_t)((g_active_dev + 1u) % VOX_DEV_COUNT));
-            }
-        }
-    } else if (pressed && !g_btn_held && now - g_btn_since >= 1000000u) {
-        g_btn_held = true;
-        lpt_echo(12000u);
-    }
-}
-
 /* DOS mode command: STROBE=1, AUTOFEED=0, INIT=1, SELIN=0 for at least 50 us. */
 static bool mode_command_active(uint32_t levels) {
     return (levels & LPT_CONTROL) == (LPT_STROBE | LPT_INIT);
@@ -418,7 +394,6 @@ static void render_sample(vox_dev_id_t dev, uint32_t repeat) {
 }
 
 void vox_device_poll(void) {
-    poll_button();
     poll_mode_command();
 
     vox_dev_id_t dev = g_active_dev;
