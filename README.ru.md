@@ -14,7 +14,7 @@ PY32 и CH32 используют общую плату 41,5 × 39 мм (**ус�
 | [Установить прошивку PY32 через UART](#установка-прошивки-py32) | [Установить прошивку CH32 через SWIO](#установка-прошивки-ch32) | [Установить прошивку RP2040 через USB](#установка-прошивки-rp2040) |
 | [Схема подключения PY32 к DB25](docs/wiring-py32.svg) | [Схема подключения CH32 к DB25](docs/wiring-ch32.svg) | [Сборка платы RP2040](pcb/rp2040/README.ru.md) |
 
-[3D-просмотр и интерактивный BOM](https://xrip.github.io/SND2LPT/docs/viewer.html) · [Перечень элементов](docs/bom.csv) · [Плата PY32/CH32](pcb/README.ru.md) · [Плата RP2040](pcb/rp2040/README.ru.md) · [Драйверы Windows 3.1/95/98](win/README.ru.md) · [Принципиальная схема](docs/schematic.pdf) · [Схема выводов](docs/pinout.svg) · [Корпус](case/README.ru.md)
+[3D-просмотр и интерактивный BOM](https://xrip.github.io/SND2LPT/docs/viewer.html) · [Перечень элементов](docs/bom.csv) · [Плата PY32/CH32](pcb/README.ru.md) · [Плата RP2040](pcb/rp2040/README.ru.md) · [Драйверы Windows 3.1/95/98](win/README.ru.md) · [Принципиальная схема](docs/schematic.pdf) · [Схема выводов](docs/pinout.svg) · [Корпус PY32/CH32](case/README.ru.md) · [Корпус RP2040](case/rp2040/README.ru.md)
 
 ## Быстрый старт
 

@@ -6,7 +6,7 @@ English · [Русский](README.ru.md)
 
 ![RP2040 board, top side](board.png)
 
-The board uses a ready-made **YD-RP2040** module from VCC-GND Studio. The module supplies the board from its USB-C port. The board measures 65 × 42 mm and uses no fine-pitch SMD parts. The [case](../../case/README.md) for the PY32 and CH32 board does not fit it.
+The board uses a ready-made **YD-RP2040** module from VCC-GND Studio. The module supplies the board from its USB-C port. The board measures 65 × 42 mm and uses no fine-pitch SMD parts. Use the dedicated [RP2040 case](../../case/rp2040/README.md) (the PY32/CH32 case does not fit).
 
 One board supports **two mutually exclusive audio output variants**:
 

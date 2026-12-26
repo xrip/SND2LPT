@@ -14,7 +14,7 @@ PY32 and CH32 share the 41.5 × 39 mm PCB (**install only one MCU on that board*
 | [Install PY32 firmware via UART](#install-py32-firmware) | [Install CH32 firmware via SWIO](#install-ch32-firmware) | [Install RP2040 firmware via USB](#install-rp2040-firmware) |
 | [PY32 to DB25 wiring diagram](docs/wiring-py32.svg) | [CH32 to DB25 wiring diagram](docs/wiring-ch32.svg) | [RP2040 PCB assembly](pcb/rp2040/README.md) |
 
-[3D viewer and interactive BOM](https://xrip.github.io/SND2LPT/docs/viewer.html) · [Parts list](docs/bom.csv) · [PY32/CH32 PCB](pcb/README.md) · [RP2040 PCB](pcb/rp2040/README.md) · [Windows 3.1/95/98 drivers](win/README.md) · [Schematic](docs/schematic.pdf) · [Pin map](docs/pinout.svg) · [Case](case/README.md)
+[3D viewer and interactive BOM](https://xrip.github.io/SND2LPT/docs/viewer.html) · [Parts list](docs/bom.csv) · [PY32/CH32 PCB](pcb/README.md) · [RP2040 PCB](pcb/rp2040/README.md) · [Windows 3.1/95/98 drivers](win/README.md) · [Schematic](docs/schematic.pdf) · [Pin map](docs/pinout.svg) · [PY32/CH32 case](case/README.md) · [RP2040 case](case/rp2040/README.md)
 
 ## Start here
 
