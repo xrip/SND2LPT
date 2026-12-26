@@ -1,0 +1,11 @@
+format windows vxd
+name build/win/SND2LPT.386
+option dosseg
+option nodefaultlibs
+option map=build/win/SND2LPT31.map
+option quiet
+option description 'SND2LPT Virtual Sound Device Driver (Win3.1/3.11)'
+file build/win/obj/vxd_entry31.obj
+file build/win/obj/vxd_main.obj
+file build/win/obj/vxd_core.obj
+export SND2LPT_DDB.1

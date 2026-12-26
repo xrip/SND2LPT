@@ -1,0 +1,325 @@
+/* Copyright 2026 (c) Ilya Maslennikov aka xrip (https://xrip.ru) */
+/* Host test of vxd_main.c state machine + RP2040-exact LPT wire decoder for all modes. */
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+
+/* Include the real VxD logic with mocked Ring-0 VMM/VPICD/VTD services. */
+#include "../vxd/vxd_main.c"
+
+/* RP2040 pin bits matching rp2040/rp2040_hal.h and tests/rp2040/board.mjs. */
+#define LPT_STROBE   (1u << 9)
+#define LPT_AUTOFEED (1u << 10)
+#define LPT_INIT     (1u << 11)
+#define LPT_SELIN    (1u << 12)
+
+typedef struct {
+    s2l_u32 lpt_lines;
+    s2l_u32 lpt_prev;
+    s2l_u16 words[128];
+    int     word_cnt;
+    int     covox_samples[64];
+    int     covox_cnt;
+    int     stereo_l[64], stereo_r[64];
+    int     stereo_l_cnt, stereo_r_cnt;
+    int     dss_samples[64];
+    int     dss_cnt;
+    s2l_u8  hw_mode;
+
+    /* VMM mocks */
+    s2l_u16 vmm_ver;
+    s2l_u16 busy_port;
+    int     remove_calls;
+    int     install_calls;
+    int     enable_calls;
+    int     disable_calls;
+    int     trapped[65536];
+    int     enabled[65536];
+    int     irq8_fail;
+    int     irq8_active;
+    int     dss_timer_active;
+} sim_t;
+
+static sim_t S;
+
+static void sim_capture(void) {
+    s2l_u32 now  = S.lpt_lines;
+    s2l_u32 prev = S.lpt_prev;
+    s2l_u32 rose = now & ~prev;
+    s2l_u32 fell = prev & ~now;
+    s2l_u16 word = (s2l_u16)((now & 0xFFu) | ((now & LPT_STROBE) ? 0x100u : 0u));
+    S.lpt_prev = now;
+
+    if ((now & (LPT_STROBE | LPT_AUTOFEED | LPT_INIT | LPT_SELIN)) == (LPT_STROBE | LPT_INIT)) {
+        s2l_u8 b = (s2l_u8)now;
+        if ((b & 0xC0u) == 0xC0u) {
+            S.hw_mode = (s2l_u8)(((b >> 1) & 0x1Fu) - 2u);
+            S.word_cnt = 0;
+        }
+        return;
+    }
+
+    switch (S.hw_mode) {
+    case SND2LPT_DEV_STEREO:
+        if (rose & LPT_AUTOFEED) S.stereo_l[S.stereo_l_cnt++] = (int)(now & 0xFFu);
+        if (rose & LPT_STROBE)   S.stereo_r[S.stereo_r_cnt++] = (int)(now & 0xFFu);
+        break;
+    case SND2LPT_DEV_DSS:
+        if (rose & LPT_SELIN)    S.dss_samples[S.dss_cnt++] = (int)(now & 0xFFu);
+        break;
+    case SND2LPT_DEV_OPL2:
+        if (fell & LPT_INIT)     S.words[S.word_cnt++] = word;
+        break;
+    case SND2LPT_DEV_TND:
+        if ((rose & LPT_INIT) && (now & LPT_STROBE)) S.words[S.word_cnt++] = word;
+        break;
+    case SND2LPT_DEV_CMS:
+        if (fell & LPT_INIT) {
+            if (!(now & LPT_SELIN))    S.words[S.word_cnt++] = word;
+            if (!(now & LPT_AUTOFEED)) S.words[S.word_cnt++] = (s2l_u16)(0x200u | word);
+        }
+        break;
+    case SND2LPT_DEV_MIDI:
+        if (rose & LPT_INIT)     S.words[S.word_cnt++] = word;
+        break;
+    case SND2LPT_DEV_SID:
+    case SND2LPT_DEV_AY: {
+        s2l_u32 low = ~now & (LPT_SELIN | LPT_AUTOFEED | LPT_INIT);
+        if ((fell & LPT_SELIN) && low == LPT_SELIN) S.words[S.word_cnt++] = word;
+        else if ((fell & LPT_INIT) && low == LPT_INIT) S.words[S.word_cnt++] = (s2l_u16)(0x400u | word);
+        break;
+    }
+    }
+}
+
+s2l_u32 vxd_get_vmm_version(void) { return S.vmm_ver; }
+int vxd_install_io_handler(s2l_u32 port) {
+    S.install_calls++;
+    if (S.busy_port && port == S.busy_port) return 0;
+    S.trapped[port] = 1;
+    S.enabled[port] = 1;
+    return 1;
+}
+void vxd_remove_io_handler(s2l_u32 port) {
+    S.remove_calls++;
+    S.trapped[port] = 0;
+    S.enabled[port] = 0;
+}
+void vxd_enable_trapping(s2l_u32 port)  { S.enable_calls++;  S.enabled[port] = 1; }
+void vxd_disable_trapping(s2l_u32 port) { S.disable_calls++; S.enabled[port] = 0; }
+s2l_u32 vxd_set_timeout(s2l_u32 ms, s2l_u32 which) { (void)ms; return which + 10u; }
+void vxd_cancel_timeout(s2l_u32 handle) { (void)handle; }
+s2l_u32 vxd_get_profile_hex(const char *s, const char *k, s2l_u32 d) { (void)s; (void)k; return d; }
+s2l_u32 vxd_get_profile_dec(const char *s, const char *k, s2l_u32 d) { (void)s; (void)k; return d; }
+s2l_u32 vxd_get_profile_bool(const char *s, const char *k, s2l_u32 d) { (void)s; (void)k; return d; }
+s2l_u32 vxd_vpicd_virt_irq8(void) { if (S.irq8_fail) return 0u; S.irq8_active = 1; return 1u; }
+void vxd_vpicd_mask(s2l_u32 h)   { (void)h; }
+void vxd_vpicd_unmask(s2l_u32 h) { (void)h; }
+void vxd_vpicd_unhook(s2l_u32 h) { (void)h; S.irq8_active = 0; }
+void vxd_vtd_begin_min(s2l_u32 ms) { (void)ms; S.dss_timer_active = 1; }
+void vxd_vtd_end_min(s2l_u32 ms)   { (void)ms; S.dss_timer_active = 0; }
+s2l_u32 vxd_pushf_cli(void) { return 0u; }
+void vxd_popf(s2l_u32 f) { (void)f; }
+
+s2l_u32 vxd_inb(s2l_u32 port) {
+    static int ack_tog;
+    if (port == 0x379u) {
+        if (S.hw_mode == SND2LPT_DEV_DSS) return 0x00u; /* FIFO has space */
+        ack_tog ^= 1;
+        return ack_tog ? 0x00u : 0x40u;
+    }
+    return 0xFFu;
+}
+
+void vxd_outb(s2l_u32 port, s2l_u32 val) {
+    if (port == 0x378u) {
+        S.lpt_lines = (S.lpt_lines & ~0xFFu) | (val & 0xFFu);
+        if (S.hw_mode == SND2LPT_DEV_COVOX) S.covox_samples[S.covox_cnt++] = (int)(val & 0xFFu);
+        sim_capture();
+    } else if (port == 0x37Au) {
+        S.lpt_lines = (S.lpt_lines & ~0x1E00u) | (((val ^ 0x0Bu) & 0x0Fu) << 9);
+        sim_capture();
+    }
+}
+
+static void reset_sim(s2l_u16 vmm_ver) {
+    memset(&S, 0, sizeof(S));
+    S.vmm_ver = vmm_ver;
+    S.hw_mode = SND2LPT_DEV_OFF;
+    vxd_exit();
+    vxd_init();
+    /* Finish initial switch timers. */
+    vxd_switch_timer();
+    vxd_switch_timer();
+}
+
+static void test_win9x_conflict_and_off(void) {
+    snd2lpt_status_t st;
+    s2l_u8 mode;
+    reset_sim(0x040A); /* Win98 */
+    assert(S.trapped[0x330] && S.trapped[0x331]);
+
+    /* Switch to Off -> removes 0x330..0x331 handlers cleanly. */
+    mode = SND2LPT_DEV_OFF;
+    assert(vxd_handle_api(SND2LPT_FN_SET_MODE, &mode, 1, &st, sizeof(st), NULL) == SND2LPT_OK);
+    assert(!S.trapped[0x330] && !S.trapped[0x331]);
+    assert(S.remove_calls >= 2);
+
+    /* Simulate real MIDI card owning 0x331 -> rollback 0x330 and report conflict! */
+    S.busy_port = 0x331;
+    mode = SND2LPT_DEV_MIDI;
+    assert(vxd_handle_api(SND2LPT_FN_SET_MODE, &mode, 1, &st, sizeof(st), NULL) == SND2LPT_ERR_CONFLICT);
+    assert(st.conflict_port == 0x331);
+    assert(!S.trapped[0x330]); /* Rolled back! */
+    printf("PASS win9x trapping & conflict rollback\n");
+}
+
+static void test_win31_no_remove(void) {
+    snd2lpt_status_t st;
+    s2l_u8 mode;
+    reset_sim(0x030A); /* Win 3.1 */
+    assert(S.remove_calls == 0);
+    assert(S.enabled[0x330] && !S.enabled[0x388]);
+
+    mode = SND2LPT_DEV_OPL2;
+    assert(vxd_handle_api(SND2LPT_FN_SET_MODE, &mode, 1, &st, sizeof(st), NULL) == SND2LPT_OK);
+    assert(S.remove_calls == 0); /* MUST NEVER call Remove_IO_Handler on Win3.1! */
+    assert(!S.enabled[0x330] && S.enabled[0x388] && S.enabled[0x389]);
+
+    mode = SND2LPT_DEV_OFF;
+    assert(vxd_handle_api(SND2LPT_FN_SET_MODE, &mode, 1, &st, sizeof(st), NULL) == SND2LPT_OK);
+    assert(S.remove_calls == 0);
+    assert(!S.enabled[0x330] && !S.enabled[0x388]);
+    printf("PASS win3.1 global trapping (no Remove_IO_Handler)\n");
+}
+
+static void test_auto_midi_queue_and_rp2040_words(void) {
+    snd2lpt_config_t cfg;
+    snd2lpt_status_t st;
+    s2l_u8 msg[3] = { 0x90, 69, 120 };
+    s2l_u8 mode;
+
+    reset_sim(0x0400);
+    cfg = g_cfg;
+    cfg.active_mode = SND2LPT_DEV_OPL2;
+    cfg.flags = SND2LPT_FLAG_AUTO_MIDI;
+    assert(vxd_handle_api(SND2LPT_FN_SET_CONFIG, &cfg, sizeof(cfg), &st, sizeof(st), NULL) == SND2LPT_OK);
+    vxd_switch_timer();
+    vxd_switch_timer();
+    assert(S.hw_mode == SND2LPT_DEV_OPL2);
+
+    /* MIDI write triggers auto-switch and queues bytes until switch finishes. */
+    assert(vxd_handle_api(SND2LPT_FN_MIDI_WRITE, msg, 3, NULL, 0, NULL) == SND2LPT_OK);
+    assert(S.word_cnt == 0); /* Queued, not dropped or sent too early. */
+    vxd_switch_timer();
+    vxd_switch_timer();
+    assert(S.hw_mode == SND2LPT_DEV_MIDI);
+    assert(S.word_cnt == 3);
+    assert(S.words[0] == 0x90 && S.words[1] == 69 && S.words[2] == 120);
+
+    /* Verify OPL2 exact RP2040 captured words. */
+    mode = SND2LPT_DEV_OPL2;
+    vxd_handle_api(SND2LPT_FN_SET_MODE, &mode, 1, &st, sizeof(st), NULL);
+    vxd_switch_timer(); vxd_switch_timer();
+    S.word_cnt = 0; /* Hardware clears FIFO after the PCVX clear pulse. */
+    vxd_io_dispatch(0x388, 1, 0x20);
+    vxd_io_dispatch(0x389, 1, 0x21);
+    assert(S.word_cnt == 2 && S.words[0] == 0x020 && S.words[1] == 0x121);
+
+    /* Verify CMS exact RP2040 captured words (chip 0 + chip 1). */
+    mode = SND2LPT_DEV_CMS;
+    vxd_handle_api(SND2LPT_FN_SET_MODE, &mode, 1, &st, sizeof(st), NULL);
+    vxd_switch_timer(); vxd_switch_timer();
+    S.word_cnt = 0;
+    vxd_io_dispatch(0x221, 1, 0x1C);
+    vxd_io_dispatch(0x220, 1, 0x02);
+    vxd_io_dispatch(0x223, 1, 0x08);
+    vxd_io_dispatch(0x222, 1, 200);
+    assert(S.word_cnt == 4);
+    assert(S.words[0] == 0x11C && S.words[1] == 0x002);
+    assert(S.words[2] == 0x308 && S.words[3] == 0x2C8);
+
+    /* Verify SID exact RP2040 captured words + ENT 0x200. */
+    cfg = g_cfg;
+    cfg.active_mode = SND2LPT_DEV_SID;
+    cfg.flags |= SND2LPT_FLAG_SID_ENT;
+    vxd_handle_api(SND2LPT_FN_SET_CONFIG, &cfg, sizeof(cfg), &st, sizeof(st), NULL);
+    vxd_switch_timer(); vxd_switch_timer();
+    S.word_cnt = 0;
+    assert(vxd_io_dispatch(0x200, 0, 0) == 0xA5);
+    vxd_io_dispatch(0x280 + 0x18, 1, 0x0F);
+    assert(S.word_cnt == 2 && S.words[0] == 0x018 && S.words[1] == 0x10F);
+
+    /* Verify TND exact RP2040 captured words. */
+    mode = SND2LPT_DEV_TND;
+    vxd_handle_api(SND2LPT_FN_SET_MODE, &mode, 1, &st, sizeof(st), NULL);
+    vxd_switch_timer(); vxd_switch_timer();
+    S.word_cnt = 0;
+    vxd_io_dispatch(0x0C0, 1, 0x8E);
+    assert(S.word_cnt == 1 && S.words[0] == 0x18E);
+
+    /* Verify AY exact RP2040 captured words. */
+    mode = SND2LPT_DEV_AY;
+    vxd_handle_api(SND2LPT_FN_SET_MODE, &mode, 1, &st, sizeof(st), NULL);
+    vxd_switch_timer(); vxd_switch_timer();
+    S.word_cnt = 0;
+    vxd_io_dispatch(0x220, 1, 0x07);
+    vxd_io_dispatch(0x221, 1, 0x3E);
+    assert(S.word_cnt == 2 && S.words[0] == 0x007 && S.words[1] == 0x13E);
+
+    printf("PASS auto-MIDI queue & all 6 synth RP2040 wire words\n");
+}
+
+static void test_wave_irq8_and_dss_fallback(void) {
+    snd2lpt_wave_open_t wo = { 8192, 2, 8, 0 };
+    snd2lpt_wave_write_t ww;
+    s2l_u8 cmd;
+    snd2lpt_config_t cfg;
+    snd2lpt_status_t st;
+
+    reset_sim(0x0400);
+    cfg = g_cfg;
+    cfg.active_mode = SND2LPT_DEV_STEREO;
+    cfg.wave_dac_mode = SND2LPT_WAVE_STEREO;
+    vxd_handle_api(SND2LPT_FN_SET_CONFIG, &cfg, sizeof(cfg), &st, sizeof(st), NULL);
+    vxd_switch_timer(); vxd_switch_timer();
+    S.stereo_l_cnt = 0; /* Discard silent park edge from PCVX clear -> idle. */
+    S.stereo_r_cnt = 0;
+
+    assert(vxd_handle_api(SND2LPT_FN_WAVE_OPEN, &wo, sizeof(wo), NULL, 0, NULL) == SND2LPT_OK);
+    ww.length = 4; ww.data[0] = 0x11; ww.data[1] = 0xEE; ww.data[2] = 0x22; ww.data[3] = 0xDD;
+    assert(vxd_handle_api(SND2LPT_FN_WAVE_WRITE, &ww, 8, NULL, 0, NULL) == SND2LPT_OK);
+    cmd = SND2LPT_WCMD_START;
+    assert(vxd_handle_api(SND2LPT_FN_WAVE_CTRL, &cmd, 1, NULL, 0, NULL) == SND2LPT_OK);
+    assert(S.irq8_active == 1 && S.dss_timer_active == 0);
+    vxd_rtc_tick();
+    vxd_rtc_tick();
+    assert(S.stereo_l_cnt == 2 && S.stereo_l[0] == 0x11 && S.stereo_l[1] == 0x22);
+    assert(S.stereo_r_cnt == 2 && S.stereo_r[0] == 0xEE && S.stereo_r[1] == 0xDD);
+    cmd = SND2LPT_WCMD_CLOSE;
+    vxd_handle_api(SND2LPT_FN_WAVE_CTRL, &cmd, 1, NULL, 0, NULL);
+    assert(S.irq8_active == 0);
+
+    /* Simulate IRQ8 unavailable -> automatic fallback to DSS 7 kHz VTD timer. */
+    S.irq8_fail = 1;
+    assert(vxd_handle_api(SND2LPT_FN_WAVE_OPEN, &wo, sizeof(wo), NULL, 0, NULL) == SND2LPT_OK);
+    vxd_handle_api(SND2LPT_FN_WAVE_WRITE, &ww, 8, NULL, 0, NULL);
+    cmd = SND2LPT_WCMD_START;
+    vxd_handle_api(SND2LPT_FN_WAVE_CTRL, &cmd, 1, NULL, 0, NULL);
+    assert(S.dss_timer_active == 1);
+    vxd_switch_timer(); vxd_switch_timer(); /* Finish fallback switch to DSS. */
+    vxd_dss_timer();
+    assert(S.hw_mode == SND2LPT_DEV_DSS && S.dss_cnt >= 1);
+    vxd_exit();
+    assert(S.dss_timer_active == 0);
+    printf("PASS wave IRQ8 stereo & DSS fallback\n");
+}
+
+int main(void) {
+    test_win9x_conflict_and_off();
+    test_win31_no_remove();
+    test_auto_midi_queue_and_rp2040_words();
+    test_wave_irq8_and_dss_fallback();
+    printf("ALL VXD STATE & RP2040 WIRE TESTS PASSED\n");
+    return 0;
+}

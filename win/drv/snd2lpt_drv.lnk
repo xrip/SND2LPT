@@ -1,0 +1,18 @@
+system windows_dll
+name build/win/SND2LPT.DRV
+option oneautodata
+option map=build/win/SND2LPT_DRV.map
+option quiet
+option description 'SND2LPT Multimedia Driver (General MIDI + Wave DAC)'
+segment CLASS 'CODE' FIXED PRELOAD
+segment CLASS 'DATA' FIXED PRELOAD
+library mmsystem
+file build/win/obj/drv_main.obj
+file build/win/obj/drv_midi.obj
+file build/win/obj/drv_wave.obj
+file build/win/obj/drv_cfg.obj
+file build/win/obj/drv_vxd16.obj
+file build/win/obj/drv_ini16.obj
+file build/win/obj/drv_dlg16.obj
+file build/win/obj/drv_core16.obj
+option resource=build/win/obj/drv.res

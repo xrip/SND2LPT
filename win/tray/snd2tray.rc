@@ -1,0 +1,7 @@
+/* Copyright 2026 (c) Ilya Maslennikov aka xrip (https://xrip.ru) */
+#include <windows.h>
+#include "../common/cfg_res.h"
+
+1 ICON "../common/snd2lpt.ico"
+
+#include "../drv/drv.rc"

@@ -51,7 +51,7 @@ The rates assume a 48 MHz clock. PY32 starts in OPL2 mode. CH32 starts in Tandy,
 > [!NOTE]
 > The CH32V003F4P6 has 16 KiB of application flash and 2 KiB of SRAM. Because of this memory limit, CH32 firmware splits into three editions: `CH32PSG.BIN`, `CH32OPL2.BIN` and `CH32MIDI.BIN`. All three editions include the four DAC modes. None includes SID. You can change editions with WCH-LinkE or from DOS with the VOXF loader.
 
-See the [DOS guide](dos/README.md) for port trapping, diagnostics, MIDI mapping and examples.
+See the [DOS guide](dos/README.md) for port trapping, diagnostics, MIDI mapping and examples. See the [Windows 3.1/95/98 driver kit](win/README.md) for VxD, MMSYSTEM MIDI/Wave, and tray switcher setup.
 
 ## Install PY32 firmware
 

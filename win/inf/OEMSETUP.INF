@@ -1,0 +1,36 @@
+; Copyright 2026 (c) Ilya Maslennikov aka xrip (https://xrip.ru)
+; Windows 3.1 / 3.11 OEMSETUP.INF for SND2LPT
+
+[disks]
+1 = . , "SND2LPT Driver Disk", snd2lpt.drv
+
+[Installable.Drivers]
+snd2lpt = 1:snd2lpt.drv, "MIDI,Wave", "SND2LPT Parallel Port Sound Adapter", 1:snd2lpt.386, , ,
+
+[snd2lpt]
+1:snd2lpt.drv
+1:snd2lpt.386
+1:snd2win.exe
+
+[snd2lpt.sys]
+; Add manually if Control Panel does not add these entries:
+; [386Enh]
+; device=snd2lpt.386
+; [drivers]
+; midi=snd2lpt.drv
+; wave=snd2lpt.drv
+; [SND2LPT]
+; LptPort=378
+; Mode=7
+; EnabledMask=3FF
+; Opl2Port=388
+; TndPort=C0
+; CmsPort=220
+; MidiPort=330
+; SidPort=280
+; AyPort=220
+; SidEnt=0
+; WaveDac=1
+; WaveRate=8192
+; AutoMidi=0
+; AutoWave=0

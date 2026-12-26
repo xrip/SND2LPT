@@ -1,0 +1,11 @@
+system win95
+name build/win/SND2TRAY.EXE
+option map=build/win/SND2TRAY.map
+option quiet
+option description 'SND2LPT System Tray Switcher'
+library kernel32,user32,gdi32,advapi32,shell32,winmm
+file build/win/obj/tray_main.obj
+file build/win/obj/tray_ini.obj
+file build/win/obj/tray_dlg.obj
+file build/win/obj/tray_core.obj
+option resource=build/win/obj/tray.res

@@ -1,0 +1,51 @@
+/* Copyright 2026 (c) Ilya Maslennikov aka xrip (https://xrip.ru) */
+#include <windows.h>
+#include "../common/cfg_res.h"
+
+#define S2L_CHK(lbl, id, x, y, w, h) \
+    CONTROL lbl, id, "BUTTON", BS_AUTOCHECKBOX | WS_TABSTOP, x, y, w, h
+
+IDD_SETTINGS DIALOG 20, 20, 270, 210
+STYLE DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "SND2LPT Settings"
+FONT 8, "MS Sans Serif"
+BEGIN
+    LTEXT           "LPT port:", -1, 8, 10, 38, 10
+    COMBOBOX        IDC_LPT_COMBO, 48, 8, 72, 60, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "Hex:", -1, 128, 10, 20, 10
+    EDITTEXT        IDC_LPT_CUSTOM, 150, 8, 40, 12, ES_AUTOHSCROLL | WS_TABSTOP
+
+    GROUPBOX        "Enabled devices and base I/O ports (hex)", -1, 8, 26, 254, 108
+    S2L_CHK("0: Covox", IDC_EN_COVOX, 16, 40, 62, 10)
+    S2L_CHK("1: Stereo-On-1", IDC_EN_STEREO, 82, 40, 66, 10)
+    S2L_CHK("2: FTL", IDC_EN_FTL, 152, 40, 44, 10)
+    S2L_CHK("3: DSS", IDC_EN_DSS, 202, 40, 50, 10)
+
+    S2L_CHK("4: OPL2", IDC_EN_OPL2, 16, 58, 52, 10)
+    EDITTEXT        IDC_PORT_OPL2, 72, 57, 36, 12, ES_AUTOHSCROLL | WS_TABSTOP
+    S2L_CHK("5: Tandy", IDC_EN_TND, 134, 58, 52, 10)
+    EDITTEXT        IDC_PORT_TND, 192, 57, 36, 12, ES_AUTOHSCROLL | WS_TABSTOP
+
+    S2L_CHK("6: CMS", IDC_EN_CMS, 16, 76, 52, 10)
+    EDITTEXT        IDC_PORT_CMS, 72, 75, 36, 12, ES_AUTOHSCROLL | WS_TABSTOP
+    S2L_CHK("7: MIDI", IDC_EN_MIDI, 134, 76, 52, 10)
+    EDITTEXT        IDC_PORT_MIDI, 192, 75, 36, 12, ES_AUTOHSCROLL | WS_TABSTOP
+
+    S2L_CHK("8: SID", IDC_EN_SID, 16, 94, 52, 10)
+    EDITTEXT        IDC_PORT_SID, 72, 93, 36, 12, ES_AUTOHSCROLL | WS_TABSTOP
+    S2L_CHK("9: AY8930", IDC_EN_AY, 134, 94, 52, 10)
+    EDITTEXT        IDC_PORT_AY, 192, 93, 36, 12, ES_AUTOHSCROLL | WS_TABSTOP
+
+    S2L_CHK("SID ENT port (0x200 -> 0xA5)", IDC_SID_ENT, 16, 114, 150, 10)
+
+    GROUPBOX        "Windows playback", -1, 8, 138, 254, 46
+    LTEXT           "Wave DAC:", -1, 16, 151, 44, 10
+    COMBOBOX        IDC_WAVE_DAC, 62, 149, 100, 60, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    COMBOBOX        IDC_WAVE_RATE, 168, 149, 86, 60, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    S2L_CHK("Auto-switch MIDI", IDC_AUTO_MIDI, 16, 168, 96, 10)
+    S2L_CHK("Auto-switch Wave DAC", IDC_AUTO_WAVE, 124, 168, 120, 10)
+
+    LTEXT           "", IDC_STATUS_TEXT, 8, 192, 148, 12
+    DEFPUSHBUTTON   "OK", IDOK, 164, 189, 46, 14, WS_TABSTOP
+    PUSHBUTTON      "Cancel", IDCANCEL, 216, 189, 46, 14, WS_TABSTOP
+END

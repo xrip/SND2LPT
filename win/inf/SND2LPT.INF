@@ -1,0 +1,91 @@
+; Copyright 2026 (c) Ilya Maslennikov aka xrip (https://xrip.ru)
+; Windows 95 / 98 Setup Information File for SND2LPT
+
+[Version]
+Signature="$CHICAGO$"
+Class=MEDIA
+ClassGUID={4d36e96c-e325-11ce-bfc1-08002be10318}
+Provider=%MfgName%
+
+[Manufacturer]
+%MfgName%=SND2LPT_Mfg
+
+[SND2LPT_Mfg]
+%SND2LPT.DeviceDesc%=SND2LPT_Install, *SND2LPT
+
+[DestinationDirs]
+DefaultDestDir=11
+SND2LPT.CopySys=11
+SND2LPT.CopyWin=10
+
+[SourceDisksNames]
+1=%DiskDesc%,"",0
+
+[SourceDisksFiles]
+SND2LPT.VXD=1
+SND2LPT.DRV=1
+SND2TRAY.EXE=1
+
+; Used by right-click -> Install on Windows 95 / 98.
+[DefaultInstall]
+CopyFiles=SND2LPT.CopySys, SND2LPT.CopyWin
+AddReg=SND2LPT.CommonReg
+UpdateInis=SND2LPT.UpdateIni
+
+; Used by Control Panel -> Add New Hardware -> Have Disk.
+[SND2LPT_Install]
+CopyFiles=SND2LPT.CopySys, SND2LPT.CopyWin
+AddReg=SND2LPT.AddReg, SND2LPT.CommonReg
+UpdateInis=SND2LPT.UpdateIni
+
+[SND2LPT.CopySys]
+SND2LPT.VXD
+SND2LPT.DRV
+
+[SND2LPT.CopyWin]
+SND2TRAY.EXE
+
+[SND2LPT.AddReg]
+HKR,,DevLoader,,mmdevldr.vxd
+HKR,,Driver,,SND2LPT.VXD
+HKR,Drivers,SubClasses,,"midi,wave"
+HKR,Drivers\midi\snd2lpt.drv,Driver,,snd2lpt.drv
+HKR,Drivers\midi\snd2lpt.drv,Description,,%SND2LPT.MidiDesc%
+HKR,Drivers\wave\snd2lpt.drv,Driver,,snd2lpt.drv
+HKR,Drivers\wave\snd2lpt.drv,Description,,%SND2LPT.WaveDesc%
+
+[SND2LPT.CommonReg]
+HKLM,"SYSTEM\CurrentControlSet\Services\VxD\SND2LPT",StaticVxD,,"SND2LPT.VXD"
+HKLM,"SYSTEM\CurrentControlSet\Services\VxD\SND2LPT",Start,1,00
+HKLM,"SYSTEM\CurrentControlSet\Services\VxD\SND2LPT",NetClean,1,01
+HKLM,"SYSTEM\CurrentControlSet\Control\MediaResources\midi\snd2lpt.drv",Driver,,"snd2lpt.drv"
+HKLM,"SYSTEM\CurrentControlSet\Control\MediaResources\midi\snd2lpt.drv",Description,,%SND2LPT.MidiDesc%
+HKLM,"SYSTEM\CurrentControlSet\Control\MediaResources\wave\snd2lpt.drv",Driver,,"snd2lpt.drv"
+HKLM,"SYSTEM\CurrentControlSet\Control\MediaResources\wave\snd2lpt.drv",Description,,%SND2LPT.WaveDesc%
+HKLM,"SOFTWARE\Microsoft\Windows\CurrentVersion\Run",SND2LPT,,"SND2TRAY.EXE"
+
+[SND2LPT.UpdateIni]
+system.ini, 386Enh, , "device=SND2LPT.VXD"
+system.ini, drivers, , "midi9=SND2LPT.DRV"
+system.ini, drivers, , "wave9=SND2LPT.DRV"
+system.ini, SND2LPT, , "LptPort=378"
+system.ini, SND2LPT, , "Mode=7"
+system.ini, SND2LPT, , "EnabledMask=3FF"
+system.ini, SND2LPT, , "Opl2Port=388"
+system.ini, SND2LPT, , "TndPort=C0"
+system.ini, SND2LPT, , "CmsPort=220"
+system.ini, SND2LPT, , "MidiPort=330"
+system.ini, SND2LPT, , "SidPort=280"
+system.ini, SND2LPT, , "AyPort=220"
+system.ini, SND2LPT, , "SidEnt=0"
+system.ini, SND2LPT, , "WaveDac=1"
+system.ini, SND2LPT, , "WaveRate=8192"
+system.ini, SND2LPT, , "AutoMidi=0"
+system.ini, SND2LPT, , "AutoWave=0"
+
+[Strings]
+MfgName="SND2LPT"
+DiskDesc="SND2LPT Driver Disk"
+SND2LPT.DeviceDesc="SND2LPT Parallel Port Sound Adapter"
+SND2LPT.MidiDesc="SND2LPT General MIDI"
+SND2LPT.WaveDesc="SND2LPT Wave DAC"

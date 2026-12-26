@@ -1,0 +1,11 @@
+format windows vxd dynamic
+name build/win/SND2LPT.VXD
+option dosseg
+option nodefaultlibs
+option map=build/win/SND2LPT.map
+option quiet
+option description 'SND2LPT Virtual Sound Device Driver (Win95/98)'
+file build/win/obj/vxd_entry.obj
+file build/win/obj/vxd_main.obj
+file build/win/obj/vxd_core.obj
+export SND2LPT_DDB.1
