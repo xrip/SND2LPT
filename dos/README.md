@@ -78,7 +78,7 @@ Use this command only on a board that already has a compatible LPT loader. For a
 
 The command uses the eight data lines, INIT and ACK. The MCU reports the target and page size. The loader checks each written page. PY32 and RP2040 use 128-byte pages. CH32 uses 64-byte pages.
 
-For RP2040, run `SND2LPT FLASH RP2040.BIN`. The board first receives the complete image in RAM. Then it writes and checks the flash and restarts. If the transfer stops, the board returns to its installed firmware after 5 seconds. The image limit is 64 KB.
+For RP2040, run `SND2LPT FLASH RP2040.BIN` (I2S) or `SND2LPT FLASH RP2040_PWM.BIN` (PWM). The board first receives the complete image in RAM. Then it writes and checks the flash and restarts. If the transfer stops, the board returns to its installed firmware after 5 seconds. The image limit is 64 KB.
 
 | Message | Action |
 | --- | --- |

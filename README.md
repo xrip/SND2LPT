@@ -21,7 +21,7 @@ PY32 and CH32 share the 41.5 × 39 mm PCB (**install only one MCU on that board*
 1. Assemble the [41.5 × 39 mm PY32/CH32 PCB](pcb/README.md), follow the [DIY wiring guide](pcb/README.md#diy-wiring), or assemble the [65 × 42 mm RP2040 PCB](pcb/rp2040/README.md).
 2. Install the firmware. Use a [UART adapter for PY32](#install-py32-firmware), [WCH-LinkE for CH32](#install-ch32-firmware), or [USB BOOTSEL for RP2040](#install-rp2040-firmware).
 3. Disconnect the programmer. Connect the DB25 to a compatible LPT port. Supply 5 V through J2 (PY32/CH32) or the YD-RP2040 USB-C port (RP2040).
-4. Connect J3 (PY32/CH32) or J2 (RP2040) to powered speakers or a line input. Start at low volume.
+4. Connect J3 (PY32/CH32), the GY-PCM5102 jack (RP2040 I2S), or J2 (RP2040 PWM) to powered speakers or a line input. Start at low volume.
 5. In DOS, copy [SND2LPT.COM](dos/SND2LPT.COM) to the PC and run `SND2LPT LIST`. In Windows 3.1/95/98, install the [Windows driver kit](win/README.md).
 6. Select a [sound mode](#sound-modes) that your firmware supports. For example, run `SND2LPT COVOX` for LPT1.
 
@@ -33,7 +33,7 @@ The board connects directly to the host. Check the host output levels and the vo
 
 An unsupported request leaves CH32 in its previous mode. The DOS utility sends mode requests and does not wait for confirmation.
 
-| ID | DOS command | Device | PY32 (48 MHz) | CH32 edition and rate | RP2040 (96 kHz I2S) |
+| ID | DOS command | Device | PY32 (48 MHz) | CH32 edition and rate | RP2040 (96 kHz I2S / PWM) |
 | --- | --- | --- | --- | --- | --- |
 | 0 | `SND2LPT COVOX` | Covox Speech Thing | 96 kHz | All · 96 kHz | 96 kHz |
 | 1 | `SND2LPT STEREO` | Stereo-On-1 | 96 kHz | All · 96 kHz | 96 kHz |
@@ -46,7 +46,7 @@ An unsupported request leaves CH32 in its previous mode. The DOS utility sends m
 | 8 | `SND2LPT SID` | Innovation SSI-2001 | 32 kHz | Unavailable | 32 kHz |
 | 9 | `SND2LPT AY` | Covox Sound Master / dual AY8930 | 32 kHz | PSG · 32 kHz | 32 kHz |
 
-PY32 and CH32 rates assume a 48 MHz clock. RP2040 runs at 153.6 MHz and repeats each synth sample to a fixed 96 kHz I2S output stream. PY32 and RP2040 include all ten modes in one image, start in OPL2 mode, and drive ACK, BUSY, and PE. CH32 starts in Tandy, OPL2, or MIDI mode according to the edition and drives ACK only. Select Stereo-On-1 and FTL manually on CH32.
+PY32 and CH32 rates assume a 48 MHz clock. RP2040 runs at 153.6 MHz and repeats each synth sample to a fixed 96 kHz I2S or stereo PWM output stream. PY32 and RP2040 include all ten modes in one image, start in OPL2 mode, and drive ACK, BUSY, and PE. CH32 starts in Tandy, OPL2, or MIDI mode according to the edition and drives ACK only. Select Stereo-On-1 and FTL manually on CH32.
 
 > [!NOTE]
 > The CH32V003F4P6 has 16 KiB of application flash and 2 KiB of SRAM. Because of this memory limit, CH32 firmware splits into three editions: `CH32PSG.BIN`, `CH32OPL2.BIN` and `CH32MIDI.BIN`. All three editions include the four DAC modes. None includes SID. You can change editions with WCH-LinkE or from DOS with the VOXF loader.
@@ -159,7 +159,8 @@ Update an existing application over LPT **when you have no programmer**. A blank
 | CH32 · PSG | `SND2LPT FLASH CH32PSG.BIN` |
 | CH32 · OPL2 | `SND2LPT FLASH CH32OPL2.BIN` |
 | CH32 · MIDI | `SND2LPT FLASH CH32MIDI.BIN` |
-| RP2040 · all modes | `SND2LPT FLASH RP2040.BIN` |
+| RP2040 · I2S (all modes) | `SND2LPT FLASH RP2040.BIN` |
+| RP2040 · PWM (all modes) | `SND2LPT FLASH RP2040_PWM.BIN` |
 
 For another port, put the port before `FLASH`. For example, use `SND2LPT LPT2 FLASH CH32MIDI.BIN`.
 
@@ -218,7 +219,7 @@ python win\tests\check_binaries.py build\win
 
 ## Performance
 
-The table below compares synthesis load at 48 MHz on one test chip per MCU for PY32 and CH32. PY32 figures exclude PWM interrupt overhead. CH32 figures include approximately 85 cycles per PWM interrupt. RP2040 runs the same Cortex-M0+ assembly kernels from RAM at 153.6 MHz with PIO bus capture and DMA I2S output. For sustained and burst LPT load sweeps on PY32 and CH32, see [LPT load measurements](docs/LPT_STRESS.md).
+The table below compares synthesis load at 48 MHz on one test chip per MCU for PY32 and CH32. PY32 figures exclude PWM interrupt overhead. CH32 figures include approximately 85 cycles per PWM interrupt. RP2040 runs the same Cortex-M0+ assembly kernels from RAM at 153.6 MHz with PIO bus capture and DMA I2S or PWM output. For sustained and burst LPT load sweeps on PY32 and CH32, see [LPT load measurements](docs/LPT_STRESS.md).
 
 | Mode | Workload | PY32 (synth only) | CH32 (synth + PWM ISR) |
 | --- | --- | --- | --- |

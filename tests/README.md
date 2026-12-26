@@ -20,7 +20,7 @@ The DIAG test runs the DOS utility and the PY32 firmware with a simulated cable.
 
 The FLASH test runs SND2LPT.COM against a simulated loader. It checks the four application images, a test image for RP2040, page checksums, image rejection and the final restart reply. It does not write to a physical device.
 
-The RP2040 tests run the firmware image in [rp2040js](https://github.com/wokwi/rp2040js) and need Node.js. The file headers list the other tools and downloads.
+The RP2040 tests run the I2S (`rp2040`) firmware image in [rp2040js](https://github.com/wokwi/rp2040js) and need Node.js. The file headers list the other tools and downloads.
 
 ```sh
 npm install --no-save rp2040js@1.4.4
