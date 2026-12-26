@@ -2,7 +2,7 @@
 
 English · [Русский](README.ru.md)
 
-Both MCU variants use the same tray and lid. The case fits the 41.5 × 39 × 1.6 mm PCB.
+Both PY32 and CH32 variants use the same tray and lid. The case fits the 41.5 × 39 × 1.6 mm PCB. It does not fit the separate [RP2040 board](../pcb/rp2040/README.md) (65 × 42 mm).
 
 | PY32 · front | CH32 · back |
 | --- | --- |

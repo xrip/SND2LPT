@@ -1,6 +1,8 @@
 # SND2LPT Windows 3.1 / 3.11 / 95 / 98 Driver Kit
 
-This kit redirects Windows multimedia output and DOS-box sound-chip I/O to SND2LPT on the parallel port.
+English · [Русский](README.ru.md)
+
+This kit redirects Windows multimedia output and DOS-box sound-chip I/O to SND2LPT (PY32, CH32, or RP2040) on the parallel port.
 
 ## Components
 
@@ -20,7 +22,7 @@ For Windows AdLib/OPL2 playback, use the built-in `MSADLIB.DRV`. It writes to `0
 
 1. Copy the contents of `build/win/` to one directory or floppy image.
 2. Right-click `SND2LPT.INF` and select **Install**, or use Control Panel -> Add New Hardware -> Have Disk and select `SND2LPT.INF`.
-3. Restart Windows so `SND2LPT.VXD` loads and `SND2TRAY.EXE` starts in the tray.
+3. Restart Windows so `SND2LPT.VXD` loads from `WINDOWS\SYSTEM` and `SND2TRAY.EXE` starts in the tray. If `SND2LPT.VXD` is not yet loaded at boot, `SND2TRAY.EXE` loads it dynamically from `WINDOWS\SYSTEM` or from its own directory.
 4. Click the tray icon to select a device mode, open Settings, or switch the default Windows MIDI or Wave output.
 
 ## Install on Windows 3.1 / 3.11
@@ -59,9 +61,13 @@ For Windows AdLib/OPL2 playback, use the built-in `MSADLIB.DRV`. It writes to `0
 
 ## Build and Verify
 
-Requires Open Watcom 2.0 (default `E:\WATCOM`), Python 3, and MinGW GCC for host tests.
+Requires Open Watcom 2.0 (default `E:\WATCOM`), Python 3, and 32-bit MinGW GCC for host tests.
 
 ```powershell
 pwsh -File win\build.ps1
 python win\tests\check_binaries.py build\win
+gcc -O2 -Wall -Wextra -Werror -o build\test_win_core.exe win\tests\test_win_core.c win\common\snd2lpt_core.c
+gcc -O2 -Wall -Wextra -Werror -o build\test_win_vxd.exe win\tests\test_win_vxd.c win\common\snd2lpt_core.c
+build\test_win_core.exe
+build\test_win_vxd.exe
 ```

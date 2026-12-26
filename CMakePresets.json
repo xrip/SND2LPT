@@ -17,7 +17,18 @@
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/build/rp2040",
       "cacheVariables": {
-        "SND2LPT_TARGET": "rp2040"
+        "SND2LPT_TARGET": "rp2040",
+        "SND2LPT_RP2040_PWM": "OFF"
+      }
+    },
+    {
+      "name": "rp2040-pwm",
+      "displayName": "RP2040 with stereo PWM on GP26/GP27 (needs PICO_SDK_PATH)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/rp2040-pwm",
+      "cacheVariables": {
+        "SND2LPT_TARGET": "rp2040",
+        "SND2LPT_RP2040_PWM": "ON"
       }
     },
     {
@@ -73,6 +84,10 @@
     {
       "name": "rp2040",
       "configurePreset": "rp2040"
+    },
+    {
+      "name": "rp2040-pwm",
+      "configurePreset": "rp2040-pwm"
     },
     {
       "name": "ch32-psg",
