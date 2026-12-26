@@ -41,7 +41,7 @@ An unsupported request leaves CH32 in its previous mode. The DOS utility sends m
 | 3 | `SND2LPT DSS` | Disney Sound Source | 7 kHz | All · 7 kHz |
 | 4 | `SND2LPT OPL2` | AdLib / OPL2LPT | 32 kHz | OPL2 · 24 kHz |
 | 5 | `SND2LPT TND` | Tandy 3-Voice | 48 kHz | PSG · 48 kHz |
-| 6 | `SND2LPT CMS` | Game Blaster | 48 kHz | PSG · 48 kHz |
+| 6 | `SND2LPT CMS` | Game Blaster (CMS) | 48 kHz | PSG · 48 kHz |
 | 7 | `SND2LPT MIDI` | General MIDI | 24 kHz | MIDI · 24 kHz |
 | 8 | `SND2LPT SID` | Innovation SSI-2001 | 32 kHz | Unavailable |
 | 9 | `SND2LPT AY` | Covox Sound Master / dual AY8930 | 32 kHz | PSG · 32 kHz |
