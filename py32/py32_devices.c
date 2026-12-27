@@ -2,6 +2,7 @@
 #include <stdint.h>
 #include "py32_devices.h"
 #include "py32_hal.h"
+#include "../common/lpt_reply.h"
 #include "synth_commands.h"
 
 static vox_synth_mem_t g_synth;
@@ -450,7 +451,12 @@ static void poll_mode_inputs(void) {
             if (pcvx_seq_active()) {
                 g_pcvx_armed = 1u;
                 uint8_t cmd = lpt_read_data();
-                if (cmd == 0xEBu) {
+                if (lpt_feature_request(cmd)) {
+                    const unsigned modes = (1u << VOX_DEV_COUNT) - 1u;
+                    lpt_reply(S2L_FEATURES(modes, modes));
+                    lpt_set_ack(g_active_dev == VOX_DEV_TANDY);
+                    g_pcvx_armed = lpt_read_strobe();
+                } else if (lpt_echo_request(cmd)) {
                     g_hold_ticks = 0u;
                     lpt_echo(ECHO_TIMEOUT_MS);
                 } else if (cmd == 0xEDu) {

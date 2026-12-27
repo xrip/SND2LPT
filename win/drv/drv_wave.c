@@ -175,6 +175,10 @@ DWORD CALLBACK _export wodMessage(UINT uDeviceID, UINT uMessage, DWORD dwUser,
         if (vxd16_wave_open(&wo) != SND2LPT_OK) {
             return MMSYSERR_ERROR;
         }
+        if (vxd16_wave_ctrl(SND2LPT_WCMD_START, NULL) != SND2LPT_OK) {
+            vxd16_wave_ctrl(SND2LPT_WCMD_CLOSE, NULL);
+            return MMSYSERR_ERROR;
+        }
 
         g_wave_hw     = desc->hWave;
         g_wave_cb     = desc->dwCallback;
@@ -187,7 +191,6 @@ DWORD CALLBACK _export wodMessage(UINT uDeviceID, UINT uMessage, DWORD dwUser,
         g_wave_paused = FALSE;
         g_wave_open   = TRUE;
 
-        vxd16_wave_ctrl(SND2LPT_WCMD_START, NULL);
         g_timer_id = timeSetEvent(10u, 2u, (LPTIMECALLBACK)WaveTimerProc, 0UL, TIME_PERIODIC);
         wave_notify(WOM_OPEN, 0UL, 0UL);
         return MMSYSERR_NOERROR;
@@ -239,8 +242,8 @@ DWORD CALLBACK _export wodMessage(UINT uDeviceID, UINT uMessage, DWORD dwUser,
         if (!g_wave_open) {
             return MMSYSERR_INVALHANDLE;
         }
+        if (vxd16_wave_ctrl(SND2LPT_WCMD_RESTART, NULL) != SND2LPT_OK) return MMSYSERR_ERROR;
         g_wave_paused = FALSE;
-        vxd16_wave_ctrl(SND2LPT_WCMD_RESTART, NULL);
         wave_pump();
         return MMSYSERR_NOERROR;
 

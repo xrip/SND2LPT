@@ -97,8 +97,11 @@ static void test_tracks(void) {
     assert(count == 2 && words[0] == 0xC2 && words[1] == 15);
     expect(0xF1);
     data(1); data(0xFC);
-    access_port(MPU_COMMAND, 0xA0);
-    expect(2); expect(0xFE);
+    command(0xA0); expect(2);
+    command(0xED); data(0);
+    command(0xA0);
+    assert(access_port(MPU_STATUS, 0) == 0x80);
+    command(0xED); data(0xFF);
     tick(9); assert(flags == MPU_TIMER && count == 2);
     tick(1);
     assert(count == 5 && words[2] == 0x91 && words[3] == 64 && words[4] == 105);

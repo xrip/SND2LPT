@@ -1,25 +1,14 @@
 /* Copyright 2026 (c) Ilya Maslennikov aka xrip (https://xrip.ru) */
-#include <conio.h>
+#include <dos.h>
 #include "../common/mmddk16.h"
 #include "../common/snd2lpt_core.h"
 #include "vxd_client16.h"
-
-extern snd2lpt_config_t g_drv_cfg;
 
 static BOOL  g_midi_open = FALSE;
 static DWORD g_midi_cb   = 0UL;
 static DWORD g_midi_inst = 0UL;
 static DWORD g_midi_flags = 0UL;
 static HMIDI g_midi_hm   = NULL;
-
-/* Fallback direct LPT sender for Win3.1 Standard Mode (no VxD). */
-static void direct_midi_byte(s2l_u8 b) {
-    WORD base = g_drv_cfg.lpt_port;
-    outp(base, b);
-    outp((WORD)(base + 2u), 0x01u);
-    (void)inp((WORD)(base + 2u));
-    outp((WORD)(base + 2u), 0x05u);
-}
 
 static void midi_notify(UINT msg, DWORD p1, DWORD p2) {
     if (g_midi_cb) {
@@ -29,14 +18,7 @@ static void midi_notify(UINT msg, DWORD p1, DWORD p2) {
 }
 
 static BOOL midi_send_raw(const s2l_u8 FAR *buf, s2l_u16 len) {
-    s2l_u16 i;
-    if (vxd16_is_connected()) {
-        return vxd16_midi_write(buf, len) == SND2LPT_OK;
-    }
-    for (i = 0u; i < len; i++) {
-        direct_midi_byte(buf[i]);
-    }
-    return TRUE;
+    return vxd16_midi_write(buf, len) == SND2LPT_OK;
 }
 
 void drv_midi_cleanup(void) {
@@ -79,18 +61,22 @@ DWORD CALLBACK _export modMessage(UINT uDeviceID, UINT uMessage, DWORD dwUser,
 
     case MODM_OPEN: {
         LPMIDIOPENDESC desc = (LPMIDIOPENDESC)dwParam1;
+        snd2lpt_status_t st;
         if (g_midi_open) {
             return MMSYSERR_ALLOCATED;
         }
         if (!desc) {
             return MMSYSERR_INVALPARAM;
         }
+        if (!vxd16_connect() || vxd16_get_status(&st) != SND2LPT_OK ||
+            !(st.supported_mask & st.config.enabled_mask & SND2LPT_MIDI_MASK)) {
+            return MMSYSERR_NODRIVER;
+        }
         g_midi_hm    = desc->hMidi;
         g_midi_cb    = desc->dwCallback;
         g_midi_inst  = desc->dwInstance;
         g_midi_flags = dwParam2;
         g_midi_open  = TRUE;
-        vxd16_connect();
         midi_notify(MOM_OPEN, 0UL, 0UL);
         return MMSYSERR_NOERROR;
     }
@@ -129,11 +115,13 @@ DWORD CALLBACK _export modMessage(UINT uDeviceID, UINT uMessage, DWORD dwUser,
         }
         if (hdr->lpData && hdr->dwBufferLength > 0UL) {
             s2l_u32 remain = hdr->dwBufferLength;
-            const s2l_u8 FAR *p = (const s2l_u8 FAR *)hdr->lpData;
+            const s2l_u8 __huge *p = (const s2l_u8 __huge *)hdr->lpData;
             while (remain > 0UL) {
-                s2l_u16 chunk = (remain > SND2LPT_MIDI_MAX_CHUNK)
-                                ? SND2LPT_MIDI_MAX_CHUNK : (s2l_u16)remain;
-                if (!midi_send_raw(p, chunk)) {
+                s2l_u32 seg_left = 0x10000UL - (s2l_u32)FP_OFF(p);
+                s2l_u32 limit = (remain < seg_left) ? remain : seg_left;
+                s2l_u16 chunk = (limit > SND2LPT_MIDI_MAX_CHUNK)
+                                ? SND2LPT_MIDI_MAX_CHUNK : (s2l_u16)limit;
+                if (!midi_send_raw((const s2l_u8 FAR *)p, chunk)) {
                     return MIDIERR_NOTREADY;
                 }
                 p += chunk;

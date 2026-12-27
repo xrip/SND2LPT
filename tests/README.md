@@ -44,7 +44,13 @@ The bus test checks captured writes, status lines, audio pitch, silence after a 
 The DOSBox test runs `SND2LPT.COM` in DOSBox-X on Windows with LPT1 connected to the emulated RP2040. It checks DIAG, all mode commands, `FLASH` with DOS 8.3 filenames and the seven resident drivers. The DOS client in `rp2040/mpu401.asm` checks timed notes, IRQ 9 and the return to UART.
 The test compares the MIDI stream at the emulated pins. These tests do not measure electrical levels.
 
-Build all CH32 presets separately. The Arm tests do not execute RISC-V instructions. For measured workloads, see [Performance](../README.md#performance) and [LPT load measurements](../docs/LPT_STRESS.md).
+The bus test verifies the firmware and chip masks, including the inverted reply on ACK.
+The GM.DLS and Roland tests also check the mode list when the bank is missing.
+
+To test the compiled RISC-V firmware, build `ch32-psg`, `ch32-opl2` and `ch32-midi` in addition to the PY32 image.
+Run `python3 tests/ch32_lpt.py`. It runs `SND2LPT.COM` with each CH32 image in Unicorn.
+It checks every `LIST` entry and the ACK-only pin test.
+For measured workloads, see [Performance](../README.md#performance) and [LPT load measurements](../docs/LPT_STRESS.md).
 
 ## Windows driver kit checks
 
@@ -66,6 +72,8 @@ build\test_win_vxd.exe
 
 The C tests check PCVX commands, all seven multi-device synth modes, Windows 3.1/9x port traps and the automatic MIDI queue.
 They also check Wave resampling, the IRQ8 fallback to DSS and the RP2040 port signals.
+The Windows tests simulate all 66 pairs of crossed DB25 inputs, crossed return lines and a missing board.
+They check that a corrupt reply blocks mode selection. They also test reconnection and a change of LPT address.
 The VxD test simulates Windows services. It checks the MPU timer, virtual IRQ 9, polling and cleanup when a DOS session closes.
 A test with a Windows installation must still check interrupt delivery.
 

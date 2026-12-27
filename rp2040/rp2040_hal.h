@@ -54,6 +54,7 @@ void lpt_route_status(vox_dev_id_t dev);
 uint32_t lpt_poll_mode(uint32_t current);
 
 #ifdef SND2LPT_ROLAND
+enum { VOX_DEV_MT32 = 11, VOX_DEV_CM32L = 12 };
 #define ROLAND_REPEAT (SND2LPT_RP2040_PWM ? ((SYS_CLK_HZ == 200000000 || SYS_CLK_HZ == 250000000) ? 5u : 4u) : 1u)
 void audio_write_block(const int16_t *stereo);
 enum { MIDI_RING_BITS = 15, MIDI_CAPACITY = (1u << MIDI_RING_BITS) / sizeof(uint16_t) };

@@ -2,6 +2,7 @@
 #include <stdint.h>
 #include "ch32_devices.h"
 #include "ch32_hal.h"
+#include "../common/lpt_reply.h"
 
 #if defined(CH32_EDITION_OPL2)
 #include "opl2_fast.h"
@@ -453,6 +454,36 @@ static uint32_t pcvx_seq_active(void) {
            ((1u << 0) | (1u << 3));
 }
 
+static uint32_t lpt_levels(void) {
+    uint32_t pd = CH32_GPIOD->INDR;
+    return lpt_read_data() | ((pd & 1u) << 8) | ((pd & 0x1Cu) << 7);
+}
+
+/* Only ACK is wired on CH32. Tag C identifies this single return path. */
+static void lpt_echo(void) {
+    uint32_t previous = lpt_levels(), sample = 0u, bit = 16u;
+    uint32_t start = CH32_STK->CNT, last = start;
+    stop_device_irqs();
+    while (CH32_STK->CNT - start < 600000u * 48u) {
+        if (lpt_levels() == previous) continue;
+        vox_delay_us(2u);
+        uint32_t levels = lpt_levels();
+        if (levels == previous) continue;
+        uint32_t now = CH32_STK->CNT;
+        if (now - last >= 8000u * 48u) {
+            sample = previous | 0xC000u;
+            bit = 0u;
+        }
+        last = now;
+        previous = levels;
+        if (bit < 16u) {
+            lpt_set_ack((sample >> bit) & 1u);
+            if (++bit == 16u) start = now;
+        }
+    }
+    vox_device_select(g_active_dev);
+}
+
 static void poll_mode_inputs(void) {
     /* 20 ms button debounce at 48 MHz (960,000 SysTick counts). */
     uint8_t pressed = (uint8_t)vox_button_pressed();
@@ -476,7 +507,16 @@ static void poll_mode_inputs(void) {
             if (pcvx_seq_active()) {
                 g_pcvx_armed = 1u;
                 uint8_t cmd = lpt_read_data();
-                if (cmd == 0xEDu) {
+                if (lpt_feature_request(cmd)) {
+                    uint32_t modes = 0;
+                    for (unsigned i = 0; i < sizeof(k_mode_order); ++i) modes |= 1u << k_mode_order[i];
+                    /* Across all editions CH32 supports modes 0..9 except SID. */
+                    lpt_reply(S2L_FEATURES(0x02FFu, modes));
+                    lpt_set_ack(g_active_dev == VOX_DEV_TANDY);
+                    g_pcvx_armed = lpt_read_strobe();
+                } else if (lpt_echo_request(cmd)) {
+                    lpt_echo();
+                } else if (cmd == 0xEDu) {
                     stop_device_irqs();
                     *(volatile uint32_t *)CH32_BOOT_MAGIC_ADDR = CH32_BOOT_MAGIC_VAL;
                     ch32_reboot_to(CH32_FLASH_STATR_BOOT);

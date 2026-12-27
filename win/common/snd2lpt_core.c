@@ -140,6 +140,91 @@ int snd2lpt_switch_step(snd2lpt_core_t *c) {
     return 0;
 }
 
+/* ---------------- DB25 pin test ---------------- */
+
+static void drive_pins(snd2lpt_core_t *c, s2l_u16 levels) {
+    c->io.outb(c->io.ctx, c->lpt_port, (s2l_u8)levels);
+    c->io.outb(c->io.ctx, (s2l_u16)(c->lpt_port + 2u), (s2l_u8)((levels >> 8) ^ SND2LPT_CTRL_CLEAR));
+}
+
+static s2l_u16 pin_pattern(unsigned n) {
+    s2l_u16 value = n < 2 ? 0 : (s2l_u16)(1u << ((n - 2) / 2));
+    return (n & 1) ? value ^ 0xFFFu : value;
+}
+
+/* The command has two low lines. Retry each possible exchange of one
+ * low line and one high line so crossed inputs can still enter the test. */
+static s2l_u16 pin_command(unsigned attempt) {
+    unsigned high;
+    if (!attempt) return 0x5FFu;
+    high = (attempt - 1) % 10;
+    if (high == 9) high = 10;
+    return (s2l_u16)(0xFFFu ^ (attempt <= 10 ? 0x200u : 0x800u) ^ (1u << high));
+}
+
+static s2l_u16 read_pins(snd2lpt_core_t *c, snd2lpt_pins_t *t, unsigned n) {
+    static const s2l_u8 bits[] = {0x40, 0x80, 0x20, 0x10, 0x08};
+    static const s2l_u8 pin[] = {0,0,0,11,0,12,13,0,0,15,10,0,10,0,0,0};
+    s2l_u16 echo[5], sample = 0xFFFFu;
+    s2l_u8 data = (s2l_u8)pin_pattern(n);
+    unsigned i, j, delay;
+    for (i = 0; i < 5; ++i) echo[i] = 0;
+    for (i = 0; i < 16; ++i) {
+        s2l_u8 status;
+        data ^= 0xFFu;
+        c->io.outb(c->io.ctx, c->lpt_port, data);
+        for (delay = 0; delay < 32; ++delay) (void)c->io.inb(c->io.ctx, (s2l_u16)(c->lpt_port + 1));
+        status = c->io.inb(c->io.ctx, (s2l_u16)(c->lpt_port + 1)) ^ 0x80u;
+        for (j = 0; j < 5; ++j) {
+            if (status & bits[j]) echo[j] |= (s2l_u16)(1u << i);
+        }
+    }
+    for (j = 0; j < 5; ++j) {
+        unsigned tag = echo[j] >> 12;
+        s2l_u8 source = pin[tag];
+        if (!source) {
+            t->source[j] = 0;
+            continue;
+        }
+        if (!n && !t->paths) t->paths = tag == 12 ? 1 : 3;
+        if (!n && source >= 12) t->paths = 5;
+        if (sample == 0xFFFFu) sample = echo[j] & 0xFFFu;
+        if (!n) t->source[j] = source;
+        if (t->source[j] != source || sample != (echo[j] & 0xFFFu)) t->source[j] = 0;
+    }
+    return sample;
+}
+
+/* Return the delay until the next timer callback. No wait holds the VMM. */
+s2l_u16 snd2lpt_pin_step(snd2lpt_core_t *c, snd2lpt_pins_t *t) {
+    unsigned n;
+    if (t->phase == 0) {
+        drive_pins(c, pin_command(t->attempt));
+    } else if (t->phase == 1) {
+        drive_pins(c, 0);
+    } else if (t->phase < 28) {
+        n = t->phase - 2;
+        t->sample[n] = read_pins(c, t, n);
+        if (!n && !t->paths && t->attempt < 20) {
+            ++t->attempt;
+            drive_pins(c, pin_command(t->attempt));
+            t->phase = 1;
+            return 25;
+        }
+        if (n == 25 || t->sample[n] == 0xFFFFu) {
+            drive_pins(c, 0);
+            t->phase = 28;
+            return 650; /* Firmware exits echo mode after 600 ms of inactivity. */
+        }
+        drive_pins(c, pin_pattern(n + 1));
+    } else {
+        t->phase = 0;
+        return 0;
+    }
+    ++t->phase;
+    return 25;
+}
+
 static void lpt_write_pulse(snd2lpt_core_t *c, s2l_u8 data, s2l_u8 pre, s2l_u8 strobe) {
     s2l_u16 base = c->lpt_port;
     s2l_u16 ctrl = (s2l_u16)(base + 2u);

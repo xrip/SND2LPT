@@ -3,6 +3,10 @@
 #define SND2LPT_CFG_RES_H
 
 #define IDD_SETTINGS        100
+#define IDD_STATUS          200
+#define IDC_PIN_TEST        201
+#define IDC_PIN_LIST        202
+#define IDC_PIN_RESULT      203
 
 #define IDC_LPT_COMBO       101
 #define IDC_LPT_CUSTOM      102

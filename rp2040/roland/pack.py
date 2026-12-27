@@ -101,18 +101,22 @@ def tables():
             ("uint8_t", "la_time", time), ("uint8_t", "la_master", volume), ("uint8_t", "la_width", width))
 
 
+def load_bank(roms):
+    mt = read_rom(roms / "MT32_CONTROL.ROM", 65536, "b083518fffb7f66b03c23b7eb4f868e62dc5a987")
+    cm = read_rom(roms / "CM32L_CONTROL.ROM", 65536, "a439fbb390da38cada95a7cbb1d6ca199cd66ef8")
+    pcm = read_rom(roms / "CM32L_PCM.ROM", 1048576, "289cc298ad532b702461bfc738009d9ebe8025ea")
+    # The first 512 KiB of CM-32L PCM are exactly the MT-32 PCM ROM.
+    if hashlib.sha1(pcm[:524288]).hexdigest() != "f6b1eebc4b2d200ec6d3d21d51325d5b48c60252":
+        raise ValueError("Invalid MT-32 PCM bank")
+    return pcm_words(pcm) + bank(mt, False) + bank(cm, True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("roms", type=Path)
     parser.add_argument("output", type=Path)
     args = parser.parse_args()
-    mt = read_rom(args.roms / "MT32_CONTROL.ROM", 65536, "b083518fffb7f66b03c23b7eb4f868e62dc5a987")
-    cm = read_rom(args.roms / "CM32L_CONTROL.ROM", 65536, "a439fbb390da38cada95a7cbb1d6ca199cd66ef8")
-    pcm = read_rom(args.roms / "CM32L_PCM.ROM", 1048576, "289cc298ad532b702461bfc738009d9ebe8025ea")
-    # The first 512 KiB of CM-32L PCM are exactly the MT-32 PCM ROM.
-    if hashlib.sha1(pcm[:524288]).hexdigest() != "f6b1eebc4b2d200ec6d3d21d51325d5b48c60252":
-        raise ValueError("Invalid MT-32 PCM bank")
-    result = pcm_words(pcm) + bank(mt, False) + bank(cm, True)
+    result = load_bank(args.roms)
     args.output.mkdir(parents=True, exist_ok=True)
     (args.output / "roland.bin").write_bytes(result)
     with (args.output / "la_tables.c").open("w", encoding="ascii", newline="\n") as out:

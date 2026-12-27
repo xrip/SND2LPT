@@ -88,6 +88,10 @@ const tests = {
     },
 
     modeSwitch(b) {
+        check('multi-device modes', b.features(), 0xBFFF47FF);
+        selectMode(b, 5);
+        check('Tandy ACK during discovery', b.features(), 0xBFFF47FF);
+        check('Tandy ACK after discovery', b.pin(PIN.ACK), 1);
         selectMode(b, 0);
         b.outb(0, 0);
         b.run(10e6); /* A constant Covox level charges the DC filter. */
@@ -95,6 +99,10 @@ const tests = {
         b.frames = [];
         b.run(4e6);
         check('silent OPL2 after Covox', peak(b.frames), 0);
+        if (b.bank) {
+            b.start(b.firmware);
+            check('GM without a sample bank', b.features(), 0xBFFF477F);
+        }
     },
 
     covox(b) {
@@ -271,7 +279,7 @@ const tests = {
         const echo = (levels) => {
             drive(levels);
             b.run(20e6);
-            let data = levels & 0xFF, ack = 0, busy = 0, pe = 0;
+            let data = levels & 0xFF, ack = 0, busy = 0, pe = 0, select = 0, error = 0;
             for (let bit = 0; bit < 16; ++bit) {
                 data ^= 0xFF;
                 b.outb(0, data);
@@ -280,12 +288,14 @@ const tests = {
                 ack |= ((s >> 6) & 1) << bit;
                 busy |= ((s >> 7) ^ 1) << bit;
                 pe |= ((s >> 5) & 1) << bit;
+                select |= ((s >> 4) & 1) << bit;
+                error |= ((s >> 3) & 1) << bit;
             }
-            return [ack ^ 0xA000, busy ^ 0x3000, pe ^ 0x3000];
+            return [ack ^ 0xA000, busy ^ 0x3000, pe ^ 0x5000, select ^ 0x6000, error ^ 0x9000];
         };
-        b.command(0xEB);
+        b.command(0xFF);
         for (const levels of [0x000, 0xFFF, 0x001, 0x080, 0x100, 0x200, 0x400, 0x800, 0x7FE]) {
-            check('echo ' + levels.toString(16), echo(levels), [levels, levels, levels]);
+            check('echo ' + levels.toString(16), echo(levels), Array(5).fill(levels));
         }
         drive(0);
         b.run(650e6);

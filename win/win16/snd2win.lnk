@@ -2,9 +2,11 @@ system windows
 name build/win/SND2WIN.EXE
 option map=build/win/SND2WIN.map
 option quiet
+option eliminate
 option description 'SND2LPT Switcher for Windows 3.1/3.11'
 library mmsystem
 file build/win/obj/win16_main.obj
+file build/win/obj/win16_status.obj
 file build/win/obj/win16_cfg.obj
 file build/win/obj/win16_vxd16.obj
 file build/win/obj/win16_ini16.obj

@@ -22,14 +22,17 @@ BOOL CALLBACK _export SettingsDlgProc16(HWND hDlg, UINT msg, WPARAM wParam, LPAR
                 lstrcpy(msgbuf, "Port conflict at 0x");
                 lstrcat(msgbuf, hex);
                 SetDlgItemText(hDlg, IDC_STATUS_TEXT, msgbuf);
+            } else if (!st.supported_mask) {
+                SetDlgItemText(hDlg, IDC_STATUS_TEXT, "No modes available. Check LPT and firmware.");
             } else {
                 SetDlgItemText(hDlg, IDC_STATUS_TEXT, "VxD active");
             }
         } else {
             snd2lpt_ini_load(&g_drv_cfg);
-            SetDlgItemText(hDlg, IDC_STATUS_TEXT, "VxD not loaded (direct MIDI only)");
+            st.supported_mask = 0;
+            SetDlgItemText(hDlg, IDC_STATUS_TEXT, "VxD not loaded");
         }
-        snd2lpt_dlg_load(hDlg, &g_drv_cfg);
+        snd2lpt_dlg_load(hDlg, &g_drv_cfg, st.supported_mask);
         return TRUE;
     }
 

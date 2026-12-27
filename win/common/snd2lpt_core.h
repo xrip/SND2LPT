@@ -81,6 +81,7 @@ s2l_u8  snd2lpt_pcvx_byte(s2l_u8 dev_id);
 void    snd2lpt_switch_begin(snd2lpt_core_t *c, s2l_u8 dev_id);
 int     snd2lpt_switch_step(snd2lpt_core_t *c); /* Returns 1 while more timer steps remain. */
 void    snd2lpt_park_ctrl(snd2lpt_core_t *c, s2l_u8 dev_id);
+s2l_u16 snd2lpt_pin_step(snd2lpt_core_t *c, snd2lpt_pins_t *test);
 
 /* Sound-chip I/O dispatchers matching dos/snd2lpt/drv_*.inc. */
 s2l_u8  snd2lpt_io_opl2(snd2lpt_core_t *c, s2l_u16 off, int is_out, s2l_u8 val);

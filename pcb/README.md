@@ -37,7 +37,7 @@ Disconnect all cables before you solder. Use the [parts list](../docs/bom.csv) f
 1. Check the MCU marking and the side of the board against the table.
 2. Align the pin 1 dot with the triangle. Solder the MCU. Check adjacent pins for solder bridges.
 3. Install R1 and R2 (1 kΩ each).
-4. For PY32 only, install R3 and R4 (330 Ω each). Without them, automatic detection and the full diagnostic test cannot work.
+4. For PY32 only, install R3 and R4 (330 Ω each) for the BUSY and PE return lines. Mode detection uses ACK.
 5. Install C1 and C2 (100 nF each). Install C3 and C4 (10 nF each).
 6. Install C5 and C6 (10 µF each). Install C7 (47 µF) beside J2. Align each positive lead with the plus mark.
 7. Install the male DB25 at J1 across the board edge. Solder pins 1–13 on the front and pins 14–25 on the back.

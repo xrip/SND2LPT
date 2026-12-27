@@ -21,10 +21,12 @@
 
 .program lpt_midi
 ; INIT is input 10 from D0. Only its rising edge clocks an S2P byte.
+; Wait for edge ringing to settle before reading the parallel bus.
 .fifo rx
 .wrap_target
     wait 0 pin 10
     wait 1 pin 10
+    nop                 [31]
     mov isr, pins
     push noblock
 .wrap

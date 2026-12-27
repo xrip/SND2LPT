@@ -79,6 +79,7 @@ function prepare() {
         assemble(source, 'P' + name + '.COM');
     }
     const commands = [
+        'SND2LPT LIST',
         'SND2LPT DIAG',
         ...(roland ? [] : ['COVOX', 'STEREO', 'FTL', 'DSS']).map((name) => 'SND2LPT ' + name),
         'SND2LPT FLASH ' + filename,
@@ -86,6 +87,7 @@ function prepare() {
         'JLOAD QPIEMU.DLL',
         ...Object.keys(tests).flatMap(name => [
             'SND2LPT ' + name,
+            ...(name === (roland ? 'MT32' : 'OPL2') ? [roland ? 'SND2LPT MIDI' : 'SND2LPT MT32'] : []),
             ...(roland || name === 'MIDI' ? ['MPUTEST'] : []),
             'P' + name, 'SND2LPT UNLOAD'
         ])
@@ -120,6 +122,8 @@ function access(op, port, value, idleUs) {
 
 function verify() {
     const output = readFileSync(join(driveC, 'OUTPUT.TXT'), 'latin1');
+    check('listed modes', output.split('[available]').length - 1, roland ? 2 : 11);
+    check('blocked modes including one request', output.split('[requires different firmware]').length - 1, roland ? 12 : 3);
     check('DIAG', output.includes('PASS: 12 inputs and 3 status connections responded.'), true);
     check('modes', visits.map((visit) => visit.mode), roland ? [12, 11, 12] :
         [4, 0, 1, 2, 3, ...Object.values(TONES).map((t) => t.mode)]);

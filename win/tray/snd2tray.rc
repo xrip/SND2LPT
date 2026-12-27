@@ -5,3 +5,4 @@
 1 ICON "../common/snd2lpt.ico"
 
 #include "../drv/drv.rc"
+#include "../common/status.rc"

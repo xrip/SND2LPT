@@ -3,6 +3,7 @@ name build/win/SND2LPT.DRV
 option oneautodata
 option map=build/win/SND2LPT_DRV.map
 option quiet
+option eliminate
 option description 'SND2LPT Multimedia Driver (General MIDI + Wave DAC)'
 segment CLASS 'CODE' FIXED PRELOAD
 segment CLASS 'DATA' FIXED PRELOAD

@@ -18,7 +18,7 @@ typedef int16_t  s2l_i16;
 typedef int32_t  s2l_i32;
 #endif
 
-#define SND2LPT_PROTO_VER      1u
+#define SND2LPT_PROTO_VER      2u
 #define SND2LPT_VXD_ID         0x3E70u
 #define SND2LPT_API_SIG        0x5332u /* 'S2' */
 
@@ -58,6 +58,8 @@ typedef int32_t  s2l_i32;
 #define SND2LPT_PORTS_AY       16u
 
 #define SND2LPT_DEFAULT_MASK   ((1u << SND2LPT_DEV_COUNT) - 1u)
+#define SND2LPT_MIDI_MASK      ((1u << SND2LPT_DEV_MIDI) | (1u << SND2LPT_DEV_MT32) | (1u << SND2LPT_DEV_CM32L))
+#define SND2LPT_WAVE_MASK      ((1u << SND2LPT_DEV_COVOX) | (1u << SND2LPT_DEV_STEREO) | (1u << SND2LPT_DEV_DSS))
 
 /* Wave DAC modes and RTC rates. */
 #define SND2LPT_WAVE_COVOX     0u
@@ -83,6 +85,7 @@ typedef int32_t  s2l_i32;
 #define SND2LPT_FN_WAVE_WRITE  7u
 #define SND2LPT_FN_WAVE_CTRL   8u
 #define SND2LPT_FN_WAVE_GETPOS 9u
+#define SND2LPT_FN_PINS        10u
 
 /* Wave control commands. */
 #define SND2LPT_WCMD_START     0u
@@ -105,6 +108,15 @@ typedef int32_t  s2l_i32;
 #define SND2LPT_ERR_BUSY       6u
 
 #pragma pack(push, 1)
+
+/* All low, all high, then one high and one low per DB25 input. */
+typedef struct {
+    s2l_u16 sample[26];
+    s2l_u8 source[5]; /* DB25 source of ACK, BUSY, PE, SELECT and ERROR. Zero means no stable echo. */
+    s2l_u8 paths;
+    s2l_u8 phase;
+    s2l_u8 attempt;
+} snd2lpt_pins_t;
 
 typedef struct snd2lpt_config_tag {
     s2l_u16 version;
@@ -137,6 +149,7 @@ typedef struct snd2lpt_status_tag {
     s2l_u16 conflict_port;
     s2l_u32 wave_bytes_played;
     snd2lpt_config_t config;
+    s2l_u16 supported_mask; /* Firmware capabilities never replace the saved preferences. */
 } snd2lpt_status_t;
 
 typedef struct snd2lpt_wave_open_tag {

@@ -4,6 +4,14 @@ English · [Русский](README.ru.md)
 
 This kit redirects Windows multimedia output and DOS-box sound-chip I/O to SND2LPT (PY32, CH32, or RP2040) on the parallel port.
 
+[Download the Windows kit](https://github.com/xrip/SND2LPT/releases/download/SND2LPT/SND2LPT-Windows.zip). Update the board firmware first. Install all Windows components from the same release.
+Windows 3.1 and 3.11 require 386 enhanced mode and `SND2LPT.386`. Windows 95 and 98 use `SND2LPT.VXD`.
+
+The VxD reads the supported modes from the selected LPT port.
+The switcher disables modes that the firmware lacks. Settings keeps your preferences for other images.
+Without a valid reply, only **Off (Real Hardware)** remains available in the mode menu.
+Check the port in **Settings**. Save the setting and open the menu again.
+
 ## Components
 
 | File | Target | Purpose |
@@ -26,7 +34,7 @@ During a mode switch the driver buffers up to 32 KiB of MIDI data. If you change
 
 ## Install on Windows 95 / 98
 
-1. Copy the contents of `build/win/` to one directory or floppy image.
+1. Extract the kit to one directory. For a local build, use the files from `build/win/`.
 2. Right-click `SND2LPT.INF`. Select **Install**.
    Alternatively, open **Control Panel → Add New Hardware → Have Disk**. Select `SND2LPT.INF`.
 3. Restart Windows.
@@ -43,6 +51,26 @@ If the VxD does not load at startup, the tray program loads it from `WINDOWS\SYS
 4. If necessary, add `device=snd2lpt.386` under `[386Enh]` in `SYSTEM.INI`.
 5. Add `SND2WIN.EXE` to the StartUp group in Program Manager.
 6. Restart Windows.
+
+## Check the DB25 pins
+
+1. Close audio programs. Reduce the volume. The test resets the sound device.
+2. Open **Status / Test pins** in `SND2TRAY.EXE` or in the **Windows** menu of `SND2WIN.EXE`.
+3. Click **Test pins**. The test works even when the board cannot report its modes.
+
+The test drives each of the 12 inputs high and low. Read the DB25 numbers in the report.
+For example, `02 D0 HIGH -> 3 LOW -> 3` means both changes on pin 2 reached the input for pin 3.
+If pin 3 reports pin 2, check those wires for a swap.
+A line that stays high or low can indicate a short or an open connection.
+
+| Chip | Return lines |
+| --- | --- |
+| RP2040 | ACK (10), BUSY (11), PE (12), SELECT (13) and ERROR (15) |
+| PY32 | ACK (10), BUSY (11) and PE (12). BUSY and PE share PA14, so the test cannot distinguish a swap between them. |
+| CH32 | ACK (10) only |
+
+**No echo** means the test could not read a valid return signal. Check the cable, power, firmware and LPT address.
+A pass checks the digital signal paths. Check the audio output separately.
 
 ## MPU-401 playback in a DOS session
 

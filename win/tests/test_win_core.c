@@ -219,7 +219,90 @@ static void test_wave_resampler(void) {
     printf("PASS wave resampler\n");
 }
 
+/* Feed the actual VxD stimulus and return the levels at the board end of the cable. */
+typedef struct {
+    unsigned data, control, latched, bit, swap, echo;
+    s2l_u8 tags[5];
+} pin_bus_t;
+
+static unsigned wired(unsigned in, unsigned swap) {
+    unsigned pair = in & swap;
+    return pair && pair != swap ? in ^ swap : in;
+}
+
+static void pin_out(void *ctx, s2l_u16 port, s2l_u8 value) {
+    pin_bus_t *p = ctx;
+    if (port == 0x378) {
+        if ((value ^ p->data) == 0xFF) ++p->bit;
+        p->data = value;
+    } else {
+        p->control = value ^ 11;
+        p->latched = wired(p->data | (p->control << 8), p->swap);
+        if (p->latched == 0x5FF) p->echo = 1;
+        p->bit = 0;
+    }
+}
+
+static s2l_u8 pin_in(void *ctx, s2l_u16 port) {
+    static const unsigned signal[] = {0x40, 0x80, 0x20, 0x10, 8};
+    pin_bus_t *p = ctx;
+    unsigned i, status = 0x80;
+    assert(port == 0x379);
+    if (!p->echo) return 0xFF;
+    assert(p->bit >= 1 && p->bit <= 16);
+    for (i = 0; i < 5; ++i) {
+        unsigned word = p->latched | (p->tags[i] << 12);
+        if (p->tags[i] && (word & (1u << (p->bit - 1)))) status ^= signal[i];
+    }
+    return (s2l_u8)status;
+}
+
+static void check_pins(pin_bus_t *bus, unsigned paths, const s2l_u8 *sources) {
+    snd2lpt_core_t c;
+    snd2lpt_pins_t test = {0};
+    snd2lpt_io_ops_t ops = {pin_out, pin_in, bus};
+    unsigned i, ticks = 0;
+    bus->echo = 0;
+    snd2lpt_core_init(&c, &ops, 0x378);
+    while (snd2lpt_pin_step(&c, &test)) assert(++ticks < 72);
+    assert(test.phase == 0 && test.paths == paths);
+    assert(memcmp(test.source, sources, paths) == 0);
+    if (!paths) return;
+    assert(test.sample[0] == 0 && test.sample[1] == 0xFFF);
+    for (i = 0; i < 12; ++i) {
+        unsigned seen = wired(1u << i, bus->swap);
+        assert(test.sample[2 + i * 2] == seen);
+        assert(test.sample[3 + i * 2] == (seen ^ 0xFFF));
+    }
+}
+
+static void test_pins(void) {
+    pin_bus_t bus = { .tags = {10, 3, 5, 6, 9} };
+    unsigned i, j;
+    check_pins(&bus, 5, (s2l_u8[]){10,11,12,13,15});
+    for (i = 0; i < 12; ++i) {
+        for (j = 0; j < i; ++j) {
+            bus.swap = (1u << i) | (1u << j);
+            check_pins(&bus, 5, (s2l_u8[]){10,11,12,13,15});
+        }
+    }
+    bus.swap = 0;
+    bus.tags[1] = 5;
+    bus.tags[2] = 3;
+    check_pins(&bus, 5, (s2l_u8[]){10,12,11,13,15});
+    bus.tags[0] = 0;
+    check_pins(&bus, 5, (s2l_u8[]){0,12,11,13,15});
+    bus = (pin_bus_t){ .tags = {10, 3, 3} };
+    check_pins(&bus, 3, (s2l_u8[]){10,11,11});
+    bus = (pin_bus_t){ .tags = {12} };
+    check_pins(&bus, 1, (s2l_u8[]){10});
+    bus = (pin_bus_t){0};
+    check_pins(&bus, 0, (s2l_u8[]){0});
+    puts("PASS Windows DB25 test, 66 crossed inputs, return paths and no reply");
+}
+
 int main(void) {
+    test_pins();
     test_pcvx_parity();
     test_switch_sequence();
     test_opl2();

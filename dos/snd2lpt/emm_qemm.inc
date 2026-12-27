@@ -3,9 +3,6 @@
 
 ; Called before the TSR starts. The port trap cannot call DOS to install an ISR.
 mpu_install:
-        mov ax, mpu_state
-        mov dx, MPU_INIT
-        call mpu401_io_
         mov ax, 0x350A
         int 0x21
         mov [mpu_old0a], bx

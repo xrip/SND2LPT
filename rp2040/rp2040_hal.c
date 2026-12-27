@@ -11,6 +11,11 @@
 #include "rp2040_lpt_flash.h"
 #include "snd2lpt.pio.h"
 
+static inline uint8_t lpt_read_data(void) { return (uint8_t)lpt_levels(); }
+static inline uint32_t lpt_read_strobe(void) { return lpt_levels() & LPT_STROBE; }
+static inline void lpt_set_ack(uint32_t high) { gpio_put(PIN_LPT_ACK, high); }
+#include "../common/lpt_reply.h"
+
 #ifdef SND2LPT_ROLAND
 #include "roland/bank.h"
 #include "roland/la32.h"
@@ -291,13 +296,16 @@ static void lpt_echo(void) {
         last_change = now;
         previous = levels;
         if (bit < 16u) {
-            bool busy = ((sample | 0x3000u) >> bit) & 1u;
             gpio_put(PIN_LPT_ACK, ((sample | 0xA000u) >> bit) & 1u);
-            gpio_put(PIN_LPT_BUSY, busy);
-            gpio_put(PIN_LPT_PE, busy);
+            gpio_put(PIN_LPT_BUSY, ((sample | 0x3000u) >> bit) & 1u);
+            gpio_put(PIN_LPT_PE, ((sample | 0x5000u) >> bit) & 1u);
+            gpio_put(PIN_LPT_SELECT, ((sample | 0x6000u) >> bit) & 1u);
+            gpio_put(PIN_LPT_ERROR, ((sample | 0x9000u) >> bit) & 1u);
             if (++bit == 16u) { start = now; }
         }
     }
+    gpio_put(PIN_LPT_SELECT, false);
+    gpio_put(PIN_LPT_ERROR, false);
 }
 
 /* DOS mode command: STROBE=1, AUTOFEED=0, INIT=1, SELIN=0 for at least 50 us. */
@@ -316,14 +324,32 @@ uint32_t lpt_poll_mode(uint32_t current) {
     handled = true;
 
     uint8_t cmd = (uint8_t)levels;
-    if (cmd == 0xEBu || cmd == 0xEDu) {
+    if (lpt_feature_request(cmd)) {
+#ifdef SND2LPT_ROLAND
+        unsigned modes = la_bank_tag == LA_BANK_TAG ? (1u << VOX_DEV_MT32) | (1u << VOX_DEV_CM32L) : 0u;
+#else
+        unsigned modes = (1u << VOX_DEV_COUNT) - 1u;
+#ifdef SND2LPT_MIDI_GM
+        extern bool gm_bank_ready(void);
+        if (!gm_bank_ready()) modes &= ~(1u << VOX_DEV_MIDI);
+#endif
+#endif
+        if (current == VOX_DEV_TANDY) gpio_set_function(PIN_LPT_ACK, GPIO_FUNC_SIO);
+        lpt_reply(S2L_FEATURES(S2L_MODE_BITS, modes));
+        lpt_set_ack(0);
+        if (current == VOX_DEV_TANDY) gpio_set_function(PIN_LPT_ACK, LPT_PIO_FUNC);
+        handled = lpt_read_strobe() != 0;
+        return UINT32_MAX;
+    }
+    if (lpt_echo_request(cmd) || cmd == 0xEDu) {
         /* Stop capture before VOXF reuses the DMA buffer. Both cores are between blocks. */
         irq_set_enabled(LPT_PIO_IRQ, false);
         pio_sm_set_enabled(LPT_PIO, SM_CAPTURE, false);
         lpt_route_status(VOX_DEV_COVOX);
         audio_reset();
-        if (cmd == 0xEBu) { lpt_echo(); }
-        else { lpt_flash(); }
+        if (cmd == 0xEDu) { lpt_flash(); }
+        else { lpt_echo(); }
+        pio_sm_clear_fifos(LPT_PIO, SM_CAPTURE);
         pio_sm_set_enabled(LPT_PIO, SM_CAPTURE, true);
         handled = (lpt_levels() & LPT_STROBE) != 0u;
         return current;

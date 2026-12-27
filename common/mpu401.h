@@ -12,15 +12,18 @@ typedef struct {
 } mpu_event_t;
 
 typedef struct {
-    mpu_event_t track[9]; /* Eight MIDI tracks and the conductor. */
     uint32_t phase;
     uint16_t requests, active;
+    mpu_event_t track[9]; /* Eight MIDI tracks and the conductor. */
     uint8_t uart, playing, clock, interval, ticks;
     uint8_t tempo, relative, timebase;
     uint8_t tracks, conductor, counters;
     uint8_t parameter, input, position, direct, remaining;
     uint8_t replies[16], head, count;
 } mpu401_t;
+
+/* dos/snd2lpt/drv_midi.inc reserves 96 bytes for mpu_state. */
+typedef char mpu401_dos_size_check[sizeof(mpu401_t) <= 96 ? 1 : -1];
 
 /* The low byte is the port value. The high bits tell the driver when to
  * request a guest interrupt and when to run the periodic timer. */

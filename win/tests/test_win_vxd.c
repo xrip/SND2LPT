@@ -16,8 +16,12 @@
 typedef struct {
     s2l_u32 lpt_lines;
     s2l_u32 lpt_prev;
+    s2l_u32 features;
+    int     querying;
+    int     corrupt;
     s2l_u16 words[16400];
     int     word_cnt;
+    int     switch_after_chunk;
     int     covox_samples[64];
     int     covox_cnt;
     int     stereo_l[64], stereo_r[64];
@@ -56,10 +60,15 @@ static void sim_capture(void) {
 
     if ((now & (LPT_STROBE | LPT_AUTOFEED | LPT_INIT | LPT_SELIN)) == (LPT_STROBE | LPT_INIT)) {
         s2l_u8 b = (s2l_u8)now;
+        if (b == S2L_QUERY) S.querying = 1;
         if ((b & 0xC0u) == 0xC0u) {
             S.hw_mode = (s2l_u8)(((b >> 1) & 0x1Fu) - 2u);
             S.word_cnt = 0;
         }
+        return;
+    }
+    if (S.querying) {
+        S.querying = 0;
         return;
     }
 
@@ -145,11 +154,25 @@ void vxd_vpicd_unhook(s2l_u32 h) {
 void vxd_vtd_begin_min(s2l_u32 ms) { (void)ms; S.dss_timer_active = 1; }
 void vxd_vtd_end_min(s2l_u32 ms)   { (void)ms; S.dss_timer_active = 0; }
 s2l_u32 vxd_pushf_cli(void) { return 0u; }
-void vxd_popf(s2l_u32 f) { (void)f; }
+void vxd_popf(s2l_u32 f) {
+    (void)f;
+    if (S.switch_after_chunk && S.word_cnt == SND2LPT_MIDI_MAX_CHUNK) {
+        s2l_u8 note[] = { 0x91, 60, 100 };
+        S.switch_after_chunk = 0;
+        start_mode_switch(SND2LPT_DEV_CM32L);
+        assert(vxd_handle_api(SND2LPT_FN_MIDI_WRITE, note, sizeof(note), NULL, 0, NULL) == SND2LPT_OK);
+    }
+}
 
 s2l_u32 vxd_inb(s2l_u32 port) {
     static int ack_tog;
     if (port == 0x379u) {
+        if (S.querying) {
+            unsigned sel = S.lpt_lines & 63u;
+            unsigned bit = (S.features >> (sel & 31)) ^ (sel >> 5);
+            if (S.corrupt && sel == 40u) bit ^= 1;
+            return (bit & 1u) << 6;
+        }
         if (S.hw_mode == SND2LPT_DEV_DSS) return 0x00u; /* FIFO has space */
         ack_tog ^= 1;
         return ack_tog ? 0x00u : 0x40u;
@@ -160,7 +183,7 @@ s2l_u32 vxd_inb(s2l_u32 port) {
 void vxd_outb(s2l_u32 port, s2l_u32 val) {
     if (port == 0x378u) {
         S.lpt_lines = (S.lpt_lines & ~0xFFu) | (val & 0xFFu);
-        if (S.hw_mode == SND2LPT_DEV_COVOX) S.covox_samples[S.covox_cnt++] = (int)(val & 0xFFu);
+        if (S.hw_mode == SND2LPT_DEV_COVOX && !S.querying) S.covox_samples[S.covox_cnt++] = (int)(val & 0xFFu);
         sim_capture();
     } else if (port == 0x37Au) {
         S.lpt_lines = (S.lpt_lines & ~0x1E00u) | (((val ^ 0x0Bu) & 0x0Fu) << 9);
@@ -171,6 +194,7 @@ void vxd_outb(s2l_u32 port, s2l_u32 val) {
 static void reset_sim(s2l_u16 vmm_ver) {
     memset(&S, 0, sizeof(S));
     S.vmm_ver = vmm_ver;
+    S.features = S2L_FEATURES(0x1FFF, 0x1FFF);
     S.hw_mode = SND2LPT_DEV_OFF;
     vxd_exit();
     vxd_init();
@@ -250,6 +274,17 @@ static void test_roland(void) {
     vxd_switch_timer(); vxd_switch_timer();
     assert(S.word_cnt == 0);
 
+    /* A switch between chunks must preserve the first note for the new model. */
+    start_mode_switch(SND2LPT_DEV_MT32);
+    for (i = 0; i < 2; ++i) {
+        assert(vxd_handle_api(SND2LPT_FN_MIDI_WRITE, sysex, SND2LPT_MIDI_MAX_CHUNK, NULL, 0, NULL) == SND2LPT_OK);
+    }
+    S.switch_after_chunk = 1;
+    vxd_switch_timer(); vxd_switch_timer();
+    vxd_switch_timer(); vxd_switch_timer();
+    assert(S.hw_mode == SND2LPT_DEV_CM32L && S.word_cnt == 3);
+    assert(S.words[0] == 0x91 && S.words[1] == 60 && S.words[2] == 100);
+
     for (mode = SND2LPT_DEV_MT32; mode <= SND2LPT_DEV_CM32L; ++mode) {
         assert(vxd_handle_api(SND2LPT_FN_SET_MODE, &mode, 1, NULL, 0, NULL) == SND2LPT_OK);
         for (i = 0; i < sizeof(sysex); i += 256) {
@@ -266,6 +301,20 @@ static void test_roland(void) {
         assert(S.word_cnt == 1 && S.words[0] == 0x91);
         assert(vxd_handle_api(SND2LPT_FN_MIDI_RESET, NULL, 0, NULL, 0, NULL) == SND2LPT_OK);
         assert(S.word_cnt == 3 && S.words[1] == 0x1FF && S.words[2] == 0x13F);
+    }
+    /* Auto-switch MIDI picks CM32L when Mode 7 is disabled. */
+    {
+        snd2lpt_config_t cfg = g_cfg;
+        s2l_u8 note[3] = { 0x91, 60, 100 };
+        cfg.active_mode = SND2LPT_DEV_OPL2;
+        cfg.enabled_mask &= (s2l_u16)~(1u << SND2LPT_DEV_MIDI);
+        cfg.flags |= SND2LPT_FLAG_AUTO_MIDI;
+        assert(vxd_handle_api(SND2LPT_FN_SET_CONFIG, &cfg, sizeof(cfg), NULL, 0, NULL) == SND2LPT_OK);
+        vxd_switch_timer(); vxd_switch_timer();
+        S.word_cnt = 0;
+        assert(vxd_handle_api(SND2LPT_FN_MIDI_WRITE, note, 3, NULL, 0, NULL) == SND2LPT_OK);
+        vxd_switch_timer(); vxd_switch_timer();
+        assert(S.hw_mode == SND2LPT_DEV_CM32L && S.word_cnt == 3);
     }
     printf("PASS Roland modes, queued bank M and MPU-401 reset\n");
 }
@@ -402,6 +451,19 @@ static void test_wave_irq8_and_dss_fallback(void) {
     assert(S.hw_mode == SND2LPT_DEV_DSS && S.dss_cnt >= 1);
     vxd_exit();
     assert(S.dss_timer_active == 0);
+    /* A disabled DSS mode cannot serve as the IRQ8 fallback. */
+    reset_sim(0x0400);
+    S.irq8_fail = 1;
+    cfg = g_cfg;
+    cfg.active_mode = cfg.wave_dac_mode;
+    cfg.enabled_mask &= (s2l_u16)~(1u << SND2LPT_DEV_DSS);
+    assert(vxd_handle_api(SND2LPT_FN_SET_CONFIG, &cfg, sizeof(cfg), NULL, 0, NULL) == SND2LPT_OK);
+    vxd_switch_timer(); vxd_switch_timer();
+    assert(vxd_handle_api(SND2LPT_FN_WAVE_OPEN, &wo, sizeof(wo), NULL, 0, NULL) == SND2LPT_OK);
+    assert(vxd_handle_api(SND2LPT_FN_WAVE_CTRL, &cmd, 1, NULL, 0, NULL) == SND2LPT_ERR_BUSY);
+    assert(!g_core.wave.playing && !S.dss_timer_active && S.hw_mode == SND2LPT_DEV_STEREO);
+    cmd = SND2LPT_WCMD_CLOSE;
+    assert(vxd_handle_api(SND2LPT_FN_WAVE_CTRL, &cmd, 1, NULL, 0, NULL) == SND2LPT_OK);
     printf("PASS wave IRQ8 stereo & DSS fallback\n");
 }
 
@@ -418,7 +480,10 @@ static void test_intelligent(s2l_u16 version, s2l_u8 mode, int busy) {
     start_mode_switch(mode);
     vxd_switch_timer(); vxd_switch_timer();
     S.word_cnt = 0;
-    mpu_cmd(0xFF);
+    vxd_io_dispatch(0x331, 1, 0xFF);
+    assert(S.pending == !busy && S.irq9_active == !busy);
+    assert(vxd_io_dispatch(0x331, 0, 0) == 0);
+    assert(vxd_io_dispatch(0x330, 0, 0) == 0xFE && !S.pending);
     mpu_cmd(0xAC);
     assert(S.pending == !busy && S.irq9_active == !busy);
     assert(vxd_io_dispatch(0x330, 0, 0) == 0x15 && !S.pending);
@@ -463,7 +528,63 @@ static void test_intelligent(s2l_u16 version, s2l_u8 mode, int busy) {
     printf("PASS MPU-401 DOS VM version %04x mode %u, %s\n", version, mode, busy ? "polling" : "IRQ 9");
 }
 
+static void test_features(s2l_u16 version) {
+    snd2lpt_status_t st;
+    snd2lpt_config_t cfg;
+    snd2lpt_wave_open_t wave = { 8192, 2, 8, 0 };
+    s2l_u8 mode = SND2LPT_DEV_MIDI;
+    s2l_u8 note[] = {0x91, 60, 100};
+    reset_sim(version);
+    S.features = S2L_FEATURES(0x1FFF, 0x1800);
+    assert(vxd_handle_api(SND2LPT_FN_GET_STATUS, NULL, 0, &st, sizeof(st), NULL) == SND2LPT_OK);
+    assert(st.supported_mask == 0x1800 && st.config.enabled_mask == 0x1FFF);
+    assert(st.active_mode == SND2LPT_DEV_OFF);
+    assert(vxd_handle_api(SND2LPT_FN_SET_MODE, &mode, 1, NULL, 0, NULL) == SND2LPT_ERR_DISABLED);
+    assert(vxd_handle_api(SND2LPT_FN_WAVE_OPEN, &wave, sizeof(wave), NULL, 0, NULL) == SND2LPT_ERR_DISABLED);
+    cfg = st.config;
+    cfg.active_mode = SND2LPT_DEV_OPL3;
+    cfg.flags = SND2LPT_FLAG_AUTO_MIDI | SND2LPT_FLAG_AUTO_WAVE;
+    assert(vxd_handle_api(SND2LPT_FN_SET_CONFIG, &cfg, sizeof(cfg), NULL, 0, NULL) == SND2LPT_OK);
+    assert(g_cfg.active_mode == SND2LPT_DEV_OFF);
+    assert(vxd_handle_api(SND2LPT_FN_MIDI_WRITE, note, 3, NULL, 0, NULL) == SND2LPT_OK);
+    vxd_switch_timer(); vxd_switch_timer();
+    assert(S.hw_mode == SND2LPT_DEV_CM32L && S.word_cnt == 3);
+    S.corrupt = 1;
+    assert(vxd_handle_api(SND2LPT_FN_GET_STATUS, NULL, 0, &st, sizeof(st), NULL) == SND2LPT_OK);
+    assert(!st.supported_mask && st.active_mode == SND2LPT_DEV_OFF);
+    S.corrupt = 0;
+    S.features = 0;
+    assert(vxd_handle_api(SND2LPT_FN_MIDI_WRITE, note, 3, NULL, 0, NULL) == SND2LPT_ERR_DISABLED);
+    mode = SND2LPT_DEV_OFF;
+    assert(vxd_handle_api(SND2LPT_FN_SET_MODE, &mode, 1, NULL, 0, NULL) == SND2LPT_OK);
+    S.features = S2L_FEATURES(0x02FF, 0x001F);
+    mode = SND2LPT_DEV_OPL2;
+    assert(vxd_handle_api(SND2LPT_FN_SET_MODE, &mode, 1, NULL, 0, NULL) == SND2LPT_OK);
+    vxd_switch_timer(); vxd_switch_timer();
+    assert(S.hw_mode == mode && enabled_modes() == 0x001F);
+    cfg.lpt_port = 0x278;
+    assert(vxd_handle_api(SND2LPT_FN_SET_CONFIG, &cfg, sizeof(cfg), &st, sizeof(st), NULL) == SND2LPT_OK);
+    assert(!st.supported_mask && st.active_mode == SND2LPT_DEV_OFF);
+    /* The pin test must still run with no board at the selected LPT address. */
+    {
+        snd2lpt_pins_t pins;
+        s2l_u8 start = 1;
+        int count = 0;
+        assert(vxd_handle_api(SND2LPT_FN_PINS, &start, 1, &pins, sizeof(pins), NULL) == SND2LPT_OK);
+        assert(pins.phase && vxd_handle_api(SND2LPT_FN_SET_MODE, &mode, 1, NULL, 0, NULL) == SND2LPT_ERR_BUSY);
+        do {
+            vxd_switch_timer();
+            assert(vxd_handle_api(SND2LPT_FN_PINS, NULL, 0, &pins, sizeof(pins), NULL) == SND2LPT_OK);
+            assert(++count < 70);
+        } while (pins.phase);
+        assert(!pins.paths && !g_switch_to);
+    }
+    printf("PASS firmware masks, corrupt replies, port change and reconnect %04x\n", version);
+}
+
 int main(void) {
+    test_features(0x030A);
+    test_features(0x0400);
     test_intelligent(0x030A, SND2LPT_DEV_MT32, 0);
     test_intelligent(0x0400, SND2LPT_DEV_CM32L, 0);
     test_intelligent(0x040A, SND2LPT_DEV_MIDI, 1);

@@ -1,0 +1,13 @@
+/* Copyright 2026 (c) Ilya Maslennikov aka xrip (https://xrip.ru) */
+IDD_STATUS DIALOG 8, 8, 288, 258
+STYLE DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "SND2LPT Status"
+FONT 8, "MS Sans Serif"
+BEGIN
+    LTEXT         "", IDC_STATUS_TEXT, 8, 6, 272, 54
+    GROUPBOX      "DB25 pin test", -1, 6, 62, 276, 168
+    LTEXT         "Stop playback first. The test resets the sound device.", IDC_PIN_RESULT, 12, 74, 264, 18
+    LISTBOX       IDC_PIN_LIST, 12, 93, 264, 130, LBS_NOINTEGRALHEIGHT | WS_VSCROLL | WS_TABSTOP
+    PUSHBUTTON    "&Test pins", IDC_PIN_TEST, 8, 236, 70, 15, WS_TABSTOP
+    DEFPUSHBUTTON "&Close", IDCANCEL, 218, 236, 62, 15, WS_TABSTOP
+END

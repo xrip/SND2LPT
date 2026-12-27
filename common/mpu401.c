@@ -3,11 +3,6 @@
  * Protocol reference: https://github.com/pdewacht/softmpu/blob/master/SRC/MPU401.C */
 #include "mpu401.h"
 
-#if defined(__DOS__)
-/* drv_midi.inc reserves this space in the resident segment. */
-typedef char mpu401_fits_dos_buffer[sizeof(mpu401_t) <= 96 ? 1 : -1];
-#endif
-
 enum {
     CONDUCTOR = 8, SYSTEM = 9, NONE = 255,
     REQUEST_COMMAND = 1u << 9, END = 1u << 12, CLOCK = 1u << 13,
@@ -113,7 +108,11 @@ static void command(mpu401_t *m, uint8_t cmd, int host) {
             m->phase = 0;
         }
     } else if (cmd >= 0xA0 && cmd <= 0xA7) {
-        if (host && (m->counters & (1u << (cmd & 7)))) reply(m, m->track[cmd & 7].delay);
+        if (host) {
+            reply(m, ACK);
+            if (m->counters & (1u << (cmd & 7))) reply(m, m->track[cmd & 7].delay);
+        }
+        return;
     } else if ((cmd >= 0xD0 && cmd <= 0xD7) || cmd == 0xDF) {
         m->direct = cmd == 0xDF ? SYSTEM : cmd & 7;
         m->remaining = 0;

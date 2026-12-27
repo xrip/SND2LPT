@@ -1,28 +1,46 @@
 # Roland MT-32 and CM-32L for SND2LPT
 
-This dedicated RP2040 image starts as a CM-32L. Switch to the MT-32 with
-`SND2LPT MT32` and back with `SND2LPT CM32L`. Both commands use the existing
-S2P transport and MPU-401 ports `330–331`. The general-purpose images
-still provide the other sound devices.
+The RP2040 synthesizes MT-32 and CM-32L audio on the board. One firmware image supports both models.
+The DOS or Windows driver emulates the MPU-401 at ports `330h` and `331h`. It sends MIDI and SysEx over the parallel port.
 
-## Build
+The board starts in CM-32L mode. Run `SND2LPT MT32` or `SND2LPT CM32L` before the game starts.
+Changing models resets the synthesizer and clears the game’s custom timbres. The sample bank stays in flash.
 
-Use a board with at least **2 MiB of flash**, the project’s [RP2040 build tools](../../README.md#build-and-test)
-and Python 3.9 or later. Put these local files in `build/roland-roms/` at the repository root.
-The converter checks size and SHA-1 against [Munt's ROM catalog](https://github.com/munt/munt/blob/master/mt32emu/src/ROMInfo.cpp).
+## Make a UF2 from the release kit
 
-| Local filename | Revision | Bytes | SHA-1 |
-| --- | --- | ---: | --- |
-| `MT32_CONTROL.ROM` | MT-32 1.07, merged | 65,536 | `b083518fffb7f66b03c23b7eb4f868e62dc5a987` |
-| `CM32L_CONTROL.ROM` | CM-32L 1.02 | 65,536 | `a439fbb390da38cada95a7cbb1d6ca199cd66ef8` |
-| `CM32L_PCM.ROM` | CM-32L | 1,048,576 | `289cc298ad532b702461bfc738009d9ebe8025ea` |
+Use a board with at least **2 MiB of flash**. You need Python 3.9 or later on the setup computer.
+The [Roland kit](https://github.com/xrip/SND2LPT/releases/download/SND2LPT/SND2LPT-Roland.zip) contains the compiled applications and the converter. It contains no ROMs or sample bank.
+
+1. Extract the ZIP. Keep the `200MHZ` and `400MHZ` directories.
+2. Put the [three ROM files](#rom-files) next to `make_uf2.py`.
+3. Run `python make_uf2.py` in that directory. The script writes four UF2 files.
+4. Choose `200MHZ` for the default clock or `400MHZ` for the [overclock](#clock-selection).
+5. [Install](#install-and-play) `RP32LA.uf2` for I2S or `RP32LAPW.uf2` for stereo PWM.
+
+Both outputs use the same bank. Keep the ROMs, packed banks and generated UF2 files local.
+
+## ROM files
+
+The [Internet Archive listing](https://archive.org/details/mame-versioned-roland-mt-32-and-cm-32l-rom-files) uses the filenames in the first column.
+Use the merged 64 KiB MT-32 control ROM. Rename the three files as shown.
+The converter checks the size and SHA-1 against [Munt's ROM catalog](https://github.com/munt/munt/blob/master/mt32emu/src/ROMInfo.cpp).
+
+| Archive filename | Local filename | Revision | SHA-1 |
+| --- | --- | --- | --- |
+| `mt32_ctrl_1_07.rom` | `MT32_CONTROL.ROM` | MT-32 1.07, merged | `b083518fffb7f66b03c23b7eb4f868e62dc5a987` |
+| `cm32l_ctrl_1_02.rom` | `CM32L_CONTROL.ROM` | CM-32L 1.02 | `a439fbb390da38cada95a7cbb1d6ca199cd66ef8` |
+| `cm32l_pcm.rom` | `CM32L_PCM.ROM` | CM-32L, 1 MiB | `289cc298ad532b702461bfc738009d9ebe8025ea` |
 
 The first 512 KiB of CM-32L PCM contain the entire MT-32 PCM bank.
 `pack.py` checks this region too. It rearranges the logarithmic sample bits,
 expands compressed timbres and extracts parameter limits and factory settings.
 The RP2040 runs its own controller. The control ROM executable code stays off the board.
 
-From the repository root, with `PICO_SDK_PATH` set, build the version for your output.
+## Build
+
+For a source build, install the [RP2040 build tools](../../README.md#build-and-test) and Python 3.9 or later.
+Put the [three ROM files](#rom-files) in `build/roland-roms/` at the repository root.
+Set `PICO_SDK_PATH` to the Pico SDK directory. Run the commands from the repository root.
 
 | Output | Configure preset | Files under `build/<preset>/rp2040/` |
 | --- | --- | --- |
@@ -36,7 +54,6 @@ cmake --build --preset rp2040-roland
 
 For PWM, use `rp2040-pwm-roland` in both commands. To keep the ROMs elsewhere,
 add `-DSND2LPT_ROLAND_ROMS=/path/to/roms` to the configure command.
-Keep ROMs, packed banks and images containing sample data local.
 
 I2S uses GP26 for data, GP27 for BCLK and GP28 for LRCLK.
 Stereo PWM uses GP26 for left and GP27 for right.
@@ -60,29 +77,70 @@ check voltage, temperature or stability on a physical board.
 | 256 | 1.15 V | 64 MHz | 128 kHz |
 | 400 | 1.30 V | 66.7 MHz | 128 kHz |
 
-Use a separate build directory to preserve the default configuration.
-For 400 MHz, replace `250` with `400` in both the directory name and the setting.
+Use a separate directory for each overclock. Choose one pair of commands for **400 MHz at 1.30 V**.
+
+**I2S** produces `build/rp2040-roland-400/rp2040/RP32LA.uf2`.
 
 ```sh
-cmake --preset rp2040-roland -B build/rp2040-roland-250 -DSND2LPT_ROLAND_MHZ=250
-cmake --build build/rp2040-roland-250
+cmake --preset rp2040-roland -B build/rp2040-roland-400 -DSND2LPT_ROLAND_MHZ=400
+cmake --build build/rp2040-roland-400
 ```
+
+**Stereo PWM** produces `build/rp2040-pwm-roland-400/rp2040/RP32LAPW.uf2`.
+
+```sh
+cmake --preset rp2040-pwm-roland -B build/rp2040-pwm-roland-400 -DSND2LPT_ROLAND_MHZ=400
+cmake --build build/rp2040-pwm-roland-400
+```
+
+For 250 MHz, replace `400` with `250` in the directory names and the clock setting.
 
 ## Install and play
 
-1. Select the image for the [populated audio circuit](../../pcb/rp2040/README.md).
-2. Hold BOOT while you connect USB. Copy the **UF2** to the BOOTSEL drive.
-   Repeat this step when changing between GM.DLS and Roland or replacing the bank.
-3. Use the current [DOS utility](../../dos/README.md) or the [Windows driver kit](../../win/README.md).
-   Select `MT32` (11) or `CM32L` (12). Mode 7 resets the current Roland model.
-   Under DOS, use `NOTSR` for software that drives S2P directly.
-4. Select Roland MT-32 or CM-32L output in the application.
-   The DOS driver and Windows VxD handle [MPU-401 playback](../../dos/README.md#mpu-401-playback) in UART and intelligent modes.
+1. Select the UF2 for the [audio circuit on your board](../../pcb/rp2040/README.md).
+2. Hold BOOT while you connect USB. Release BOOT when the drive appears.
+3. Copy the **full UF2** to the drive. Repeat this step when you change banks, including the switch from GM.DLS.
+4. Connect the [LPT cable and audio output](../../README.md#install-rp2040-firmware) after the board restarts.
+5. Select the same model in the driver and the game. Use MPU-401 port `330h` unless you changed the address.
+
+| Where you play | MT-32 (11) | CM-32L (12) |
+| --- | --- | --- |
+| [DOS](../../dos/README.md#resident-driver) | `SND2LPT MT32` | `SND2LPT CM32L` |
+| [Windows 3.1 or 3.11](../../win/README.md#install-on-windows-31--311) | MT-32 in `SND2WIN.EXE` | CM-32L in `SND2WIN.EXE` |
+| [Windows 95 or 98](../../win/README.md#install-on-windows-95--98) | MT-32 in `SND2TRAY.EXE` | CM-32L in `SND2TRAY.EXE` |
+
+Both drivers handle [UART and intelligent playback](../../dos/README.md#mpu-401-playback).
+Use the Windows driver for DOS games under Windows. In real DOS, add `NOTSR` only for software that writes directly to S2P.
+The drivers disable mode 7 on this firmware. A direct PCVX request for mode 7 resets the current model.
+Use the [multi-device firmware](../../README.md#install-rp2040-firmware) for General MIDI.
 
 Use `SND2LPT FLASH RP32LA.BIN` or `SND2LPT FLASH RP32LAPW.BIN` for later application
 updates. The DOS updater owns the first 64 KiB. The converted bank starts at
 `0x10010000` and uses 1,151,948 bytes including the format tag. If the tag is
 missing, MIDI playback stays silent and the updater remains available.
+
+### Check the connection and the DOS driver
+
+Stop playback. Run [`SND2LPT DIAG`](../../dos/README.md#check-the-connection) to test the LPT data and control lines.
+Then select a model and [start a game](../../README.md#roland-mt-32-and-cm-32l-over-lpt) to check the audio.
+
+For a separate MPU-401 test, use `MPUTEST.COM` from [SND2LPT-DOS.zip](https://github.com/xrip/SND2LPT/releases/download/SND2LPT/SND2LPT-DOS.zip).
+To assemble [the same test](../../tests/rp2040/mpu401.asm) from source, run NASM from the repository root.
+
+```sh
+nasm -f bin tests/rp2040/mpu401.asm -o build/MPUTEST.COM
+```
+
+Copy `MPUTEST.COM` and `SND2LPT.COM` to the DOS PC. Start a [supported memory manager](../../dos/README.md#resident-driver). Run these commands.
+
+```bat
+SND2LPT MT32
+MPUTEST
+```
+
+The test uses port `330h` and checks MPU commands, timed playback, IRQ 9 and UART mode.
+A pass confirms the driver responses. It cannot verify the audio output.
+The test leaves the controller in UART mode. Select the model again before you start a game.
 
 ## Sound and compatibility
 

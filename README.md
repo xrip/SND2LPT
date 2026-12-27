@@ -2,22 +2,49 @@
 
 English · [Русский](README.ru.md)
 
-SND2LPT is a stereo sound card for the DOS and Windows 3.1/95/98 parallel port. Use [SND2LPT.COM](dos/SND2LPT.COM) in DOS or the [Windows driver kit](win/README.md) in Windows to select a sound mode.
+## Roland MT-32 and CM-32L over LPT
 
-PY32 and CH32 share a 41.5 × 39 mm PCB. **Install only one MCU on that board.**
+**Play MT-32 music on a DOS PC with no free ISA slot.** One [RP2040 board](pcb/rp2040/README.md) emulates both Roland sound modules.
+The game writes to the usual MPU-401 port at `330h`. The driver sends MIDI through the parallel port.
+The RP2040 synthesizes the music and adds reverb. Connect powered speakers to the board.
+
+[Roland firmware kit](https://github.com/xrip/SND2LPT/releases/download/SND2LPT/SND2LPT-Roland.zip) · [DOS utility](https://github.com/xrip/SND2LPT/releases/download/SND2LPT/SND2LPT.COM) · [Windows drivers](https://github.com/xrip/SND2LPT/releases/download/SND2LPT/SND2LPT-Windows.zip) · [Setup](#install-rp2040-firmware) · [All sound modes](#sound-modes)
+
+**Try Day of the Tentacle in DOS.** Install the [Roland firmware](#install-rp2040-firmware) and a [supported memory manager](dos/README.md#resident-driver).
+Copy [SND2LPT.COM](dos/SND2LPT.COM) to the game directory. Run these commands there.
+
+```bat
+SND2LPT MT32
+TENTACLE.EXE r330
+```
+
+In our DOSBox-X capture of the opening, the game wrote to 32 patch slots and uploaded a **246-byte custom timbre** via Roland SysEx.
+The [LA32 engine](rp2040/roland/README.md#sound-and-compatibility) uses the game’s instrument definitions. It combines PCM samples and synthesized waveforms in **32 kHz stereo**.
+
+- **Two models, one image.** The board starts in CM-32L mode. Use `SND2LPT MT32` or `SND2LPT CM32L` to switch without reflashing.
+- **DOS.** [SND2LPT.COM](dos/README.md#mpu-401-playback) handles UART and intelligent MPU-401 playback. Try it before you install a separate MPU driver.
+- **Windows 3.1/95/98.** Select MT-32 (11) or CM-32L (12) in the [Windows driver](win/README.md). Use that driver for DOS games under Windows. Leave the DOS TSR unloaded.
+
+## Boards and downloads
+
+SND2LPT is a stereo sound card for DOS and Windows. Choose the board for the [devices you want to emulate](#sound-modes).
+
+The **RP2040** board measures 65 × 42 mm and uses a YD-RP2040 module.
+Choose the dedicated Roland firmware or a multi-device build with OPL3 and General MIDI.
+
+**PY32 and CH32** share a 41.5 × 39 mm PCB. Install only one MCU on that board.
 PY32 supports ten modes. CH32 uses three firmware editions.
 
-RP2040 uses a separate 65 × 42 mm PCB with a YD-RP2040 module.
-Choose either a GY-PCM5102 I2S DAC or a stereo PWM filter. Both outputs use `GP26` and `GP27`.
-The multi-device firmware adds OPL3 as mode 10. A [separate Roland image](#install-rp2040-firmware) adds MT-32 and CM-32L playback.
+[DOS utility and firmware](https://github.com/xrip/SND2LPT/releases/download/SND2LPT/SND2LPT-DOS.zip) · [Multi-device RP2040 firmware](https://github.com/xrip/SND2LPT/releases/download/SND2LPT/SND2LPT-RP2040.zip) · [All downloads](https://github.com/xrip/SND2LPT/releases/tag/SND2LPT)
 
-[Gerbers and drill files](https://github.com/xrip/SND2LPT/releases/download/SND2LPT/SND2LPT-Gerbers.zip) · [KiCad project](https://github.com/xrip/SND2LPT/releases/download/SND2LPT/SND2LPT-KiCad.zip) · [DOS utility and firmware](https://github.com/xrip/SND2LPT/releases/download/SND2LPT/SND2LPT-DOS.zip) · [All downloads](https://github.com/xrip/SND2LPT/releases/tag/SND2LPT)
+- **RP2040** · [Gerbers and drills](https://github.com/xrip/SND2LPT/releases/download/SND2LPT/SND2LPT-RP2040-Gerbers.zip) · [KiCad](https://github.com/xrip/SND2LPT/releases/download/SND2LPT/SND2LPT-RP2040-KiCad.zip) · [3MF case](https://github.com/xrip/SND2LPT/releases/download/SND2LPT/SND2LPT-RP2040.3mf)
+- **PY32 / CH32** · [Gerbers and drills](https://github.com/xrip/SND2LPT/releases/download/SND2LPT/SND2LPT-Gerbers.zip) · [KiCad](https://github.com/xrip/SND2LPT/releases/download/SND2LPT/SND2LPT-KiCad.zip) · [3MF case](https://github.com/xrip/SND2LPT/releases/download/SND2LPT/SND2LPT.3mf)
 
-| PY32F003F18P6TU · U1 on the front | CH32V003F4P6 · U2 on the back | RP2040 · YD-RP2040 + GY-PCM5102 / PWM |
+| RP2040 · YD-RP2040 + GY-PCM5102 / PWM | PY32F003F18P6TU · U1 on the front | CH32V003F4P6 · U2 on the back |
 | --- | --- | --- |
-| [![Front with U1](docs/renders/top.png)](https://xrip.github.io/SND2LPT/docs/viewer.html?chip=py32) | [![Back with U2](docs/renders/bottom.png)](https://xrip.github.io/SND2LPT/docs/viewer.html?chip=ch32) | [![RP2040 board](pcb/rp2040/board.png)](pcb/rp2040/README.md) |
-| [Install PY32 firmware via UART](#install-py32-firmware) | [Install CH32 firmware via SWIO](#install-ch32-firmware) | [Install RP2040 firmware via USB](#install-rp2040-firmware) |
-| [PY32 to DB25 wiring diagram](docs/wiring-py32.svg) | [CH32 to DB25 wiring diagram](docs/wiring-ch32.svg) | [RP2040 PCB assembly](pcb/rp2040/README.md) |
+| [![RP2040 board](pcb/rp2040/board.png)](pcb/rp2040/README.md) | [![Front with U1](docs/renders/top.png)](https://xrip.github.io/SND2LPT/docs/viewer.html?chip=py32) | [![Back with U2](docs/renders/bottom.png)](https://xrip.github.io/SND2LPT/docs/viewer.html?chip=ch32) |
+| [Install RP2040 firmware via USB](#install-rp2040-firmware) | [Install PY32 firmware via UART](#install-py32-firmware) | [Install CH32 firmware via SWIO](#install-ch32-firmware) |
+| [RP2040 PCB assembly](pcb/rp2040/README.md) | [PY32 to DB25 wiring diagram](docs/wiring-py32.svg) | [CH32 to DB25 wiring diagram](docs/wiring-ch32.svg) |
 
 [3D viewer and interactive BOM](https://xrip.github.io/SND2LPT/docs/viewer.html) · [Parts list](docs/bom.csv) · [PY32/CH32 PCB](pcb/README.md) · [RP2040 PCB](pcb/rp2040/README.md) · [Windows 3.1/95/98 drivers](win/README.md) · [Schematic](docs/schematic.pdf) · [Pin map](docs/pinout.svg) · [PY32/CH32 case](case/README.md) · [RP2040 case](case/rp2040/README.md)
 
@@ -28,15 +55,22 @@ The multi-device firmware adds OPL3 as mode 10. A [separate Roland image](#insta
 3. Disconnect the programmer. Connect the DB25 to a compatible LPT port. Supply 5 V through J2 (PY32/CH32) or the YD-RP2040 USB-C port (RP2040).
 4. Connect J3 (PY32/CH32), the GY-PCM5102 jack (RP2040 I2S), or J2 (RP2040 PWM) to powered speakers or a line input. Start at low volume.
 5. In DOS, copy [SND2LPT.COM](dos/SND2LPT.COM) to the PC. Run `SND2LPT LIST`. In Windows 3.1/95/98, install the [Windows driver kit](win/README.md).
-6. Select a [sound mode](#sound-modes) that your firmware supports. For example, run `SND2LPT COVOX` for LPT1.
+6. Select a [sound mode](#sound-modes) for your firmware. For Roland, run `SND2LPT MT32` or `SND2LPT CM32L`. For a Covox test on a multi-device board, run `SND2LPT COVOX`.
 
-If you used the previous DOS driver, unload it with the old utility or restart DOS first. The new utility uses a different resident driver ID.
+> [!IMPORTANT]
+> **Update the board firmware before you use these drivers.** They require a valid reply on the LPT ACK line.
+> If the board does not reply, you can still [test the pins](win/README.md#check-the-db25-pins) or [update the firmware from DOS](#update-firmware-from-dos).
+
+Unload an older DOS driver with its own utility or restart DOS before you install this version.
 
 The board connects directly to the host. Check the host output levels and the voltage tolerance of its status inputs. At a 5 V supply, the PY32 requires at least 3.5 V for a logic high. Use level conversion if necessary. The prototype still needs physical checks for LPT timing, audio noise and case fit.
 
 ## Sound modes
 
-An unsupported request leaves the board in its previous mode. The DOS utility sends mode requests and does not wait for confirmation.
+`SND2LPT LIST` asks the board which modes the installed firmware supports.
+DOS marks the other modes with `[requires different firmware]` or `[requires another chip]`.
+Windows disables unavailable modes. Open **Status / Test pins** to check the wiring.
+The table below covers all firmware editions.
 
 | ID | DOS command | Device | PY32 (48 MHz) | CH32 edition and rate | RP2040 |
 | --- | --- | --- | --- | --- | --- |
@@ -56,7 +90,8 @@ An unsupported request leaves the board in its previous mode. The DOS utility se
 
 PY32 and CH32 rates assume a 48 MHz clock. The multi-device RP2040 firmware runs at 153.6 MHz. It repeats samples for I2S or stereo PWM output at 96 kHz. PY32 and the multi-device RP2040 image start in OPL2 mode and drive ACK, BUSY, and PE. CH32 starts in Tandy, OPL2, or MIDI mode according to the edition and drives ACK only. Select Stereo-On-1 and FTL manually on CH32.
 
-The [Roland edition](rp2040/roland/README.md) uses both cores at 200 MHz. It synthesizes 32 partials at 32 kHz stereo and outputs I2S or PWM with a 160 kHz carrier.
+The [Roland firmware](rp2040/roland/README.md#sound-and-compatibility) uses both RP2040 cores. Eight melodic parts and one rhythm part share **32 partials**.
+A note can use one to four partials. Games can reassign MIDI channels, upload up to 64 custom timbres and select four reverb modes.
 
 **OPL3 on RP2040.** Use `SND2LPT OPL3` for ports `388–38B`. It supports 18 two-operator channels or up to six four-operator pairs plus six two-operator channels. It supports eight waveforms, rhythm and stereo outputs A/B. This YMF262 approximation updates envelopes in blocks of 16 samples. It covers FM only. Sound Blaster digital audio and DMA are outside this mode.
 
@@ -144,35 +179,55 @@ fc.exe /b CH32BOOT.BIN check-boot.bin
 
 ## Install RP2040 firmware
 
-Select one firmware image for the [RP2040 PCB](pcb/rp2040/README.md). Each image has one MIDI engine.
-The two multi-device images also support Covox, DSS, Tandy, CMS, AY, SID, OPL2 and OPL3.
+Choose the firmware for the game and the output for your [RP2040 board](pcb/rp2040/README.md).
+The two Roland images contain the same synthesizer and sample bank. Only the audio output differs.
 
-| I2S preset | PWM preset | MIDI engine | Modes | Startup |
+| Firmware | GY-PCM5102 I2S DAC | Stereo PWM | Modes | Startup |
 | --- | --- | --- | --- | --- |
-| `rp2040` | `rp2040-pwm` | Sine synthesis, no sample bank | 0–10 | OPL2 |
-| `rp2040-gm` | `rp2040-pwm-gm` | General MIDI with 16-bit GM.DLS samples | 0–10 | OPL2 |
-| `rp2040-roland` | `rp2040-pwm-roland` | Roland LA32 synthesis with Roland PCM samples | 11–12 | CM-32L |
+| **Roland MT-32 and CM-32L** | `RP32LA.uf2`<br>`rp2040-roland` | `RP32LAPW.uf2`<br>`rp2040-pwm-roland` | 11–12 | CM-32L |
+| General MIDI · 16-bit GM.DLS | `RP2040.uf2`<br>`rp2040-gm` | `RP2040PW.uf2`<br>`rp2040-pwm-gm` | 0–10 | OPL2 |
+| Sine MIDI · no sample bank | `RP2040.uf2`<br>`rp2040` | `RP2040PW.uf2`<br>`rp2040-pwm` | 0–10 | OPL2 |
 
-**Modes 0–10.** Both MIDI engines support 24 voices at 24 kHz.
-Their [MT-32 mapping](dos/README.md#mt-32-program-mapping) selects approximate GM instruments and assigns channels.
-The GM.DLS image needs at least 4 MiB of flash. It needs a compatible bank for MIDI playback.
+The table shows the UF2 filename above the CMake preset. Source builds put the file in `build/<preset>/rp2040/`.
 
-**Roland only.** The [Roland image](rp2040/roland/README.md) needs at least 2 MiB of flash.
-Put `MT32_CONTROL.ROM` (1.07), `CM32L_CONTROL.ROM` (1.02) and `CM32L_PCM.ROM` in `build/roland-roms/`.
-The two models share one Roland bank. Use `SND2LPT MT32` or `SND2LPT CM32L` to switch models without a firmware update.
+### Roland firmware kit
 
-**Bank changes.** Install the full UF2 through USB BOOTSEL for the first installation and each bank change.
-The DOS BIN updates only the application. Both banks start at flash offset `0x10000`.
-An update from DOS preserves the installed bank.
+Use an RP2040 with **at least 2 MiB of flash**. The kit needs Python 3.9 or later on the setup computer.
+You can make both images without a compiler or the Pico SDK.
+
+1. Extract [SND2LPT-Roland.zip](https://github.com/xrip/SND2LPT/releases/download/SND2LPT/SND2LPT-Roland.zip).
+2. Put [your three ROM files](rp2040/roland/README.md#rom-files) next to `make_uf2.py`. The kit contains no ROMs.
+3. Run `python make_uf2.py` in that directory.
+4. Choose `RP32LA.uf2` for I2S or `RP32LAPW.uf2` for PWM in the clock directory below.
+
+| Directory | Core clock | Core voltage request | PWM carrier |
+| --- | ---: | ---: | ---: |
+| `200MHZ` (default) | 200 MHz | 1.15 V | 160 kHz |
+| `400MHZ` (overclock) | 400 MHz | 1.30 V | 128 kHz |
+
+The overclock can fail to start on some boards. Keep the ROMs and generated images local.
+See the [source build](rp2040/roland/README.md#build) for other clock options and the [timing tests](#performance) for measured and estimated performance.
+
+### Multi-device firmware
+
+[SND2LPT-RP2040.zip](https://github.com/xrip/SND2LPT/releases/download/SND2LPT/SND2LPT-RP2040.zip) includes both sine UF2 files and the application updates for modes 0–10.
+The sine and GM.DLS builds support Covox, DSS, Tandy, CMS, AY, SID, OPL2 and OPL3.
+Both MIDI engines support 24 voices at 24 kHz.
+Their [MT-32 mapping](dos/README.md#mt-32-program-mapping) selects similar GM instruments and accepts channel assignments. It ignores custom timbres.
+For full GM.DLS playback, [build the UF2](#build-and-test) with your own bank. This version needs at least 4 MiB of flash.
+
+### Install the UF2 over USB
+
+**First installation and bank changes.** Use the full UF2 through USB BOOTSEL.
+The DOS BIN updates only the application. The GM and Roland banks both start at flash offset `0x10000`.
+A DOS update preserves the installed bank.
 
 The YD-RP2040 module supports USB installation without an external programmer.
 
 1. Hold the `BOOT` button on the YD-RP2040 module.
 2. Connect the USB-C port of the module to your PC.
 3. Release `BOOT` when the USB drive appears.
-4. Copy the UF2 from the selected [build directory](#build-and-test) to that drive.
-   For modes 0–10, use `RP2040.uf2` for I2S or `RP2040PW.uf2` for PWM.
-   For Roland, use `RP32LA.uf2` for I2S or `RP32LAPW.uf2` for PWM.
+4. Copy the UF2 for your firmware and output to the drive.
 5. After the board restarts, connect the DB25 to a compatible LPT port.
 6. Connect the GY-PCM5102 jack (I2S) or `J2` (PWM) to powered speakers or a line input.
 
@@ -183,6 +238,11 @@ The DB25 connects directly to `GP1`–`GP17` without a level shifter. Install on
 | `GP26` | Data | Left |
 | `GP27` | BCLK | Right |
 | `GP28` | LRCLK | Unused |
+
+After installation, run [`SND2LPT DIAG`](dos/README.md#check-the-connection) in DOS to check the LPT connection.
+In Windows, use [Status / Test pins](win/README.md#check-the-db25-pins) to check all 12 inputs and five return lines.
+For Roland, select [MT-32 or CM-32L](#roland-mt-32-and-cm-32l-over-lpt) before you start the game.
+The drivers disable General MIDI (7) on the Roland firmware. Use modes 11 and 12.
 
 ## Update firmware from DOS
 
@@ -241,16 +301,16 @@ For CH32 or RP2040, replace `release` in both commands with the preset in the ta
 
 | Preset | Output | Image bytes | Static SRAM bytes | Stack space |
 | --- | --- | ---: | ---: | ---: |
-| `release` | `build/release/SND2LPT.bin` | 45,452 | 7,228 | 964 |
-| `rp2040` | `build/rp2040/rp2040/RP2040.uf2`, `RP2040.bin` | 56,104 | 134,968 | 2 KiB |
-| `rp2040-pwm` | `build/rp2040-pwm/rp2040/RP2040PW.uf2`, `RP2040PW.bin` | 56,128 | 134,968 | 2 KiB |
-| `rp2040-gm` | `build/rp2040-gm/rp2040/RP2040.uf2`, `RP2040.bin` | 55,924 + bank | 139,204 | 2 KiB |
-| `rp2040-pwm-gm` | `build/rp2040-pwm-gm/rp2040/RP2040PW.uf2`, `RP2040PW.bin` | 55,948 + bank | 139,204 | 2 KiB |
-| `rp2040-roland` | `build/rp2040-roland/rp2040/RP32LA.uf2`, `RP32LA.bin` | 43,204 + bank | 187,036 | 2 × 4 KiB |
-| `rp2040-pwm-roland` | `build/rp2040-pwm-roland/rp2040/RP32LAPW.uf2`, `RP32LAPW.bin` | 43,036 + bank | 192,156 | 2 × 4 KiB |
-| `ch32-psg` | `build/ch32-psg/CH32PSG.bin` | 12,416 | 1,308 | 740 |
-| `ch32-opl2` | `build/ch32-opl2/CH32OPL2.bin` | 11,616 | 1,640 | 408 |
-| `ch32-midi` | `build/ch32-midi/CH32MIDI.bin` | 14,756 | 1,460 | 588 |
+| `release` | `build/release/SND2LPT.bin` | 45,612 | 7,228 | 964 |
+| `rp2040` | `build/rp2040/rp2040/RP2040.uf2`, `RP2040.bin` | 56,396 | 134,968 | 2 KiB |
+| `rp2040-pwm` | `build/rp2040-pwm/rp2040/RP2040PW.uf2`, `RP2040PW.bin` | 56,412 | 134,968 | 2 KiB |
+| `rp2040-gm` | `build/rp2040-gm/rp2040/RP2040.uf2`, `RP2040.bin` | 56,300 + bank | 139,204 | 2 KiB |
+| `rp2040-pwm-gm` | `build/rp2040-pwm-gm/rp2040/RP2040PW.uf2`, `RP2040PW.bin` | 56,316 + bank | 139,204 | 2 KiB |
+| `rp2040-roland` | `build/rp2040-roland/rp2040/RP32LA.uf2`, `RP32LA.bin` | 43,540 + bank | 188,060 | 2 × 4 KiB |
+| `rp2040-pwm-roland` | `build/rp2040-pwm-roland/rp2040/RP32LAPW.uf2`, `RP32LAPW.bin` | 43,380 + bank | 192,156 | 2 × 4 KiB |
+| `ch32-psg` | `build/ch32-psg/CH32PSG.bin` | 12,992 | 1,308 | 740 |
+| `ch32-opl2` | `build/ch32-opl2/CH32OPL2.bin` | 12,164 | 1,640 | 408 |
+| `ch32-midi` | `build/ch32-midi/CH32MIDI.bin` | 15,296 | 1,460 | 588 |
 | `ch32-boot` | `build/ch32-boot/CH32BOOT.bin` | 1,032 | 0 | Separate boot stack |
 
 PY32 and CH32 sizes use Arm GCC 15.2.1 and RISC-V GCC 15.2.0. All RP2040 builds copy the application to RAM (`copy_to_ram`) for LPT updates. The GM and Roland banks stay in flash. The CH32 loader uses a separate 1,920-byte boot region. The application images use the main flash.
@@ -306,7 +366,7 @@ The mean was 510.9 µs. The maximum was 773 µs. Every block met the deadline.
 The [GPIO test](tests/README.md#gpio-loopback) with simultaneous bank uploads reached 982 µs.
 The emulator estimated 960 µs for the PCM stress test.
 
-The clock does not change the SRAM allocation. Code and static data leave 75,108 bytes of main SRAM for I2S. The PWM build leaves 69,988 bytes.
+The clock does not change the SRAM allocation. Code and static data leave 74,084 bytes of main SRAM for I2S. The PWM build leaves 69,988 bytes.
 Each core has a separate 4 KiB stack.
 
 ### RP2040 · Multi-device firmware

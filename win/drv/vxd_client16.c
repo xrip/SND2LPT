@@ -90,7 +90,11 @@ s2l_u16 vxd16_call(s2l_u16 fn, const void FAR *in_buf, s2l_u16 in_len,
 
 s2l_u16 vxd16_get_status(snd2lpt_status_t FAR *st) {
     s2l_u16 ret = 0;
-    return vxd16_call(SND2LPT_FN_GET_STATUS, NULL, 0, st, sizeof(*st), &ret);
+    s2l_u16 rc = vxd16_call(SND2LPT_FN_GET_STATUS, NULL, 0, st, sizeof(*st), &ret);
+    if (rc == SND2LPT_OK && (ret != sizeof(*st) || st->version != SND2LPT_PROTO_VER)) {
+        return SND2LPT_ERR_BAD_SIZE;
+    }
+    return rc;
 }
 
 s2l_u16 vxd16_set_mode(s2l_u8 mode, snd2lpt_status_t FAR *st) {

@@ -7,6 +7,7 @@
 #include "../common/ini_cfg.h"
 #include "../common/cfg_dlg.h"
 #include "../common/cfg_res.h"
+#include "../common/status.h"
 
 #define IDI_SND2LPT      1
 #define WM_TRAYICON      (WM_USER + 1)
@@ -110,15 +111,21 @@ static BOOL vxd_ioctl(DWORD fn, const void *in_buf, DWORD in_len,
                            ret_len ? ret_len : &dummy, NULL);
 }
 
+BOOL snd2lpt_test_pins(BOOL start, snd2lpt_pins_t *pins) {
+    DWORD got = 0;
+    return vxd_ioctl(SND2LPT_FN_PINS, &start, start ? 1 : 0, pins, sizeof(*pins), &got) &&
+           got == sizeof(*pins);
+}
+
 static void refresh_state(void) {
     DWORD ret = 0;
     if (vxd_ioctl(SND2LPT_FN_GET_STATUS, NULL, 0, &g_st, sizeof(g_st), &ret) &&
-        ret >= sizeof(g_st)) {
+        ret >= sizeof(g_st) && g_st.version == SND2LPT_PROTO_VER) {
         g_cfg = g_st.config;
     } else {
         s2l_memset(&g_st, 0, sizeof(g_st));
         snd2lpt_ini_load(&g_cfg);
-        g_st.active_mode = g_cfg.active_mode;
+        g_st.active_mode = g_cfg.active_mode = SND2LPT_DEV_OFF;
         g_st.config      = g_cfg;
     }
 }
@@ -153,6 +160,8 @@ static void update_tooltip(BOOL add) {
     }
     if (g_hVxD == INVALID_HANDLE_VALUE) {
         lstrcatA(nid.szTip, " [No VxD]");
+    } else if (!g_st.supported_mask) {
+        lstrcatA(nid.szTip, " [No modes]");
     }
 
     Shell_NotifyIconA(add ? NIM_ADD : NIM_MODIFY, &nid);
@@ -256,10 +265,12 @@ static BOOL CALLBACK SettingsDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM 
     case WM_INITDIALOG:
         refresh_state();
         snd2lpt_dlg_init_combos(hDlg);
-        snd2lpt_dlg_load(hDlg, &g_cfg);
+        snd2lpt_dlg_load(hDlg, &g_cfg, g_st.supported_mask);
 
         if (g_hVxD == INVALID_HANDLE_VALUE) {
             SetDlgItemTextA(hDlg, IDC_STATUS_TEXT, "SND2LPT.VXD not loaded");
+        } else if (!g_st.supported_mask) {
+            SetDlgItemTextA(hDlg, IDC_STATUS_TEXT, "No modes available. Check LPT and firmware.");
         } else if (g_st.conflict_port) {
             char buf[64];
             wsprintfA(buf, "Conflict at port 0x%X", g_st.conflict_port);
@@ -276,8 +287,9 @@ static BOOL CALLBACK SettingsDlgProc(HWND hDlg, UINT msg, WPARAM wParam, LPARAM 
         if (LOWORD(wParam) == IDOK) {
             DWORD ret = 0;
             snd2lpt_dlg_save(hDlg, &g_cfg);
-            snd2lpt_ini_save(&g_cfg);
             vxd_ioctl(SND2LPT_FN_SET_CONFIG, &g_cfg, sizeof(g_cfg), &g_st, sizeof(g_st), &ret);
+            refresh_state();
+            snd2lpt_ini_save(&g_cfg);
             update_tooltip(FALSE);
             show_conflict_if_any(hDlg);
             EndDialog(hDlg, IDOK);
@@ -306,8 +318,10 @@ static void show_tray_menu(HWND hWnd) {
     char  label[96];
     char  hex[8];
     DWORD cmd;
+    s2l_u16 available;
 
     refresh_state();
+    available = g_cfg.enabled_mask & g_st.supported_mask;
 
     AppendMenuA(hMenu, MF_STRING | ((g_cfg.active_mode == SND2LPT_DEV_OFF) ? MF_CHECKED : 0),
                 IDM_MODE_OFF, "Off (Real Hardware)");
@@ -316,7 +330,7 @@ static void show_tray_menu(HWND hWnd) {
     for (i = 0; i < SND2LPT_DEV_COUNT; i++) {
         UINT flags = MF_STRING;
         s2l_u16 p = snd2lpt_mode_port(&g_cfg, (s2l_u8)i);
-        if (!(g_cfg.enabled_mask & (1u << i))) {
+        if (!(available & (1u << i))) {
             flags |= MF_GRAYED;
         } else if (g_cfg.active_mode == i) {
             flags |= MF_CHECKED;
@@ -343,6 +357,7 @@ static void show_tray_menu(HWND hWnd) {
             MIDIOUTCAPSA caps;
             if (midiOutGetDevCapsA(i, &caps, sizeof(caps)) == MMSYSERR_NOERROR) {
                 UINT fl = MF_STRING;
+                if (!(available & SND2LPT_MIDI_MASK) && !lstrcmpiA(caps.szPname, "SND2LPT General MIDI")) fl |= MF_GRAYED;
                 if (lstrcmpiA(cur_name, caps.szPname) == 0) {
                     fl |= MF_CHECKED;
                 }
@@ -363,6 +378,7 @@ static void show_tray_menu(HWND hWnd) {
             WAVEOUTCAPSA caps;
             if (waveOutGetDevCapsA(i, &caps, sizeof(caps)) == MMSYSERR_NOERROR) {
                 UINT fl = MF_STRING;
+                if (!(available & SND2LPT_WAVE_MASK) && !lstrcmpiA(caps.szPname, "SND2LPT Wave DAC")) fl |= MF_GRAYED;
                 if (lstrcmpiA(cur_name, caps.szPname) == 0) {
                     fl |= MF_CHECKED;
                 }
@@ -373,13 +389,15 @@ static void show_tray_menu(HWND hWnd) {
     AppendMenuA(hMenu, MF_POPUP, (UINT_PTR)hWave, "Windows Wave Output");
 
     AppendMenuA(hMenu, MF_SEPARATOR, 0, NULL);
-    AppendMenuA(hMenu, MF_STRING | ((g_cfg.flags & SND2LPT_FLAG_AUTO_MIDI) ? MF_CHECKED : 0),
+    AppendMenuA(hMenu, MF_STRING | ((available & SND2LPT_MIDI_MASK) ? 0 : MF_GRAYED) |
+                ((g_cfg.flags & SND2LPT_FLAG_AUTO_MIDI) ? MF_CHECKED : 0),
                 IDM_AUTO_MIDI, "Auto-switch to MIDI on playback");
-    AppendMenuA(hMenu, MF_STRING | ((g_cfg.flags & SND2LPT_FLAG_AUTO_WAVE) ? MF_CHECKED : 0),
+    AppendMenuA(hMenu, MF_STRING | ((available & SND2LPT_WAVE_MASK) ? 0 : MF_GRAYED) |
+                ((g_cfg.flags & SND2LPT_FLAG_AUTO_WAVE) ? MF_CHECKED : 0),
                 IDM_AUTO_WAVE, "Auto-switch to Wave DAC on playback");
     AppendMenuA(hMenu, MF_SEPARATOR, 0, NULL);
     AppendMenuA(hMenu, MF_STRING, IDM_SETTINGS, "Settings...");
-    AppendMenuA(hMenu, MF_STRING, IDM_STATUS, "Status / Conflicts...");
+    AppendMenuA(hMenu, MF_STRING, IDM_STATUS, "Status / Test pins...");
     AppendMenuA(hMenu, MF_SEPARATOR, 0, NULL);
     AppendMenuA(hMenu, MF_STRING, IDM_EXIT, "Exit");
 
@@ -389,17 +407,11 @@ static void show_tray_menu(HWND hWnd) {
     PostMessageA(hWnd, WM_NULL, 0, 0);
     DestroyMenu(hMenu);
 
-    if (cmd == IDM_MODE_OFF) {
-        s2l_u8 m = SND2LPT_DEV_OFF;
-        g_cfg.active_mode = m;
-        snd2lpt_ini_save(&g_cfg);
+    if (cmd == IDM_MODE_OFF || (cmd >= IDM_MODE_BASE && cmd < IDM_MODE_BASE + SND2LPT_DEV_COUNT)) {
+        s2l_u8 m = cmd == IDM_MODE_OFF ? SND2LPT_DEV_OFF : (s2l_u8)(cmd - IDM_MODE_BASE);
         vxd_ioctl(SND2LPT_FN_SET_MODE, &m, 1, &g_st, sizeof(g_st), NULL);
-        update_tooltip(FALSE);
-    } else if (cmd >= IDM_MODE_BASE && cmd < IDM_MODE_BASE + SND2LPT_DEV_COUNT) {
-        s2l_u8 m = (s2l_u8)(cmd - IDM_MODE_BASE);
-        g_cfg.active_mode = m;
-        snd2lpt_ini_save(&g_cfg);
-        vxd_ioctl(SND2LPT_FN_SET_MODE, &m, 1, &g_st, sizeof(g_st), NULL);
+        refresh_state();
+        if (g_cfg.active_mode == m) snd2lpt_ini_save(&g_cfg);
         update_tooltip(FALSE);
         show_conflict_if_any(hWnd);
     } else if (cmd >= IDM_MIDI_BASE && cmd < IDM_MIDI_BASE + 32) {
@@ -421,7 +433,7 @@ static void show_tray_menu(HWND hWnd) {
         char vxd_str[128];
         refresh_state();
         if (g_hVxD != INVALID_HANDLE_VALUE) {
-            lstrcpyA(vxd_str, "Connected");
+            lstrcpyA(vxd_str, g_st.supported_mask ? "Connected" : "No modes. Check LPT and firmware.");
         } else {
             wsprintfA(vxd_str, "Not loaded (error %lu)", (unsigned long)g_vxd_err);
         }
@@ -435,7 +447,9 @@ static void show_tray_menu(HWND hWnd) {
             g_st.trapped_base, g_st.trapped_count,
             g_st.conflict_port,
             g_st.wave_using_dss ? "Yes" : "No");
-        MessageBoxA(hWnd, msg, "SND2LPT Status", MB_ICONINFORMATION | MB_OK);
+        snd2lpt_show_status(g_hInst, hWnd, msg);
+        refresh_state();
+        update_tooltip(FALSE);
     } else if (cmd == IDM_EXIT) {
         DestroyWindow(hWnd);
     }

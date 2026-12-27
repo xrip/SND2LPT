@@ -10,6 +10,10 @@ REQ_DIAG   equ 5
 REQ_PINS   equ 6
 REQ_FLASH  equ 7
 
+        extern lpt_probe_
+image_modes:    dw 0
+chip_modes:     dw 0
+
 req_mode:       db REQ_SET
 opt_notsr:      db 0
 tsr_end:        dw resident_base_end
@@ -31,9 +35,7 @@ main:
         jmp do_help
 .not_help:
         cmp byte [req_mode], REQ_LIST
-        jne .not_list
-        jmp do_list
-.not_list:
+        je .have_dev
         call scan_amis
 
         cmp byte [req_mode], REQ_STATUS
@@ -78,6 +80,29 @@ main:
         jb .switch
         jmp diagnose
 .switch:
+        ; Check the board before removing a working TSR.
+        mov ax, [cfg_lpt_port]
+        call lpt_probe_
+        mov [image_modes], ax
+        mov [chip_modes], dx
+        or dx, dx
+        jnz .detected
+        mov dx, msg_no_reply
+        jmp exit_err_msg
+.detected:
+        cmp byte [req_mode], REQ_LIST
+        jne .check_mode
+        jmp do_list
+.check_mode:
+        mov si, [dev_entry]
+        call mode_reason
+        jnc .supported
+        push dx
+        mov al, [si + DEV_ID]
+        call print_device
+        pop dx
+        jmp exit_err_msg
+.supported:
         ; Auto-unload any previously installed SND2LPT TSR before switching mode
         cmp word [res_seg], 0
         je .no_prev_tsr
@@ -140,6 +165,9 @@ main:
         jne .dispatch_table
         mov byte [cfg_mpu], 1
         mov word [tsr_end], resident_end
+        mov ax, mpu_state
+        mov dx, MPU_INIT
+        call mpu401_io_
 .dispatch_table:
         ; Patch EMM386 dispatch table for cfg_base_port .. cfg_base_port+cnt-1
         mov ax, [cfg_base_port]
@@ -247,9 +275,58 @@ do_unload:
         mov dx, msg_unloaded
         jmp exit_ok_msg
 
+; DS:SI = device row. CF indicates a blocked mode. DX gives the reason.
+mode_reason:
+        mov cl, [si + DEV_ID]
+        mov ax, 1
+        shl ax, cl
+        mov dx, msg_ready
+        test [image_modes], ax
+        jnz .done              ; TEST clears carry
+        mov dx, msg_other_chip
+        test [chip_modes], ax
+        jz .blocked
+        mov dx, msg_other_image
+.blocked:
+        stc
+.done:
+        ret
+
 do_list:
         mov dx, msg_list
-        jmp exit_ok_msg
+        call puts
+        mov ax, [cfg_lpt_port]
+        call put_hex16
+        mov dx, msg_dot_crlf
+        call puts
+        mov si, dev_table
+        mov bl, 0xFF
+.row:
+        mov di, [si]
+        or di, di
+        jz exit_ok
+        cmp bl, [si + DEV_ID]
+        je .next               ; Aliases follow the main name.
+        mov bl, [si + DEV_ID]
+.name:
+        mov dl, [di]
+        inc di
+        test dl, dl
+        jz .label
+        mov ah, 2
+        int 0x21
+        jmp .name
+.label:
+        mov dl, 9
+        mov ah, 2
+        int 0x21
+        mov dx, [si + DEV_LABEL]
+        call puts
+        call mode_reason
+        call puts
+.next:
+        add si, DEV_STRIDE
+        jmp .row
 
 do_help:
         mov dx, msg_usage

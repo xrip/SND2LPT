@@ -6,6 +6,7 @@
 #include <stdbool.h>
 #include <string.h>
 #include "hardware/flash.h"
+#include "hardware/sync.h"
 #include "hardware/timer.h"
 #include "hardware/watchdog.h"
 #include "rp2040_hal.h"
@@ -92,8 +93,10 @@ static uint32_t round_up(uint32_t value, uint32_t unit) {
 static uint8_t write_image(uint32_t image_size) {
     uint32_t size = round_up(image_size, FLASH_PAGE_SIZE);
     memset(lpt_input.image + image_size, 0xFF, size - image_size);
+    uint32_t irq = save_and_disable_interrupts();
     flash_range_erase(0u, round_up(image_size, FLASH_SECTOR_SIZE));
     flash_range_program(0u, lpt_input.image, size);
+    restore_interrupts(irq);
     return memcmp((const void *)XIP_BASE, lpt_input.image, size) == 0 ? ST_OK : ST_BAD_VERIFY;
 }
 

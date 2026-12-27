@@ -6,7 +6,7 @@
 #include "snd2lpt_proto.h"
 
 void snd2lpt_dlg_init_combos(HWND hDlg);
-void snd2lpt_dlg_load(HWND hDlg, const snd2lpt_config_t *cfg);
+void snd2lpt_dlg_load(HWND hDlg, const snd2lpt_config_t *cfg, s2l_u16 supported);
 void snd2lpt_dlg_save(HWND hDlg, snd2lpt_config_t *cfg);
 
 #endif /* SND2LPT_CFG_DLG_H */

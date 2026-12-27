@@ -33,7 +33,7 @@ diagnose:
         call probe_pins
         jmp diag_exit
 .echo:
-        mov al, 0xEB
+        mov al, 0xFF
         call send_pcvx_byte
         xor ax, ax
         call echo_frame
@@ -47,7 +47,11 @@ diagnose:
         cmp ax, 0xFFFF
         jne .scan
         call echo_end
-        call legacy_test
+        mov byte [failed], 1
+        mov dx, diag_silent
+        call puts
+        mov dx, diag_advice
+        call puts
         jmp diag_exit
 .scan:
         ; Compare each response with its baseline so a stuck input does not
@@ -113,6 +117,10 @@ diagnose:
         mov bl, [paths]
         call print_paths
         mov dx, diag_pass
+        cmp byte [ack_only], 0
+        je .checked
+        mov dx, diag_pass_ack
+.checked:
         cmp byte [failed], 0
         je .result
         mov dx, diag_error
@@ -120,7 +128,17 @@ diagnose:
         call puts
 
 diag_exit:
+        cmp byte [failed], 0
+        jne .done
+        mov ax, [cfg_lpt_port]
+        call lpt_probe_
+        mov cl, [cfg_dev_id]
+        mov dx, 1
+        shl dx, cl
+        test ax, dx
+        jz .done
         call send_pcvx_mode
+.done:
         mov al, [failed]
         mov ah, 0x4C
         int 0x21
@@ -200,18 +218,34 @@ echo_frame:
         jnz .bit
 
         mov di, 0xFFFF
-        xor bl, bl
         mov ax, [ack_word]
         mov bh, ACK_BIT
         mov dx, 0xA000
+        mov bl, ah
+        and bl, 0xF0
+        cmp bl, 0xC0
+        jne .ack
+        mov dx, 0xC000
+        mov byte [ack_only], 1
+.ack:
+        xor bl, bl
         call accept_word
+        cmp byte [ack_only], 0
+        jne .received
         mov ax, [busy_word]
         mov bh, BUSY_BIT
         mov dx, 0x3000
         call accept_word
         mov ax, [pe_word]
         mov bh, PE_BIT
+        mov dx, ax
+        and dx, 0xF000
+        cmp dx, 0x5000
+        je .pe
+        mov dx, 0x3000
+.pe:
         call accept_word
+.received:
         and [paths], bl
         mov ax, di
         pop di
@@ -280,6 +314,9 @@ print_paths:
         mov bh, [crossed]
         mov si, path_names
         mov cx, 3
+        cmp byte [ack_only], 0
+        je .next
+        mov cx, 1
 .next:
         mov dx, [si+1]
         call puts
@@ -297,64 +334,7 @@ print_paths:
         loop .next
         ret
 
-; Old firmware mirrors D7 in Stereo and SELIN in FTL. ACK idles high in Tandy.
-legacy_test:
-        mov dx, diag_legacy
-        call puts
-        mov byte [failed], 1
-        mov al, 1
-        call legacy_mode
-        not al
-        mov bh, al
-        mov dx, 0x0080
-        call mirror
-        mov bl, al
-        mov al, 5
-        call legacy_mode
-        and bh, al
-        mov al, 2
-        call legacy_mode
-        not al
-        and bh, al
-        mov dx, 0x0800
-        call mirror
-        and bl, al
-        and bl, BUSY_BIT | PE_BIT
-        and bh, ACK_BIT
-        or bl, bh
-        call print_paths
-        mov dx, diag_silent
-        test bl, bl
-        jz .basic
-        mov dx, diag_partial
-.basic:
-        call puts
-        mov dx, diag_advice
-        jmp puts
 
-; AL marks initially low status bits. DX selects the input to pulse.
-mirror:
-        mov si, ax
-        mov ax, dx
-        call drive_and_read
-        and si, ax
-        xor ax, ax
-        call drive_and_read
-        not ax
-        and ax, si
-        ret
-drive_and_read:
-        call drive_levels
-        call delay_2ticks
-        jmp short read_status
-legacy_mode:
-        call send_pcvx_id
-read_status:
-        mov dx, [cfg_lpt_port]
-        inc dx
-        in al, dx
-        xor al, 0x80
-        ret
 
 probe_pins:
         mov dx, diag_manual
@@ -386,6 +366,7 @@ probe_pins:
 all_high   dw 0
 all_low    dw 0
 clock_mask db 0xFF
+ack_only   db 0
 paths      db ALL_PATHS
 crossed    db 0
 failed     db 0
@@ -421,7 +402,8 @@ path_names:
 diag_title  db 'SND2LPT link test, LPT 0x$'
 diag_high   db 'HIGH with all outputs LOW. Check DB25:$'
 diag_low    db 'LOW with all outputs HIGH. Check DB25:$'
-diag_head   db 'DB25     GPIO U1    Result or changed DB25 inputs HIGH / LOW$'
+diag_head   db 'GPIO and U1 labels apply to PY32 only.',13,10
+            db 'DB25     GPIO U1    Result or changed DB25 inputs HIGH / LOW$'
 diag_ack    db '10 ACK   PA13 U1.10 $'
 diag_busy   db '11 BUSY  PA14 U1.11 $'
 diag_pe     db '12 PE    PA14 U1.11 $'
@@ -430,16 +412,16 @@ diag_ok     db 'OK',13,10,'$'
 diag_wrong  db 'FAIL (wrong source, check PA13 vs PA14)',13,10,'$'
 diag_fail   db 'FAIL (missing or inconsistent)',13,10,'$'
 diag_mismatch db 'FAIL ->$'
-diag_error  db 'FAIL: Check the marked pins. HIGH / LOW shows the inputs seen by PY32.',13,10,'$'
+diag_error  db 'FAIL: Check the marked DB25 pins. HIGH / LOW shows the observed inputs.',13,10,'$'
 diag_incomplete db 'FAIL: Lost echo during the all-high check. Retry DIAG.',13,10,'$'
 diag_lost   db ' no frame$'
 diag_none   db ' none$'
 diag_sep    db ' /$'
 diag_eol    db 13,10,'$'
 diag_pass   db 'PASS: 12 inputs and 3 status connections responded.',13,10,'$'
-diag_legacy db 'No echo. Checking Stereo D7, Tandy ACK and FTL SELIN...',13,10,'$'
+diag_pass_ack db 'PASS: 12 inputs and ACK responded (CH32).',13,10,'$'
 diag_silent db 'No valid response. Cannot locate the fault without a return path.',13,10,'$'
-diag_partial db 'Some signals responded. Full DIAG needs echo firmware.',13,10,'$'
+
 diag_advice db 'PY32 only: retry after manual entry with the board running.',13,10
             db 'Link J4 pins 6 and 3 for 2 s. Disconnect the link. Run DIAG within 10 s.',13,10
             db 'Check LPT address, 5 V, GND, BOOT0 and UART removal. Try SND2LPT PINS.',13,10,'$'

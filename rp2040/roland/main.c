@@ -2,7 +2,6 @@
 #include "rp2040_hal.h"
 #include "roland.h"
 
-enum { VOX_DEV_MT32 = 11, VOX_DEV_CM32L = 12 };
 static uint16_t tail;
 
 static void reset(unsigned model) {
@@ -25,10 +24,13 @@ int main(void) {
         if (!la.bank) continue; /* A DOS-only update can precede the first UF2 bank install. */
         uint16_t available = midi_head() - tail;
         if (available >= MIDI_CAPACITY) {
-            reset(la.model);
+            tail = midi_head();
+            /* The lost bytes can include Note Off and pedal release. */
+            la_parser_reset();
+            la.pending = 0;
+            for (unsigned p = 0; p < LA_PARTS; ++p) la_reset_part(p);
             continue;
         }
-        /* Larger bursts can starve PWM during a bank upload at 128 MHz. */
         for (unsigned n = 0; n < 4 && n < available && la_ready(); ++n) {
             unsigned word = midi_fifo[tail++ & (MIDI_CAPACITY - 1u)];
             if ((word & (LPT_AUTOFEED | LPT_SELIN)) != (LPT_AUTOFEED | LPT_SELIN)) continue;

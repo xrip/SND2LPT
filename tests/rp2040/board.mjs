@@ -200,6 +200,28 @@ export class Board {
             (this.pin(PIN.SELECT) << 4) | (this.pin(PIN.ERROR) << 3);
     }
 
+    features() {
+        this.outb(0, 0x9F);
+        this.outb(2, 0x0E);
+        this.run(2e6);
+        const read = base => {
+            let bits = 0;
+            for (let i = 0; i < 32; ++i) {
+                this.outb(0, base + i);
+                this.run(32 * this.ioNs);
+                bits |= ((this.status() >> 6) & 1) << i;
+            }
+            return bits >>> 0;
+        };
+        const reply = read(0x80);
+        check('inverse capability reply', read(0xA0), ~reply >>> 0);
+        this.outb(2, 0x0B);
+        this.outb(0, 0);
+        this.run(2e6);
+        this.captured();
+        return reply;
+    }
+
     command(byte) {
         const hold = this.symbols.la_pcm ? 2e6 : 200e3;
         this.outb(0, byte);

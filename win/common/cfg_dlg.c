@@ -29,7 +29,7 @@ void snd2lpt_dlg_init_combos(HWND hDlg) {
     SendDlgItemMessage(hDlg, IDC_WAVE_RATE, CB_ADDSTRING, 0, (LPARAM)(LPSTR)"16384 Hz (RTC IRQ8)");
 }
 
-void snd2lpt_dlg_load(HWND hDlg, const snd2lpt_config_t *cfg) {
+void snd2lpt_dlg_load(HWND hDlg, const snd2lpt_config_t *cfg, s2l_u16 supported) {
     int i;
     int lpt_sel = 3;
 
@@ -41,8 +41,20 @@ void snd2lpt_dlg_load(HWND hDlg, const snd2lpt_config_t *cfg) {
     set_hex_field(hDlg, IDC_LPT_CUSTOM, cfg->lpt_port);
 
     for (i = 0; i < (int)SND2LPT_DEV_COUNT; i++) {
-        CheckDlgButton(hDlg, IDC_EN_COVOX + i, (cfg->enabled_mask & (1u << i)) ? 1 : 0);
+        EnableWindow(GetDlgItem(hDlg, IDC_EN_COVOX + i), (supported & (1u << i)) != 0);
+        CheckDlgButton(hDlg, IDC_EN_COVOX + i, (cfg->enabled_mask & supported & (1u << i)) != 0);
     }
+    EnableWindow(GetDlgItem(hDlg, IDC_PORT_OPL2), (supported & ((1u << SND2LPT_DEV_OPL2) | (1u << SND2LPT_DEV_OPL3))) != 0);
+    EnableWindow(GetDlgItem(hDlg, IDC_PORT_TND), (supported & (1u << SND2LPT_DEV_TND)) != 0);
+    EnableWindow(GetDlgItem(hDlg, IDC_PORT_CMS), (supported & (1u << SND2LPT_DEV_CMS)) != 0);
+    EnableWindow(GetDlgItem(hDlg, IDC_PORT_MIDI), (supported & SND2LPT_MIDI_MASK) != 0);
+    EnableWindow(GetDlgItem(hDlg, IDC_PORT_SID), (supported & (1u << SND2LPT_DEV_SID)) != 0);
+    EnableWindow(GetDlgItem(hDlg, IDC_SID_ENT), (supported & (1u << SND2LPT_DEV_SID)) != 0);
+    EnableWindow(GetDlgItem(hDlg, IDC_PORT_AY), (supported & (1u << SND2LPT_DEV_AY)) != 0);
+    EnableWindow(GetDlgItem(hDlg, IDC_AUTO_MIDI), (supported & SND2LPT_MIDI_MASK) != 0);
+    EnableWindow(GetDlgItem(hDlg, IDC_WAVE_DAC), (supported & SND2LPT_WAVE_MASK) != 0);
+    EnableWindow(GetDlgItem(hDlg, IDC_WAVE_RATE), (supported & SND2LPT_WAVE_MASK) != 0);
+    EnableWindow(GetDlgItem(hDlg, IDC_AUTO_WAVE), (supported & SND2LPT_WAVE_MASK) != 0);
 
     set_hex_field(hDlg, IDC_PORT_OPL2, cfg->port_opl2);
     set_hex_field(hDlg, IDC_PORT_TND,  cfg->port_tnd);
@@ -67,7 +79,7 @@ void snd2lpt_dlg_save(HWND hDlg, snd2lpt_config_t *cfg) {
     int lpt_sel  = (int)SendDlgItemMessage(hDlg, IDC_LPT_COMBO, CB_GETCURSEL, 0, 0L);
     int dac_sel  = (int)SendDlgItemMessage(hDlg, IDC_WAVE_DAC, CB_GETCURSEL, 0, 0L);
     int rate_sel = (int)SendDlgItemMessage(hDlg, IDC_WAVE_RATE, CB_GETCURSEL, 0, 0L);
-    s2l_u16 mask  = 0u;
+    s2l_u16 mask  = cfg->enabled_mask;
     s2l_u16 flags = 0u;
 
     if (lpt_sel == 0) cfg->lpt_port = 0x0378u;
@@ -76,8 +88,11 @@ void snd2lpt_dlg_save(HWND hDlg, snd2lpt_config_t *cfg) {
     else cfg->lpt_port = get_hex_field(hDlg, IDC_LPT_CUSTOM, cfg->lpt_port);
 
     for (i = 0; i < (int)SND2LPT_DEV_COUNT; i++) {
+        if (!IsWindowEnabled(GetDlgItem(hDlg, IDC_EN_COVOX + i))) continue;
         if (IsDlgButtonChecked(hDlg, IDC_EN_COVOX + i)) {
             mask |= (s2l_u16)(1u << i);
+        } else {
+            mask &= (s2l_u16)~(1u << i);
         }
     }
     cfg->enabled_mask = mask;

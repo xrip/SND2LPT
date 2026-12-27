@@ -110,21 +110,14 @@ msg_usage:      db 'SND2LPT 2.0 - DOS driver and LPT firmware updater for PY32, 
                 db 'Copyright 2026 (c) Ilya Maslennikov aka xrip (https://xrip.ru)', 13, 10
                 db 'Usage: SND2LPT [LPT1|LPT2|LPT3|ADDRxxx] [SET] <DEVICE> [PORTxxx] [ENT] [NOTSR]', 13, 10
                 db '       SND2LPT [LPT1|LPT2|LPT3|ADDRxxx] DIAG | PINS | FLASH <FILE.BIN>', 13, 10
-                db '       SND2LPT STATUS | UNLOAD | LIST | HELP', 13, 10
+                db '       SND2LPT [LPT1|LPT2|LPT3|ADDRxxx] LIST', 13, 10
+                db '       SND2LPT STATUS | UNLOAD | HELP', 13, 10
                 db 'Examples: SND2LPT OPL2             SND2LPT SID 280 ENT', 13, 10
                 db '          SND2LPT MIDI NOTSR       SND2LPT LPT1 AY 220', 13, 10, '$'
 
-msg_list:       db 'Supported SND2LPT devices:', 13, 10
-                db '  COVOX       - Mode 0: Covox Speech Thing (direct LPT)', 13, 10
-                db '  STEREO      - Mode 1: Stereo-On-1 (direct LPT)', 13, 10
-                db '  FTL         - Mode 2: FTL Sound Adapter (direct LPT)', 13, 10
-                db '  DSS         - Mode 3: Disney Sound Source (direct LPT)', 13, 10
-                db '  OPL2        - Mode 4: AdLib / OPL2LPT (TSR 0x388-0x389)', 13, 10
-                db '  TND (TANDY) - Mode 5: Tandy 3-Voice / TNDLPT (TSR 0x0C0)', 13, 10
-                db '  CMS         - Mode 6: Game Blaster / CMSLPT (TSR 0x220-0x22F)', 13, 10
-                db '  MIDI (S2P)  - Mode 7: GM MIDI / S2P (TSR 0x330-0x331)', 13, 10
-                db '  SID (SSI)   - Mode 8: Innovation SSI-2001 (TSR 0x280-0x29F, +ENT 0x200)', 13, 10
-                db '  AY (CSM/SM) - Mode 9: Covox Sound Master (TSR 0x220-0x22F)', 13, 10
-                db '  OPL3        - Mode 10: OPL3LPT (RP2040, TSR 0x388-0x38B)', 13, 10
-                db '  MT32, CM32L - Modes 11, 12: Roland (RP2040 LA, TSR 0x330-0x331)', 13, 10
-                db '  Modes 7, 11 and 12 support MPU-401 UART and intelligent playback.', 13, 10, '$'
+msg_list:        db 'SND2LPT modes on LPT 0x$'
+msg_ready:       db '  [available]', 13, 10, '$'
+msg_other_image: db '  [requires different firmware]', 13, 10, '$'
+msg_other_chip:  db '  [requires another chip]', 13, 10, '$'
+msg_no_reply:    db 'No valid SND2LPT reply. Check the port, power and cable.', 13, 10
+                 db 'Use DIAG to test the connection or FLASH to update the firmware.', 13, 10, '$'

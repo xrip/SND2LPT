@@ -75,7 +75,7 @@ class Board:
 
 
 def run(
-    args, board=None, cable=lambda pins: pins, returns=0xE0, legacy=False, crossed=False
+    args, board=None, cable=lambda pins: pins, returns=0xE0, crossed=False
 ):
     cpu = uc.Uc(uc.UC_ARCH_X86, uc.UC_MODE_16)
     cpu.mem_map(0, 1 << 20)
@@ -93,7 +93,7 @@ def run(
     put(cpu, 0x40A, 0x278, 2)
     base = 0x278 if "LPT2" in args or "ADDR278" in args else 0x378
     output = []
-    levels = mode = ticks = 0
+    levels = ticks = 0
     probes = []
 
     def interrupt(u, num, user):
@@ -126,14 +126,13 @@ def run(
                 board.step(cable(levels), 1)
 
     def write(u, port, size, value, user):
-        nonlocal levels, mode
+        nonlocal levels
         if port == base:
             levels = (levels & 0xF00) | value
         else:
             assert port == base + 2
             levels = (levels & 255) | ((value ^ 11) << 8)
-            if value == 14:
-                mode = levels & 255
+
         if board:
             board.step(cable(levels))
 
@@ -142,11 +141,7 @@ def run(
         status = board.status if board else 0
         if crossed:
             status = (0x40 if status & 0x80 else 0) | (0xA0 if status & 0x40 else 0)
-        if legacy:
-            if mode == 0xCF:
-                status = 0x40
-            if (mode == 0xC6 and levels & 128) or (mode == 0xC9 and levels & 2048):
-                status = 0xA0
+
         return (status & returns) ^ 128
 
     cpu.hook_add(uc.UC_HOOK_INTR, interrupt)
@@ -168,6 +163,16 @@ def manual():
 
 
 def check():
+    rc, text, _ = run("LPT2 LIST", Board())
+    assert rc == 0 and "0x0278" in text and text.count("[available]") == 10, text
+    assert text.count("[requires another chip]") == 3, text
+    rc, text, _ = run("MT32 NOTSR", Board())
+    assert rc == 1 and "requires another chip" in text and "Sent mode" not in text, text
+    rc, text, _ = run("MIDI NOTSR", Board())
+    assert rc == 0 and "Sent mode request" in text, text
+    for device in (None, Board()):
+        rc, text, _ = run("COVOX", device, returns=0)
+        assert rc == 1 and "No valid SND2LPT reply" in text and "Sent mode" not in text, text
     device = Board()
     ok, text, _ = run("DIAG", device)
     assert device.cpu.mem_read(symbols["g_active_dev"], 1)[0] == 4
@@ -193,16 +198,10 @@ def check():
             and text.count("FAIL (") == 3 - mask.bit_count()
             and "No echo" not in text
         ), text
-    for mask in (0xE0, 0x40, 0x80, 0x20):
-        code, text, _ = run("DIAG ADDR278", legacy=True, returns=mask)
-        assert code == 1 and "No echo" in text, text
-        for pin, bit in (("10 ACK", 0x40), ("11 BUSY", 0x80), ("12 PE", 0x20)):
-            row = next(row for row in text.splitlines() if row.startswith(pin))
-            assert row.endswith(" OK") == bool(mask & bit), text
-    code, text, _ = run("DIAG")
-    assert code == 1 and text.count("FAIL") == 3, text
+    code, text, _ = run("DIAG ADDR278")
+    assert code == 1 and "No valid response" in text and "Sent mode" not in text, text
     assert run("PINS")[2] == [1 << i for i in range(12)]
-    assert "Sent mode request" in run("OPL2 NOTSR")[1]
+    assert "No valid SND2LPT reply" in run("OPL2 NOTSR")[1]
     for bit in range(12):
         mask = 1 << bit
         for high in (0, mask):
@@ -233,7 +232,7 @@ def check():
             if (a, b) == (3, 2):
                 print(text)
     print(
-        "Echo, basic fallback, no board, manual pin drive, partial returns, 24 stuck inputs and 66 swaps passed."
+        "Feature list, echo, no board, manual pin drive, partial returns, 24 stuck inputs and 66 swaps passed."
     )
 
 

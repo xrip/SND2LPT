@@ -2,14 +2,15 @@
 
 English · [Русский](README.ru.md)
 
-Copy [SND2LPT.COM](SND2LPT.COM) to the DOS PC. The same file supports PY32, CH32 and RP2040. Run `SND2LPT LIST` for device names. Check the [mode table](../README.md#sound-modes) for your firmware edition.
+Copy [SND2LPT.COM](SND2LPT.COM) to the DOS PC. Use the matching firmware for PY32, CH32 or RP2040.
+Run `SND2LPT LIST` to see which [sound modes](../README.md#sound-modes) the board supports.
 
 ## Commands
 
 ```text
 SND2LPT [LPT1|LPT2|LPT3|ADDRxxx] [SET] <DEVICE> [PORTxxx] [ENT] [NOTSR]
-SND2LPT [LPT1|LPT2|LPT3|ADDRxxx] DIAG | PINS
-SND2LPT STATUS | UNLOAD | LIST | HELP
+SND2LPT [LPT1|LPT2|LPT3|ADDRxxx] LIST | DIAG | PINS
+SND2LPT STATUS | UNLOAD | HELP
 SND2LPT [LPT1|LPT2|LPT3|ADDRxxx] FLASH <FILE.BIN>
 ```
 
@@ -21,7 +22,18 @@ SND2LPT STATUS
 SND2LPT UNLOAD
 ```
 
-`STATUS` reads the resident driver configuration. It cannot read the active hardware mode. A mode request can succeed on the PC even if the board has no power.
+`STATUS` reads the resident driver configuration. Use `LIST` to query the board on the selected port, for example `SND2LPT LPT2 LIST`.
+
+| LIST result | Meaning |
+| --- | --- |
+| `[available]` | The installed firmware supports the mode. |
+| `[requires different firmware]` | The chip supports the mode in another image. For example, install the Roland image for MT-32 on RP2040. |
+| `[requires another chip]` | No firmware for this chip supports the mode. For example, OPL3 needs an RP2040. |
+
+The utility checks the reply on ACK before each mode change, including `NOTSR`.
+An unavailable mode or an invalid reply returns error level 1. The current TSR stays loaded.
+Check the LPT address, cable and power. Update older firmware before selecting a mode.
+You can still use `DIAG`, `PINS` and `FLASH` without a valid mode list.
 
 ## Resident driver
 
@@ -68,23 +80,27 @@ Stop playback. Reduce the volume. Disconnect the programmer before you connect t
 For CH32, use the [pin map](../docs/pinout.svg) instead of the PY32 GPIO labels.
 For RP2040, use the pin numbers in [rp2040_hal.h](../rp2040/rp2040_hal.h).
 
-**PY32 and RP2040**
+**Automatic pin test**
 
-Run `SND2LPT DIAG` to check the 12 inputs and three status connections. The test interrupts playback. After the test, DOS requests the resident driver mode or OPL2 if the port has no driver.
+Run `SND2LPT DIAG` to test the 12 inputs. The test interrupts playback.
+CH32 returns data on ACK. PY32 and RP2040 also return data on BUSY and PE.
+For RP2040, the [Windows pin test](../win/README.md#check-the-db25-pins) also checks SELECT and ERROR.
+After a pass, DOS requests the resident mode or OPL2 if no TSR is present. It skips modes the firmware cannot select.
 
 | Result | Meaning |
 | --- | --- |
-| PASS | All 12 input tests and three return paths passed. DIAG returns error level 0. |
+| PASS | All 12 inputs and the expected return lines responded. DIAG returns error level 0. |
 | HIGH or LOW with all outputs at the opposite level | Check the listed pins for an open wire or short. |
 | FAIL -> 05 / 05 on pin 04 | Both changes reached the input for pin 5. Check pin 5 for the reverse connection. |
 | none / none | The MCU saw no change. |
-| wrong source | Check PA13 and PA14 for a swap. |
+| wrong source | Check the DB25 return lines for crossed wires. |
 | Lost echo | The board stopped responding. Check the connections. |
-| No echo | DOS tries basic checks with Stereo, Tandy and FTL. These checks return error level 1 even if all three respond. |
+| No valid response | Check power, the LPT address and the wiring. Use PINS for a manual check. |
 
 If a wiring fault blocks entry, use [manual entry on the PY32 PCB](../pcb/README.md#manual-entry-for-py32-diagnostics).
 
-BUSY and PE share PA14. DIAG cannot detect a swap between these two wires. A missing R3 or R4 causes a missing return path. The test cannot check individual ground wires, audio quality or timing under load.
+On PY32, BUSY and PE share PA14. DIAG cannot detect a swap between those two wires. Check R3 and R4 if a return line fails.
+The test cannot check individual grounds, audio quality or timing under load.
 
 ## MPU-401 playback
 
