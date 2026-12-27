@@ -168,9 +168,10 @@ s2l_u32 vxd_inb(s2l_u32 port) {
     static int ack_tog;
     if (port == 0x379u) {
         if (S.querying) {
-            unsigned sel = S.lpt_lines & 63u;
-            unsigned bit = (S.features >> (sel & 31)) ^ (sel >> 5);
-            if (S.corrupt && sel == 40u) bit ^= 1;
+            unsigned sel = S.lpt_lines & 255u;
+            unsigned inv = (sel & 0x40) != 0;
+            unsigned bit = (S.features >> ((sel + inv) & 31)) ^ inv;
+            if (S.corrupt && sel == 72u) bit ^= 1;
             return (bit & 1u) << 6;
         }
         if (S.hw_mode == SND2LPT_DEV_DSS) return 0x00u; /* FIFO has space */
@@ -582,7 +583,44 @@ static void test_features(s2l_u16 version) {
     printf("PASS firmware masks, corrupt replies, port change and reconnect %04x\n", version);
 }
 
+static void test_live_selection(s2l_u16 version) {
+    snd2lpt_wave_open_t wave = { 8192, 2, 8, 0 };
+    s2l_u8 start = SND2LPT_WCMD_START, close = SND2LPT_WCMD_CLOSE;
+    s2l_u8 target = SND2LPT_DEV_OPL3, note[] = {0x91, 60, 100};
+    snd2lpt_config_t cfg;
+    unsigned i;
+    for (i = 0; i < 3; ++i) {
+        reset_sim(version);
+        S.features = S2L_FEATURES(0x1FFF, 0x07FF);
+        cfg = g_cfg;
+        cfg.flags = SND2LPT_FLAG_AUTO_MIDI;
+        cfg.active_mode = cfg.wave_dac_mode;
+        assert(vxd_handle_api(SND2LPT_FN_SET_CONFIG, &cfg, sizeof(cfg), NULL, 0, NULL) == SND2LPT_OK);
+        vxd_switch_timer(); vxd_switch_timer();
+        assert(vxd_handle_api(SND2LPT_FN_WAVE_OPEN, &wave, sizeof(wave), NULL, 0, NULL) == SND2LPT_OK);
+        assert(vxd_handle_api(SND2LPT_FN_WAVE_CTRL, &start, 1, NULL, 0, NULL) == SND2LPT_OK);
+        assert(vxd_handle_api(SND2LPT_FN_MIDI_WRITE, note, sizeof(note), NULL, 0, NULL) == SND2LPT_ERR_BUSY);
+        assert(g_core.wave.playing && S.irq8_active && !g_core.switch_phase);
+        if (i != 0) S.features = 0;
+        if (i == 2) {
+            cfg.active_mode = target;
+            assert(vxd_handle_api(SND2LPT_FN_SET_CONFIG, &cfg, sizeof(cfg), NULL, 0, NULL) == SND2LPT_OK);
+        } else {
+            assert(vxd_handle_api(SND2LPT_FN_SET_MODE, &target, 1, NULL, 0, NULL) ==
+                   (i ? SND2LPT_ERR_DISABLED : SND2LPT_OK));
+        }
+        assert(!g_core.wave.playing && !S.irq8_active);
+        assert(g_cfg.active_mode == (i ? SND2LPT_DEV_OFF : target));
+        assert(!i || !g_core.switch_phase);
+        assert(vxd_handle_api(SND2LPT_FN_WAVE_CTRL, &close, 1, NULL, 0, NULL) == SND2LPT_OK);
+        vxd_exit();
+    }
+    printf("PASS live mode selection %04x\n", version);
+}
+
 int main(void) {
+    test_live_selection(0x030A);
+    test_live_selection(0x0400);
     test_features(0x030A);
     test_features(0x0400);
     test_intelligent(0x030A, SND2LPT_DEV_MT32, 0);

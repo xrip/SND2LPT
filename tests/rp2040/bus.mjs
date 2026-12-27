@@ -89,9 +89,14 @@ const tests = {
 
     modeSwitch(b) {
         check('multi-device modes', b.features(), 0xBFFF47FF);
-        selectMode(b, 5);
-        check('Tandy ACK during discovery', b.features(), 0xBFFF47FF);
-        check('Tandy ACK after discovery', b.pin(PIN.ACK), 1);
+        b.ioNs = 350;
+        for (const mode of [5, 6, 4, 10]) {
+            selectMode(b, mode);
+            check('feature query in mode ' + mode, b.features(), 0xBFFF47FF);
+            check('no writes to mode ' + mode, b.captured(), []);
+            if (mode === 5) check('Tandy ACK after discovery', b.pin(PIN.ACK), 1);
+        }
+        b.ioNs = 1000;
         selectMode(b, 0);
         b.outb(0, 0);
         b.run(10e6); /* A constant Covox level charges the DC filter. */

@@ -58,7 +58,8 @@ PY32 supports ten modes. CH32 uses three firmware editions.
 6. Select a [sound mode](#sound-modes) for your firmware. For Roland, run `SND2LPT MT32` or `SND2LPT CM32L`. For a Covox test on a multi-device board, run `SND2LPT COVOX`.
 
 > [!IMPORTANT]
-> **Update the board firmware before you use these drivers.** They require a valid reply on the LPT ACK line.
+> **Install the firmware and drivers from the same release.** Update the board first.
+> The mode query now checks the address order as well as the reply on ACK. Earlier versions use a different reply format.
 > If the board does not reply, you can still [test the pins](win/README.md#check-the-db25-pins) or [update the firmware from DOS](#update-firmware-from-dos).
 
 Unload an older DOS driver with its own utility or restart DOS before you install this version.
@@ -301,14 +302,14 @@ For CH32 or RP2040, replace `release` in both commands with the preset in the ta
 
 | Preset | Output | Image bytes | Static SRAM bytes | Stack space |
 | --- | --- | ---: | ---: | ---: |
-| `release` | `build/release/SND2LPT.bin` | 45,612 | 7,228 | 964 |
-| `rp2040` | `build/rp2040/rp2040/RP2040.uf2`, `RP2040.bin` | 56,396 | 134,968 | 2 KiB |
-| `rp2040-pwm` | `build/rp2040-pwm/rp2040/RP2040PW.uf2`, `RP2040PW.bin` | 56,412 | 134,968 | 2 KiB |
-| `rp2040-gm` | `build/rp2040-gm/rp2040/RP2040.uf2`, `RP2040.bin` | 56,300 + bank | 139,204 | 2 KiB |
-| `rp2040-pwm-gm` | `build/rp2040-pwm-gm/rp2040/RP2040PW.uf2`, `RP2040PW.bin` | 56,316 + bank | 139,204 | 2 KiB |
-| `rp2040-roland` | `build/rp2040-roland/rp2040/RP32LA.uf2`, `RP32LA.bin` | 43,540 + bank | 188,060 | 2 × 4 KiB |
-| `rp2040-pwm-roland` | `build/rp2040-pwm-roland/rp2040/RP32LAPW.uf2`, `RP32LAPW.bin` | 43,380 + bank | 192,156 | 2 × 4 KiB |
-| `ch32-psg` | `build/ch32-psg/CH32PSG.bin` | 12,992 | 1,308 | 740 |
+| `release` | `build/release/SND2LPT.bin` | 45,620 | 7,228 | 964 |
+| `rp2040` | `build/rp2040/rp2040/RP2040.uf2`, `RP2040.bin` | 56,400 | 134,968 | 2 KiB |
+| `rp2040-pwm` | `build/rp2040-pwm/rp2040/RP2040PW.uf2`, `RP2040PW.bin` | 56,416 | 134,968 | 2 KiB |
+| `rp2040-gm` | `build/rp2040-gm/rp2040/RP2040.uf2`, `RP2040.bin` | 56,304 + bank | 139,204 | 2 KiB |
+| `rp2040-pwm-gm` | `build/rp2040-pwm-gm/rp2040/RP2040PW.uf2`, `RP2040PW.bin` | 56,320 + bank | 139,204 | 2 KiB |
+| `rp2040-roland` | `build/rp2040-roland/rp2040/RP32LA.uf2`, `RP32LA.bin` | 43,544 + bank | 188,060 | 2 × 4 KiB |
+| `rp2040-pwm-roland` | `build/rp2040-pwm-roland/rp2040/RP32LAPW.uf2`, `RP32LAPW.bin` | 43,384 + bank | 192,156 | 2 × 4 KiB |
+| `ch32-psg` | `build/ch32-psg/CH32PSG.bin` | 12,996 | 1,308 | 740 |
 | `ch32-opl2` | `build/ch32-opl2/CH32OPL2.bin` | 12,164 | 1,640 | 408 |
 | `ch32-midi` | `build/ch32-midi/CH32MIDI.bin` | 15,296 | 1,460 | 588 |
 | `ch32-boot` | `build/ch32-boot/CH32BOOT.bin` | 1,032 | 0 | Separate boot stack |

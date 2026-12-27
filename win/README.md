@@ -104,6 +104,10 @@ For automatic selection, enable the applicable option in the tray menu or Settin
 - `Auto-switch to MIDI on playback`
 - `Auto-switch to Wave DAC on playback`
 
+An automatic MIDI request returns Busy during Wave playback. A Wave request returns Busy during timed MPU-401 playback.
+Stop the active stream before you retry. A manual mode change or a settings update can stop playback to check the board again.
+If the board no longer replies, the driver selects Off.
+
 ## Configuration (`SYSTEM.INI` `[SND2LPT]`)
 
 | Key | Default | Meaning |

@@ -481,6 +481,15 @@ static void start_mode_switch(s2l_u8 mode) {
     g_switch_to = vxd_set_timeout(SWITCH_DELAY_MS, 0u);
 }
 
+/* A manual change may stop playback. An automatic change must wait. */
+static void stop_for_probe(void) {
+    if (g_wave_open) {
+        g_core.wave.playing = 0u;
+        wave_stop_hw();
+    }
+    if (mpu_timing) mpu_stop();
+}
+
 static void detect_modes(void) {
     /* A probe owns the data latch. Never interleave it with live playback. */
     if (g_pins.phase || g_core.switch_phase || g_midi_count || g_core.wave.playing || mpu_timing) return;
@@ -547,7 +556,7 @@ static void load_ini_settings(void) {
     g_cfg.flags = flags;
 }
 
-static void fill_status(snd2lpt_status_t *st) {
+static void fill_status(snd2lpt_status_t *st, s2l_u32 *bytes_ret) {
     s2l_memset(st, 0, sizeof(*st));
     st->version           = SND2LPT_PROTO_VER;
     st->supported_mask    = g_supported;
@@ -562,6 +571,7 @@ static void fill_status(snd2lpt_status_t *st) {
     st->conflict_port     = g_conflict_port;
     st->wave_bytes_played = g_core.wave.bytes_played;
     st->config            = g_cfg;
+    if (bytes_ret) *bytes_ret = sizeof(*st);
 }
 
 /* ---------------- Entry points called from vxd_entry.asm ---------------- */
@@ -652,10 +662,7 @@ s2l_u32 vxd_handle_api(s2l_u32 fn, const void *in_buf, s2l_u32 in_len,
             return SND2LPT_ERR_BAD_SIZE;
         }
         detect_modes();
-        fill_status((snd2lpt_status_t *)out_buf);
-        if (bytes_ret) {
-            *bytes_ret = sizeof(snd2lpt_status_t);
-        }
+        fill_status((snd2lpt_status_t *)out_buf, bytes_ret);
         return SND2LPT_OK;
 
     case SND2LPT_FN_SET_MODE: {
@@ -667,20 +674,17 @@ s2l_u32 vxd_handle_api(s2l_u32 fn, const void *in_buf, s2l_u32 in_len,
         if (mode != SND2LPT_DEV_OFF && mode >= SND2LPT_DEV_COUNT) {
             return SND2LPT_ERR_BAD_ARG;
         }
+        if (mode != SND2LPT_DEV_OFF && (g_core.wave.playing || mpu_timing) && !enabled(mode)) {
+            return SND2LPT_ERR_DISABLED;
+        }
+        stop_for_probe();
         if (mode != SND2LPT_DEV_OFF) {
             detect_modes();
             if (!enabled(mode)) return SND2LPT_ERR_DISABLED;
         }
-        if (g_wave_open && mode != g_cfg.wave_dac_mode) {
-            g_core.wave.playing = 0u;
-            wave_stop_hw();
-        }
         start_mode_switch(mode);
         if (out_buf && out_len >= sizeof(snd2lpt_status_t)) {
-            fill_status((snd2lpt_status_t *)out_buf);
-            if (bytes_ret) {
-                *bytes_ret = sizeof(snd2lpt_status_t);
-            }
+            fill_status((snd2lpt_status_t *)out_buf, bytes_ret);
         }
         return g_conflict_port ? SND2LPT_ERR_CONFLICT : SND2LPT_OK;
     }
@@ -691,9 +695,8 @@ s2l_u32 vxd_handle_api(s2l_u32 fn, const void *in_buf, s2l_u32 in_len,
             return SND2LPT_ERR_BAD_SIZE;
         }
         nc = (const snd2lpt_config_t *)in_buf;
+        stop_for_probe();
         if (nc->lpt_port != g_cfg.lpt_port) {
-            g_core.wave.playing = 0u;
-            wave_stop_hw();
             start_mode_switch(SND2LPT_DEV_OFF);
             g_supported = 0u;
         }
@@ -708,10 +711,7 @@ s2l_u32 vxd_handle_api(s2l_u32 fn, const void *in_buf, s2l_u32 in_len,
         }
         start_mode_switch(g_cfg.active_mode);
         if (out_buf && out_len >= sizeof(snd2lpt_status_t)) {
-            fill_status((snd2lpt_status_t *)out_buf);
-            if (bytes_ret) {
-                *bytes_ret = sizeof(snd2lpt_status_t);
-            }
+            fill_status((snd2lpt_status_t *)out_buf, bytes_ret);
         }
         return g_conflict_port ? SND2LPT_ERR_CONFLICT : SND2LPT_OK;
     }
@@ -724,6 +724,7 @@ s2l_u32 vxd_handle_api(s2l_u32 fn, const void *in_buf, s2l_u32 in_len,
         if (!midi_mode(g_cfg.active_mode)) {
             s2l_u8 target;
             if (!(g_cfg.flags & SND2LPT_FLAG_AUTO_MIDI)) return SND2LPT_ERR_DISABLED;
+            if (g_core.wave.playing) return SND2LPT_ERR_BUSY;
             detect_modes();
             target = auto_midi_mode();
             if (target == SND2LPT_DEV_OFF) return SND2LPT_ERR_DISABLED;
@@ -764,6 +765,7 @@ s2l_u32 vxd_handle_api(s2l_u32 fn, const void *in_buf, s2l_u32 in_len,
             return SND2LPT_ERR_BAD_SIZE;
         }
         wo = (const snd2lpt_wave_open_t *)in_buf;
+        if (mpu_timing) return SND2LPT_ERR_BUSY;
         if (g_cfg.active_mode != g_cfg.wave_dac_mode) detect_modes();
         if (!enabled(g_cfg.wave_dac_mode) || !(SND2LPT_WAVE_MASK & (1u << g_cfg.wave_dac_mode))) {
             return SND2LPT_ERR_DISABLED;

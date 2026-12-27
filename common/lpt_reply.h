@@ -15,17 +15,18 @@ static inline int lpt_echo_request(uint8_t data) {
     return (low & (low - 1u)) == 0;
 }
 
-/* CH32 has only ACK. The host addresses each bit on D0..D4 and reads
- * it again with D5 high to check the inverse. STROBE ends the query. */
+/* On the inverse pass D6 selects the next bit. A crossed address
+ * line would otherwise return the same wrong bit on both passes. */
 static inline void lpt_reply(uint32_t features) {
     uint32_t last = 0, idle = 0;
     while (lpt_read_strobe() && ++idle < 65536u) {
         uint32_t index = lpt_read_data();
+        unsigned inverse = (index & S2L_INVERT) != 0;
         if (index != last) {
             last = index;
             idle = 0;
         }
-        lpt_set_ack(((features >> (index & 31u)) ^ (index >> 5)) & 1u);
+        lpt_set_ack(((features >> ((index + inverse) & 31u)) ^ inverse) & 1u);
     }
 }
 

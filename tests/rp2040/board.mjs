@@ -201,9 +201,21 @@ export class Board {
     }
 
     features() {
+        const wait = (address, expected) => {
+            this.outb(0, address);
+            for (let i = 0; i < 16384; ++i) {
+                if (((this.status() >> 6) & 1) === expected) return;
+            }
+            throw Error('No capability handshake');
+        };
+        this.outb(0, 0xF8);
+        this.outb(2, 0x0F);
+        this.run(33 * this.ioNs);
         this.outb(0, 0x9F);
         this.outb(2, 0x0E);
-        this.run(2e6);
+        wait(0x9F, 1);
+        wait(0x9E, 0);
+        wait(0x9F, 1);
         const read = base => {
             let bits = 0;
             for (let i = 0; i < 32; ++i) {
@@ -214,11 +226,10 @@ export class Board {
             return bits >>> 0;
         };
         const reply = read(0x80);
-        check('inverse capability reply', read(0xA0), ~reply >>> 0);
-        this.outb(2, 0x0B);
+        check('inverse capability reply', read(0x40), ~((reply >>> 1) | (reply << 31)) >>> 0);
+        this.outb(2, 0x0F);
         this.outb(0, 0);
         this.run(2e6);
-        this.captured();
         return reply;
     }
 

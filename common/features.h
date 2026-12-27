@@ -9,7 +9,7 @@
 #define S2L_CHIP_TAG     0xA000u
 #define S2L_IMAGE_TAG    0x4000u
 #define S2L_QUERY        0x9Fu
-#define S2L_INVERT       0x20u
+#define S2L_INVERT       0x40u
 #define S2L_FEATURES(chip, image) (((uint32_t)(S2L_CHIP_TAG | (chip)) << 16) | S2L_IMAGE_TAG | (image))
 
 #endif

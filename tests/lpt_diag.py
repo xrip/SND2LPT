@@ -166,6 +166,11 @@ def check():
     rc, text, _ = run("LPT2 LIST", Board())
     assert rc == 0 and "0x0278" in text and text.count("[available]") == 10, text
     assert text.count("[requires another chip]") == 3, text
+    def swap_d2_d3(levels):
+        return levels ^ 12 if (levels & 12) in (4, 8) else levels
+
+    rc, text, _ = run("MT32 NOTSR", Board(), swap_d2_d3)
+    assert rc == 1 and "No valid SND2LPT reply" in text and "Sent mode" not in text, text
     rc, text, _ = run("MT32 NOTSR", Board())
     assert rc == 1 and "requires another chip" in text and "Sent mode" not in text, text
     rc, text, _ = run("MIDI NOTSR", Board())
