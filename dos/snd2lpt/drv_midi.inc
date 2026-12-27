@@ -6,7 +6,9 @@
 
 MPU_TICK equ 4
 MPU_INIT equ 5
-mpu_state:      times 96 db 0
+MPU_UART_OFF  equ 12
+MPU_COUNT_OFF equ 13
+mpu_state:      times 100 db 0
 mpu_old70:      dd 0
 mpu_old71:      dd 0
 mpu_old0a:      dd 0
@@ -38,7 +40,30 @@ mpu401_send_:
         ret
 
 ; The port trap and IRQ8 share the controller and the S2P data latch.
+; In UART mode the RTC is idle, so data writes and empty status reads skip C.
 midi_dispatch:
+        cmp byte [mpu_state + MPU_UART_OFF], 0
+        je .slow
+        test cl, 4
+        jnz .uart_out
+        test dx, dx
+        jz .slow
+        cmp byte [mpu_state + MPU_COUNT_OFF], 0
+        jne .slow
+        mov al, 0x80
+        ret
+.uart_out:
+        test dx, dx
+        jnz .slow
+        push ax
+        push dx
+        mov dl, al
+        xor dh, dh
+        call mpu401_send_
+        pop dx
+        pop ax
+        ret
+.slow:
         pushf
         cli
         cld

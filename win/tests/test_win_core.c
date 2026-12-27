@@ -43,10 +43,13 @@ static s2l_u8 mock_inb(void *ctx, s2l_u16 port) {
     return 0xFFu;
 }
 
+static s2l_u8 g_test_ring[SND2LPT_WAVE_RING_SIZE];
+
 static void reset_bus(mock_bus_t *b, snd2lpt_core_t *c) {
     snd2lpt_io_ops_t ops = { mock_outb, mock_inb, b };
     memset(b, 0, sizeof(*b));
     snd2lpt_core_init(c, &ops, 0x378);
+    c->wave.ring = g_test_ring;
 }
 
 static void test_pcvx_parity(void) {

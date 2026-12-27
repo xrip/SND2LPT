@@ -2,6 +2,7 @@
 /* Host test of vxd_main.c state machine + RP2040-exact LPT wire decoder for all modes. */
 #include <assert.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 /* Include the real VxD logic with mocked Ring-0 VMM/VPICD/VTD services. */
@@ -153,6 +154,8 @@ void vxd_vpicd_unhook(s2l_u32 h) {
 }
 void vxd_vtd_begin_min(s2l_u32 ms) { (void)ms; S.dss_timer_active = 1; }
 void vxd_vtd_end_min(s2l_u32 ms)   { (void)ms; S.dss_timer_active = 0; }
+void *vxd_heap_alloc(s2l_u32 size) { return calloc(1u, size); }
+void vxd_heap_free(void *ptr)      { free(ptr); }
 s2l_u32 vxd_pushf_cli(void) { return 0u; }
 void vxd_popf(s2l_u32 f) {
     (void)f;
@@ -267,13 +270,13 @@ static void test_roland(void) {
 
     /* No partial writes when the switch buffer is full. Reset cancels the dump. */
     assert(vxd_handle_api(SND2LPT_FN_SET_MODE, &mode, 1, NULL, 0, NULL) == SND2LPT_OK);
-    for (i = 0; i < sizeof(g_midi_pending); i += SND2LPT_MIDI_MAX_CHUNK) {
+    for (i = 0; i < MIDI_PENDING_SIZE; i += SND2LPT_MIDI_MAX_CHUNK) {
         assert(vxd_handle_api(SND2LPT_FN_MIDI_WRITE, sysex, SND2LPT_MIDI_MAX_CHUNK, NULL, 0, NULL) == SND2LPT_OK);
     }
     assert(vxd_handle_api(SND2LPT_FN_MIDI_WRITE, sysex, 1, NULL, 0, NULL) == SND2LPT_ERR_BUSY);
     assert(vxd_handle_api(SND2LPT_FN_MIDI_RESET, NULL, 0, NULL, 0, NULL) == SND2LPT_OK);
     vxd_switch_timer(); vxd_switch_timer();
-    assert(S.word_cnt == 0);
+    assert(S.word_cnt == 0 && !g_midi_pending);
 
     /* A switch between chunks must preserve the first note for the new model. */
     start_mode_switch(SND2LPT_DEV_MT32);
@@ -436,9 +439,15 @@ static void test_wave_irq8_and_dss_fallback(void) {
     vxd_rtc_tick();
     assert(S.stereo_l_cnt == 2 && S.stereo_l[0] == 0x11 && S.stereo_l[1] == 0x22);
     assert(S.stereo_r_cnt == 2 && S.stereo_r[0] == 0xEE && S.stereo_r[1] == 0xDD);
+    cmd = SND2LPT_WCMD_PAUSE;
+    assert(vxd_handle_api(SND2LPT_FN_WAVE_CTRL, &cmd, 1, NULL, 0, NULL) == SND2LPT_OK);
+    assert(S.irq8_active == 0 && !g_core.wave.playing);
+    cmd = SND2LPT_WCMD_RESTART;
+    assert(vxd_handle_api(SND2LPT_FN_WAVE_CTRL, &cmd, 1, NULL, 0, NULL) == SND2LPT_OK);
+    assert(S.irq8_active == 1 && g_core.wave.playing);
     cmd = SND2LPT_WCMD_CLOSE;
     vxd_handle_api(SND2LPT_FN_WAVE_CTRL, &cmd, 1, NULL, 0, NULL);
-    assert(S.irq8_active == 0);
+    assert(S.irq8_active == 0 && !g_core.wave.ring);
 
     /* Simulate IRQ8 unavailable -> automatic fallback to DSS 7 kHz VTD timer. */
     S.irq8_fail = 1;

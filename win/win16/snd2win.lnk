@@ -12,5 +12,4 @@ file build/win/obj/win16_vxd16.obj
 file build/win/obj/win16_ini16.obj
 file build/win/obj/win16_dlg16.obj
 file build/win/obj/win16_core16.obj
-file build/win/obj/win16_mpu16.obj
 option resource=build/win/obj/snd2win.res

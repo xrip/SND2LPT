@@ -42,6 +42,8 @@ public vxd_inb
 public vxd_outb
 public vxd_pushf_cli
 public vxd_popf
+public vxd_heap_alloc
+public vxd_heap_free
 
 ; Locked resident code and DDB segment (must be Object 1 for VXDLDR).
 _LTEXT segment dword public use32 'LCODE'
@@ -678,6 +680,26 @@ vxd_popf proc near
     popfd
     ret
 vxd_popf endp
+
+vxd_heap_alloc proc near
+    push 1                      ; HEAPZEROINIT (fixed Ring-0 heap)
+    push dword ptr [esp + 8]    ; size
+    VxDCall VMM_HeapAllocate
+    add esp, 8
+    ret
+vxd_heap_alloc endp
+
+vxd_heap_free proc near
+    mov eax, [esp + 4]
+    test eax, eax
+    jz  hf_done
+    push 0
+    push eax
+    VxDCall VMM_HeapFree
+    add esp, 8
+hf_done:
+    ret
+vxd_heap_free endp
 
 _LTEXT ends
 end

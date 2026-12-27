@@ -23,6 +23,8 @@ VMM_Map_Flat                equ 0001001Ch
 VMM_Set_Global_Time_Out     equ 0001003Ch
 VMM_Cancel_Time_Out         equ 0001003Eh
 VMM_Get_System_Time         equ 0001003Fh
+VMM_HeapAllocate            equ 0001004Fh
+VMM_HeapFree                equ 00010051h
 VMM_Install_IO_Handler      equ 00010096h
 VMM_Enable_Global_Trapping  equ 00010097h
 VMM_Disable_Global_Trapping equ 00010099h

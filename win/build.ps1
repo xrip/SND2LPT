@@ -40,7 +40,7 @@ try {
                        "-nt=_LTEXT", "-nc=LCODE",
                        "-fo=$ObjDir\vxd_main.obj", "win\vxd\vxd_main.c")
     Run-Tool $wcc386 @("-3s", "-s", "-mf", "-zl", "-zls", "-zq", "-otexan", "-wx",
-                       "-nt=_LTEXT", "-nc=LCODE",
+                       "-dSND2LPT_VXD_RING0", "-nt=_LTEXT", "-nc=LCODE",
                        "-fo=$ObjDir\vxd_core.obj", "win\common\snd2lpt_core.c")
     Run-Tool $wcc386 @("-3s", "-s", "-mf", "-zl", "-zls", "-zq", "-otexan", "-wx",
                        "-nt=_LTEXT", "-nc=LCODE",
@@ -61,8 +61,7 @@ try {
     Run-Tool $wcc (@($c16Flags) + @("-fo=$ObjDir\drv_vxd16.obj", "win\drv\vxd_client16.c"))
     Run-Tool $wcc (@($c16Flags) + @("-fo=$ObjDir\drv_ini16.obj", "win\common\ini_cfg.c"))
     Run-Tool $wcc (@($c16Flags) + @("-fo=$ObjDir\drv_dlg16.obj", "win\common\cfg_dlg.c"))
-    Run-Tool $wcc (@($c16Flags) + @("-zm", "-fo=$ObjDir\drv_core16.obj","win\common\snd2lpt_core.c"))
-    Run-Tool $wcc (@($c16Flags) + @("-fo=$ObjDir\drv_mpu16.obj","common\mpu401.c"))
+    Run-Tool $wcc (@($c16Flags) + @("-zm", "-dSND2LPT_USER_ONLY", "-fo=$ObjDir\drv_core16.obj","win\common\snd2lpt_core.c"))
     Run-Tool $wrc @("-r", "-bt=windows", "-iwin\common", "-i$Watcom\h\win", "-fo=$ObjDir\drv.res", "win\drv\drv.rc")
     Run-Tool $wlink @("@win\drv\snd2lpt_drv.lnk")
 
@@ -74,8 +73,7 @@ try {
     Run-Tool $wcc (@($e16Flags) + @("-fo=$ObjDir\win16_vxd16.obj",  "win\drv\vxd_client16.c"))
     Run-Tool $wcc (@($e16Flags) + @("-fo=$ObjDir\win16_ini16.obj",  "win\common\ini_cfg.c"))
     Run-Tool $wcc (@($e16Flags) + @("-fo=$ObjDir\win16_dlg16.obj",  "win\common\cfg_dlg.c"))
-    Run-Tool $wcc (@($e16Flags) + @("-zm", "-fo=$ObjDir\win16_core16.obj", "win\common\snd2lpt_core.c"))
-    Run-Tool $wcc (@($e16Flags) + @("-fo=$ObjDir\win16_mpu16.obj", "common\mpu401.c"))
+    Run-Tool $wcc (@($e16Flags) + @("-zm", "-dSND2LPT_USER_ONLY", "-fo=$ObjDir\win16_core16.obj", "win\common\snd2lpt_core.c"))
     Run-Tool $wrc @("-r", "-bt=windows", "-iwin\common", "-iwin\drv", "-i$Watcom\h\win",
                     "-fo=$ObjDir\snd2win.res", "win\win16\snd2win.rc")
     Run-Tool $wlink @("@win\win16\snd2win.lnk")
@@ -88,8 +86,7 @@ try {
     Run-Tool $wcc386 (@($c32Flags) + @("-fo=$ObjDir\tray_status.obj", "win\common\status.c"))
     Run-Tool $wcc386 (@($c32Flags) + @("-fo=$ObjDir\tray_ini.obj",  "win\common\ini_cfg.c"))
     Run-Tool $wcc386 (@($c32Flags) + @("-fo=$ObjDir\tray_dlg.obj",  "win\common\cfg_dlg.c"))
-    Run-Tool $wcc386 (@($c32Flags) + @("-zm", "-fo=$ObjDir\tray_core.obj", "win\common\snd2lpt_core.c"))
-    Run-Tool $wcc386 (@($c32Flags) + @("-fo=$ObjDir\tray_mpu.obj", "common\mpu401.c"))
+    Run-Tool $wcc386 (@($c32Flags) + @("-zm", "-dSND2LPT_USER_ONLY", "-fo=$ObjDir\tray_core.obj", "win\common\snd2lpt_core.c"))
     Run-Tool $wrc @("-r", "-bt=nt", "-iwin\common", "-iwin\drv", "-i$Watcom\h\nt",
                     "-fo=$ObjDir\tray.res", "win\tray\snd2tray.rc")
     Run-Tool $wlink @("@win\tray\snd2tray.lnk")

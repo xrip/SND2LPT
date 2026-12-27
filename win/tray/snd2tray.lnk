@@ -10,5 +10,4 @@ file build/win/obj/tray_status.obj
 file build/win/obj/tray_ini.obj
 file build/win/obj/tray_dlg.obj
 file build/win/obj/tray_core.obj
-file build/win/obj/tray_mpu.obj
 option resource=build/win/obj/tray.res

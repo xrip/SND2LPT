@@ -9,6 +9,18 @@ enum {
     ACK = 0xFE
 };
 
+#if defined(__WATCOMC__) && defined(__I86__)
+/* Keep the full result of MUL without linking a 32-bit runtime helper. */
+static uint32_t product(uint16_t a, uint16_t b);
+#pragma aux product = "mul dx" parm [ax] [dx] value [dx ax]
+#else
+static uint32_t product(uint16_t a, uint16_t b) { return (uint32_t)a * b; }
+#endif
+
+static void update_step(mpu401_t *m) {
+    m->step = product((uint16_t)m->tempo * m->timebase, m->relative);
+}
+
 static void reset(mpu401_t *m) {
     unsigned i;
     /* The DOS trap can have different stack and data selectors. */
@@ -19,6 +31,7 @@ static void reset(mpu401_t *m) {
     m->timebase = 120;
     m->interval = 60;
     m->counters = 0xFF;
+    update_step(m);
 }
 
 static void reply(mpu401_t *m, uint8_t byte) {
@@ -51,8 +64,8 @@ static uint8_t read_data(mpu401_t *m) {
 
 static void parameter(mpu401_t *m, uint8_t cmd, uint8_t data) {
     switch (cmd) {
-    case 0xE0: m->tempo = data; break;
-    case 0xE1: m->relative = data; break;
+    case 0xE0: m->tempo = data; update_step(m); break;
+    case 0xE1: m->relative = data; update_step(m); break;
     case 0xE7: m->interval = data < 4 ? 1 : data >> 2; break;
     case 0xEC: m->tracks = data; break;
     case 0xED: m->counters = data; break;
@@ -118,6 +131,7 @@ static void command(mpu401_t *m, uint8_t cmd, int host) {
         m->remaining = 0;
     } else if (cmd >= 0xC2 && cmd <= 0xC8) {
         m->timebase = (cmd & 15) * 24;
+        update_step(m);
     } else if ((cmd & 0xF0) == 0xE0) {
         m->parameter = cmd;
     } else {
@@ -134,7 +148,7 @@ static void command(mpu401_t *m, uint8_t cmd, int host) {
                 reply(m, cmd == 0xAC ? 0x15 : cmd == 0xAD ? 1 : cmd == 0xAF ? m->tempo : 0);
             }
             return;
-        case 0xB1: m->relative = 64; break;
+        case 0xB1: m->relative = 64; update_step(m); break;
         case 0xB8: case 0xB9:
             if (m->playing) silence(m);
             clear_tracks(m);
@@ -267,20 +281,12 @@ static void step(mpu401_t *m) {
     }
 }
 
-#if defined(__WATCOMC__) && defined(__I86__)
-/* Keep the full result of MUL without linking a 32-bit runtime helper. */
-static uint32_t product(uint16_t a, uint16_t b);
-#pragma aux product = "mul dx" parm [ax] [dx] value [dx ax]
-#else
-static uint32_t product(uint16_t a, uint16_t b) { return (uint32_t)a * b; }
-#endif
-
 static void tick(mpu401_t *m, uint16_t hz) {
     uint32_t period;
     if (!hz || (!m->playing && !m->clock)) return;
     /* Relative tempo 0x40 is unity. Preserve fractional ticks across interrupts. */
     period = product(hz, 60u * 64u);
-    m->phase += product((uint16_t)m->tempo * m->timebase, m->relative);
+    m->phase += m->step;
     while (m->phase >= period) {
         m->phase -= period;
         step(m);

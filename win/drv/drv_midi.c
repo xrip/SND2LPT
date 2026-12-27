@@ -135,19 +135,20 @@ DWORD CALLBACK _export modMessage(UINT uDeviceID, UINT uMessage, DWORD dwUser,
     }
 
     case MODM_RESET: {
-        /* All Sound Off / Reset Controllers on all 16 channels. */
+        /* All Sound Off / Reset Controllers on all 16 channels in one VxD call. */
         s2l_u8 ch;
-        s2l_u8 msg[3];
+        s2l_u8 buf[16 * 6];
+        s2l_u8 *p = buf;
         if (!g_midi_open) {
             return MMSYSERR_INVALHANDLE;
         }
         for (ch = 0u; ch < 16u; ch++) {
-            msg[0] = (s2l_u8)(0xB0u | ch);
-            msg[1] = 123u;
-            msg[2] = 0u;
-            if (!midi_send_raw(msg, 3u)) return MIDIERR_NOTREADY;
-            msg[1] = 121u;
-            if (!midi_send_raw(msg, 3u)) return MIDIERR_NOTREADY;
+            s2l_u8 cc = (s2l_u8)(0xB0u | ch);
+            *p++ = cc; *p++ = 123u; *p++ = 0u;
+            *p++ = cc; *p++ = 121u; *p++ = 0u;
+        }
+        if (!midi_send_raw(buf, (s2l_u16)sizeof(buf))) {
+            return MIDIERR_NOTREADY;
         }
         return MMSYSERR_NOERROR;
     }

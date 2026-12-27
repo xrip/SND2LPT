@@ -130,6 +130,9 @@ main:
         mov ax, [si + DEV_BASE]
 .use_port:
         mov [cfg_base_port], ax
+        xor bh, bh
+        add ax, bx
+        mov [cfg_end_port], ax
         mov ax, [si + DEV_DISP]
         mov [cfg_dispatch], ax
 

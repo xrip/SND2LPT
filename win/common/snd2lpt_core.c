@@ -2,19 +2,69 @@
 #include <stddef.h>
 #include "snd2lpt_core.h"
 
+#if defined(__WATCOMC__) && defined(__386__)
+static void fast_memset32(void *dst, s2l_u32 val, s2l_u32 len);
+#pragma aux fast_memset32 = \
+    "cld" \
+    "mov ah, al" \
+    "mov dx, ax" \
+    "shl eax, 16" \
+    "mov ax, dx" \
+    "mov edx, ecx" \
+    "shr ecx, 2" \
+    "rep stosd" \
+    "mov ecx, edx" \
+    "and ecx, 3" \
+    "rep stosb" \
+    parm [edi] [eax] [ecx] \
+    modify exact [eax ecx edx edi]
+
+static void fast_memcpy32(void *dst, const void *src, s2l_u32 len);
+#pragma aux fast_memcpy32 = \
+    "cld" \
+    "mov eax, ecx" \
+    "shr ecx, 2" \
+    "rep movsd" \
+    "mov ecx, eax" \
+    "and ecx, 3" \
+    "rep movsb" \
+    parm [edi] [esi] [ecx] \
+    modify exact [eax ecx esi edi]
+#endif
+
 void s2l_memset(void *dst, s2l_u8 val, s2l_u32 len) {
+#if defined(__WATCOMC__) && defined(__386__)
+    if (len) fast_memset32(dst, val, len);
+#else
     s2l_u8 *p = (s2l_u8 *)dst;
     while (len--) {
         *p++ = val;
     }
+#endif
 }
 
 void s2l_memcpy(void *dst, const void *src, s2l_u32 len) {
+#if defined(__WATCOMC__) && defined(__386__)
+    if (len) fast_memcpy32(dst, src, len);
+#elif defined(__WATCOMC__)
+    s2l_u8 *d = (s2l_u8 *)dst;
+    const s2l_u8 *s = (const s2l_u8 *)src;
+    while (len >= 2u) {
+        *(s2l_u16 *)d = *(const s2l_u16 *)s;
+        d += 2u;
+        s += 2u;
+        len -= 2u;
+    }
+    if (len) {
+        *d = *s;
+    }
+#else
     s2l_u8 *d = (s2l_u8 *)dst;
     const s2l_u8 *s = (const s2l_u8 *)src;
     while (len--) {
         *d++ = *s++;
     }
+#endif
 }
 
 void snd2lpt_config_defaults(snd2lpt_config_t *cfg) {
@@ -65,6 +115,44 @@ s2l_u16 snd2lpt_mode_port_count(s2l_u8 mode) {
     }
 }
 
+s2l_u8 snd2lpt_midi_short_len(s2l_u8 status) {
+    if (status < 0x80u) {
+        return 0u;
+    }
+    if (status < 0xC0u) {
+        return 3u;
+    }
+    if (status < 0xE0u) {
+        return 2u;
+    }
+    if (status < 0xF0u) {
+        return 3u;
+    }
+    switch (status) {
+    case 0xF1u:
+    case 0xF3u:
+        return 2u;
+    case 0xF2u:
+        return 3u;
+    default:
+        return 1u;
+    }
+}
+
+#ifndef SND2LPT_USER_ONLY
+
+#if defined(SND2LPT_VXD_RING0) && defined(__WATCOMC__) && defined(__386__)
+static void raw_outb(s2l_u16 port, s2l_u8 val);
+#pragma aux raw_outb = "out dx, al" parm [dx] [al] modify exact []
+static s2l_u8 raw_inb(s2l_u16 port);
+#pragma aux raw_inb = "in al, dx" parm [dx] value [al] modify exact [al]
+#define CORE_OUTB(c, port, val) raw_outb((port), (val))
+#define CORE_INB(c, port)       raw_inb((port))
+#else
+#define CORE_OUTB(c, port, val) (c)->io.outb((c)->io.ctx, (port), (val))
+#define CORE_INB(c, port)       (c)->io.inb((c)->io.ctx, (port))
+#endif
+
 void snd2lpt_core_reset_chips(snd2lpt_core_t *c) {
     c->opl_addr     = 0u;
     c->opl_status   = 0u;
@@ -109,7 +197,7 @@ void snd2lpt_park_ctrl(snd2lpt_core_t *c, s2l_u8 dev_id) {
     if (dev_id == SND2LPT_DEV_OPL2 || dev_id == SND2LPT_DEV_OPL3 || dev_id == SND2LPT_DEV_CMS ||
         dev_id == SND2LPT_DEV_SID  || dev_id == SND2LPT_DEV_AY ||
         dev_id == SND2LPT_DEV_STEREO || dev_id == SND2LPT_DEV_DSS) {
-        c->io.outb(c->io.ctx, (s2l_u16)(c->lpt_port + 2u), SND2LPT_CTRL_IDLE);
+        CORE_OUTB(c, (s2l_u16)(c->lpt_port + 2u), SND2LPT_CTRL_IDLE);
     }
 }
 
@@ -119,14 +207,14 @@ void snd2lpt_switch_begin(snd2lpt_core_t *c, s2l_u8 dev_id) {
     }
     c->switch_target = dev_id;
     c->switch_phase  = 1u;
-    c->io.outb(c->io.ctx, c->lpt_port, snd2lpt_pcvx_byte(dev_id));
-    c->io.outb(c->io.ctx, (s2l_u16)(c->lpt_port + 2u), SND2LPT_CTRL_SEND);
+    CORE_OUTB(c, c->lpt_port, snd2lpt_pcvx_byte(dev_id));
+    CORE_OUTB(c, (s2l_u16)(c->lpt_port + 2u), SND2LPT_CTRL_SEND);
 }
 
 int snd2lpt_switch_step(snd2lpt_core_t *c) {
     if (c->switch_phase == 1u) {
-        c->io.outb(c->io.ctx, c->lpt_port, 0x00u);
-        c->io.outb(c->io.ctx, (s2l_u16)(c->lpt_port + 2u), SND2LPT_CTRL_CLEAR);
+        CORE_OUTB(c, c->lpt_port, 0x00u);
+        CORE_OUTB(c, (s2l_u16)(c->lpt_port + 2u), SND2LPT_CTRL_CLEAR);
         c->switch_phase = 2u;
         return 1;
     }
@@ -143,8 +231,8 @@ int snd2lpt_switch_step(snd2lpt_core_t *c) {
 /* ---------------- DB25 pin test ---------------- */
 
 static void drive_pins(snd2lpt_core_t *c, s2l_u16 levels) {
-    c->io.outb(c->io.ctx, c->lpt_port, (s2l_u8)levels);
-    c->io.outb(c->io.ctx, (s2l_u16)(c->lpt_port + 2u), (s2l_u8)((levels >> 8) ^ SND2LPT_CTRL_CLEAR));
+    CORE_OUTB(c, c->lpt_port, (s2l_u8)levels);
+    CORE_OUTB(c, (s2l_u16)(c->lpt_port + 2u), (s2l_u8)((levels >> 8) ^ SND2LPT_CTRL_CLEAR));
 }
 
 static s2l_u16 pin_pattern(unsigned n) {
@@ -172,9 +260,9 @@ static s2l_u16 read_pins(snd2lpt_core_t *c, snd2lpt_pins_t *t, unsigned n) {
     for (i = 0; i < 16; ++i) {
         s2l_u8 status;
         data ^= 0xFFu;
-        c->io.outb(c->io.ctx, c->lpt_port, data);
-        for (delay = 0; delay < 32; ++delay) (void)c->io.inb(c->io.ctx, (s2l_u16)(c->lpt_port + 1));
-        status = c->io.inb(c->io.ctx, (s2l_u16)(c->lpt_port + 1)) ^ 0x80u;
+        CORE_OUTB(c, c->lpt_port, data);
+        for (delay = 0; delay < 32; ++delay) (void)CORE_INB(c, (s2l_u16)(c->lpt_port + 1));
+        status = CORE_INB(c, (s2l_u16)(c->lpt_port + 1)) ^ 0x80u;
         for (j = 0; j < 5; ++j) {
             if (status & bits[j]) echo[j] |= (s2l_u16)(1u << i);
         }
@@ -228,13 +316,13 @@ s2l_u16 snd2lpt_pin_step(snd2lpt_core_t *c, snd2lpt_pins_t *t) {
 static void lpt_write_pulse(snd2lpt_core_t *c, s2l_u8 data, s2l_u8 pre, s2l_u8 strobe) {
     s2l_u16 base = c->lpt_port;
     s2l_u16 ctrl = (s2l_u16)(base + 2u);
-    c->io.outb(c->io.ctx, base, data);
+    CORE_OUTB(c, base, data);
     if (pre != 0u) {
-        c->io.outb(c->io.ctx, ctrl, pre);
+        CORE_OUTB(c, ctrl, pre);
     }
-    c->io.outb(c->io.ctx, ctrl, strobe);
-    (void)c->io.inb(c->io.ctx, ctrl);
-    c->io.outb(c->io.ctx, ctrl, SND2LPT_CTRL_IDLE);
+    CORE_OUTB(c, ctrl, strobe);
+    (void)CORE_INB(c, ctrl);
+    CORE_OUTB(c, ctrl, SND2LPT_CTRL_IDLE);
 }
 
 /* OPL3 adds a second address port. Both data ports use the last selected register. */
@@ -276,17 +364,17 @@ s2l_u8 snd2lpt_io_tnd(snd2lpt_core_t *c, s2l_u16 off, int is_out, s2l_u8 val) {
     if (!is_out) {
         return 0xFFu;
     }
-    c->io.outb(c->io.ctx, base, val);
-    c->io.outb(c->io.ctx, ctrl, 0x08u); /* INIT=0, STROBE=1 */
-    (void)c->io.inb(c->io.ctx, ctrl);
-    c->io.outb(c->io.ctx, ctrl, 0x0Cu); /* INIT=1 rising edge */
+    CORE_OUTB(c, base, val);
+    CORE_OUTB(c, ctrl, 0x08u); /* INIT=0, STROBE=1 */
+    (void)CORE_INB(c, ctrl);
+    CORE_OUTB(c, ctrl, 0x0Cu); /* INIT=1 rising edge */
     for (n = 0u; n < 64u; n++) {
-        if ((c->io.inb(c->io.ctx, stat) & 0x40u) == 0u) {
+        if ((CORE_INB(c, stat) & 0x40u) == 0u) {
             break;
         }
     }
     for (n = 0u; n < 200u; n++) {
-        if ((c->io.inb(c->io.ctx, stat) & 0x40u) != 0u) {
+        if ((CORE_INB(c, stat) & 0x40u) != 0u) {
             break;
         }
     }
@@ -319,10 +407,10 @@ void snd2lpt_midi_send_raw_byte(snd2lpt_core_t *c, s2l_u8 byte, int is_cmd) {
     s2l_u16 base = c->lpt_port;
     s2l_u16 ctrl = (s2l_u16)(base + 2u);
     s2l_u8  bl   = is_cmd ? 0x00u : 0x01u;
-    c->io.outb(c->io.ctx, base, byte);
-    c->io.outb(c->io.ctx, ctrl, bl);
-    (void)c->io.inb(c->io.ctx, ctrl);
-    c->io.outb(c->io.ctx, ctrl, (s2l_u8)(bl | 0x04u));
+    CORE_OUTB(c, base, byte);
+    CORE_OUTB(c, ctrl, bl);
+    (void)CORE_INB(c, ctrl);
+    CORE_OUTB(c, ctrl, (s2l_u8)(bl | 0x04u));
 }
 
 void mpu401_send(mpu401_t *mpu, uint16_t word) {
@@ -486,30 +574,6 @@ void snd2lpt_midi_send_bytes(snd2lpt_core_t *c, const s2l_u8 *buf, s2l_u16 len) 
     }
 }
 
-s2l_u8 snd2lpt_midi_short_len(s2l_u8 status) {
-    if (status < 0x80u) {
-        return 0u;
-    }
-    if (status < 0xC0u) {
-        return 3u;
-    }
-    if (status < 0xE0u) {
-        return 2u;
-    }
-    if (status < 0xF0u) {
-        return 3u;
-    }
-    switch (status) {
-    case 0xF1u:
-    case 0xF3u:
-        return 2u;
-    case 0xF2u:
-        return 3u;
-    default:
-        return 1u;
-    }
-}
-
 void snd2lpt_midi_reset(snd2lpt_core_t *c) {
     mpu401_io(&c->mpu, MPU_INIT, 0);
     c->mpu.uart = 1u;
@@ -534,7 +598,9 @@ void snd2lpt_wave_set_out_rate(snd2lpt_wave_t *w, s2l_u32 out_rate) {
 
 void snd2lpt_wave_open(snd2lpt_wave_t *w, s2l_u32 sample_rate, s2l_u8 channels,
                        s2l_u8 bits_per_sample, s2l_u32 out_rate) {
+    s2l_u8 *ring = w->ring;
     s2l_memset(w, 0, sizeof(*w));
+    w->ring = ring;
     if (channels != 2u) {
         channels = 1u;
     }
@@ -569,15 +635,19 @@ s2l_u32 snd2lpt_wave_buffered(const snd2lpt_wave_t *w) {
 }
 
 s2l_u32 snd2lpt_wave_write(snd2lpt_wave_t *w, const s2l_u8 *data, s2l_u32 len) {
-    s2l_u32 free_bytes = SND2LPT_WAVE_RING_SIZE - (w->head - w->tail);
-    s2l_u32 count = (len < free_bytes) ? len : free_bytes;
-    s2l_u32 i;
+    s2l_u32 free_bytes, count, pos, first;
+    if (!w->ring) return 0u;
+    free_bytes = SND2LPT_WAVE_RING_SIZE - (w->head - w->tail);
+    count = (len < free_bytes) ? len : free_bytes;
     if (w->frame_bytes > 1u) {
-        count -= (count % w->frame_bytes);
+        count &= ~(s2l_u32)(w->frame_bytes - 1u);
     }
-    for (i = 0u; i < count; i++) {
-        w->ring[(w->head + i) & SND2LPT_WAVE_RING_MASK] = data[i];
-    }
+    if (!count) return 0u;
+    pos = w->head & SND2LPT_WAVE_RING_MASK;
+    first = SND2LPT_WAVE_RING_SIZE - pos;
+    if (first > count) first = count;
+    s2l_memcpy(w->ring + pos, data, first);
+    if (count > first) s2l_memcpy(w->ring, data + first, count - first);
     w->head += count;
     return count;
 }
@@ -589,18 +659,9 @@ static void wave_pop_one(snd2lpt_wave_t *w) {
         l = w->ring[t & SND2LPT_WAVE_RING_MASK];
         r = (w->channels == 2u) ? w->ring[(t + 1u) & SND2LPT_WAVE_RING_MASK] : l;
     } else {
-        s2l_u8 lo_l = w->ring[t & SND2LPT_WAVE_RING_MASK];
-        s2l_u8 hi_l = w->ring[(t + 1u) & SND2LPT_WAVE_RING_MASK];
-        l = (s2l_u8)(hi_l ^ 0x80u);
-        (void)lo_l;
-        if (w->channels == 2u) {
-            s2l_u8 lo_r = w->ring[(t + 2u) & SND2LPT_WAVE_RING_MASK];
-            s2l_u8 hi_r = w->ring[(t + 3u) & SND2LPT_WAVE_RING_MASK];
-            r = (s2l_u8)(hi_r ^ 0x80u);
-            (void)lo_r;
-        } else {
-            r = l;
-        }
+        l = (s2l_u8)(w->ring[(t + 1u) & SND2LPT_WAVE_RING_MASK] ^ 0x80u);
+        r = (w->channels == 2u)
+            ? (s2l_u8)(w->ring[(t + 3u) & SND2LPT_WAVE_RING_MASK] ^ 0x80u) : l;
     }
     w->cur_left   = l;
     w->cur_right  = r;
@@ -610,7 +671,7 @@ static void wave_pop_one(snd2lpt_wave_t *w) {
 }
 
 int snd2lpt_wave_next_frame(snd2lpt_wave_t *w, s2l_u8 *out_l, s2l_u8 *out_r) {
-    if (!w->playing || w->frame_bytes == 0u) {
+    if (!w->playing || !w->ring || w->frame_bytes == 0u) {
         *out_l = 0x80u;
         *out_r = 0x80u;
         return 0;
@@ -645,7 +706,7 @@ void snd2lpt_wave_tick_covox(snd2lpt_core_t *c) {
     s2l_u8 l, r;
     if (snd2lpt_wave_next_frame(&c->wave, &l, &r)) {
         s2l_u8 mono = (s2l_u8)(((s2l_u16)l + (s2l_u16)r) >> 1);
-        c->io.outb(c->io.ctx, c->lpt_port, mono);
+        CORE_OUTB(c, c->lpt_port, mono);
     }
 }
 
@@ -655,12 +716,12 @@ void snd2lpt_wave_tick_stereo(snd2lpt_core_t *c) {
         s2l_u16 base = c->lpt_port;
         s2l_u16 ctrl = (s2l_u16)(base + 2u);
         /* AUTOFEED rising edge latches left sample; STROBE rising edge latches right. */
-        c->io.outb(c->io.ctx, base, l);
-        c->io.outb(c->io.ctx, ctrl, 0x06u);
-        c->io.outb(c->io.ctx, ctrl, 0x04u);
-        c->io.outb(c->io.ctx, base, r);
-        c->io.outb(c->io.ctx, ctrl, 0x05u);
-        c->io.outb(c->io.ctx, ctrl, 0x04u);
+        CORE_OUTB(c, base, l);
+        CORE_OUTB(c, ctrl, 0x06u);
+        CORE_OUTB(c, ctrl, 0x04u);
+        CORE_OUTB(c, base, r);
+        CORE_OUTB(c, ctrl, 0x05u);
+        CORE_OUTB(c, ctrl, 0x04u);
     }
 }
 
@@ -671,15 +732,17 @@ void snd2lpt_wave_tick_dss(snd2lpt_core_t *c) {
     s2l_u8  i;
     for (i = 0u; i < 16u; i++) {
         s2l_u8 l, r;
-        if ((c->io.inb(c->io.ctx, stat) & 0x40u) != 0u) {
+        if ((CORE_INB(c, stat) & 0x40u) != 0u) {
             break;
         }
         if (!snd2lpt_wave_next_frame(&c->wave, &l, &r)) {
             break;
         }
-        c->io.outb(c->io.ctx, base, (s2l_u8)(((s2l_u16)l + (s2l_u16)r) >> 1));
+        CORE_OUTB(c, base, (s2l_u8)(((s2l_u16)l + (s2l_u16)r) >> 1));
         /* SELIN rising edge pushes one byte into the DSS FIFO. */
-        c->io.outb(c->io.ctx, ctrl, 0x0Cu);
-        c->io.outb(c->io.ctx, ctrl, 0x04u);
+        CORE_OUTB(c, ctrl, 0x0Cu);
+        CORE_OUTB(c, ctrl, 0x04u);
     }
 }
+
+#endif /* SND2LPT_USER_ONLY */

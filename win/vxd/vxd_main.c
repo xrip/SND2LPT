@@ -27,6 +27,8 @@ extern s2l_u32 vxd_inb(s2l_u32 port);
 extern void    vxd_outb(s2l_u32 port, s2l_u32 val);
 extern s2l_u32 vxd_pushf_cli(void);
 extern void    vxd_popf(s2l_u32 flags);
+extern void   *vxd_heap_alloc(s2l_u32 size);
+extern void    vxd_heap_free(void *ptr);
 
 #define probe_in vxd_inb
 #define probe_out vxd_outb
@@ -34,6 +36,9 @@ extern void    vxd_popf(s2l_u32 flags);
 
 #define MAX_REG_PORTS 72u /* Non-overlapping chip ranges, including SID ENT. */
 #define SWITCH_DELAY_MS 60u
+#define MIDI_PENDING_SIZE 32768u
+
+typedef s2l_u8 (*io_handler_fn)(snd2lpt_core_t *c, s2l_u16 off, int is_out, s2l_u8 val);
 
 static snd2lpt_core_t   g_core;
 static snd2lpt_config_t g_cfg;
@@ -43,8 +48,8 @@ static s2l_u16 g_vmm_ver;
 static s2l_u16 g_trapped_base;
 static s2l_u16 g_trapped_count;
 static s2l_u16 g_conflict_port;
-static s2l_u8  g_active_trap_mode;
 static s2l_u8  g_ent_trapped;
+static io_handler_fn g_active_io_fn;
 
 /* Win3.1 static registration table (Remove_IO_Handler does not exist below 4.0). */
 static s2l_u16 g_reg_ports[MAX_REG_PORTS];
@@ -62,9 +67,42 @@ static s2l_u8  g_wave_using_dss;
 static s2l_u8  g_wave_open;
 static s2l_u8  g_inited;
 
-/* A switch can overlap a 16 KiB bank M dump and its setup messages. */
-static s2l_u8  g_midi_pending[32768];
+/* Allocated only while a mode switch overlaps a SysEx bank M dump. */
+static s2l_u8 *g_midi_pending;
 static s2l_u16 g_midi_count;
+
+static s2l_u8 mpu_port(snd2lpt_core_t *c, s2l_u16 off, int out, s2l_u8 byte);
+
+static io_handler_fn handler_for_mode(s2l_u8 mode) {
+    switch (mode) {
+    case SND2LPT_DEV_OPL2:
+    case SND2LPT_DEV_OPL3:  return snd2lpt_io_opl2;
+    case SND2LPT_DEV_TND:   return snd2lpt_io_tnd;
+    case SND2LPT_DEV_CMS:   return snd2lpt_io_cms;
+    case SND2LPT_DEV_MT32:
+    case SND2LPT_DEV_CM32L:
+    case SND2LPT_DEV_MIDI:  return mpu_port;
+    case SND2LPT_DEV_SID:   return snd2lpt_io_sid;
+    case SND2LPT_DEV_AY:    return snd2lpt_io_ay;
+    default:                return 0;
+    }
+}
+
+static void free_midi_pending(void) {
+    if (g_midi_pending && !g_core.switch_phase && !g_midi_count) {
+        void *p = g_midi_pending;
+        g_midi_pending = 0;
+        vxd_heap_free(p);
+    }
+}
+
+static void free_wave_ring(void) {
+    if (g_core.wave.ring) {
+        void *p = g_core.wave.ring;
+        g_core.wave.ring = 0;
+        vxd_heap_free(p);
+    }
+}
 
 static void ring0_outb(void *ctx, s2l_u16 port, s2l_u8 val) {
     (void)ctx;
@@ -140,10 +178,10 @@ static void clear_active_traps(void) {
             vxd_disable_trapping(g_reg_ports[i]);
         }
     }
-    g_trapped_base     = 0u;
-    g_trapped_count    = 0u;
-    g_ent_trapped      = 0u;
-    g_active_trap_mode = SND2LPT_DEV_OFF;
+    g_trapped_base  = 0u;
+    g_trapped_count = 0u;
+    g_ent_trapped   = 0u;
+    g_active_io_fn  = 0;
 }
 
 /* Returns 0 on success, or conflicting port number on failure. */
@@ -206,9 +244,9 @@ static s2l_u16 apply_traps_for_mode(s2l_u8 mode) {
         g_conflict_port = conflict;
     }
 
-    g_trapped_base     = base;
-    g_trapped_count    = count;
-    g_active_trap_mode = mode;
+    g_trapped_base  = base;
+    g_trapped_count = count;
+    g_active_io_fn  = handler_for_mode(mode);
     return conflict;
 }
 
@@ -381,14 +419,14 @@ void vxd_mpu_timer(void) {
     mpu_schedule();
 }
 
-static s2l_u8 mpu_port(s2l_u16 off, int out, s2l_u8 byte) {
+static s2l_u8 mpu_port(snd2lpt_core_t *c, s2l_u16 off, int out, s2l_u8 byte) {
     s2l_u8 result;
     s2l_u32 f;
-    if (g_core.switch_phase || g_midi_count) return 0xFF;
+    if (c->switch_phase || g_midi_count) return 0xFF;
     if (out && off == 1) {
         if (byte == 0x3F) {
             mpu_stop();
-        } else if (byte == 0xFF || !g_core.mpu.uart) {
+        } else if (byte == 0xFF || !c->mpu.uart) {
             s2l_u32 vm = vxd_dos_vm();
             if (byte == 0xFF || vm != mpu_vm) {
                 mpu_stop();
@@ -400,7 +438,7 @@ static s2l_u8 mpu_port(s2l_u16 off, int out, s2l_u8 byte) {
     }
     if (!out && off == 0) mpu_signal(0);
     f = vxd_pushf_cli();
-    result = snd2lpt_io_midi(&g_core, off, out, byte);
+    result = snd2lpt_io_midi(c, off, out, byte);
     vxd_popf(f);
     mpu_schedule();
     return result;
@@ -437,7 +475,7 @@ void vxd_switch_timer(void) {
     }
 
     /* A new switch can take the queue between chunks. */
-    while (!g_core.switch_phase && pos < g_midi_count) {
+    while (!g_core.switch_phase && g_midi_pending && pos < g_midi_count) {
         s2l_u16 chunk = (s2l_u16)(g_midi_count - pos);
         if (chunk > SND2LPT_MIDI_MAX_CHUNK) chunk = SND2LPT_MIDI_MAX_CHUNK;
         snd2lpt_midi_send_bytes(&g_core, g_midi_pending + pos, chunk);
@@ -450,6 +488,7 @@ void vxd_switch_timer(void) {
         f = vxd_pushf_cli();
     }
     vxd_popf(f);
+    free_midi_pending();
 }
 
 static void start_mode_switch(s2l_u8 mode) {
@@ -605,7 +644,13 @@ void vxd_exit(void) {
         g_pins.phase = 0;
     }
     g_midi_count = 0u;
+    if (g_midi_pending) {
+        vxd_heap_free(g_midi_pending);
+        g_midi_pending = 0;
+    }
     wave_stop_hw();
+    free_wave_ring();
+    g_wave_open = 0u;
     if (g_switch_to) {
         vxd_cancel_timeout(g_switch_to);
         g_switch_to = 0u;
@@ -619,14 +664,8 @@ s2l_u32 vxd_io_dispatch(s2l_u32 port, s2l_u32 is_out, s2l_u32 val) {
     if (g_ent_trapped && p == SND2LPT_SID_ENT_PORT) {
         return snd2lpt_io_sid_ent((int)is_out, (s2l_u8)val);
     }
-    if (g_active_trap_mode >= SND2LPT_DEV_OPL2 && g_active_trap_mode < SND2LPT_DEV_COUNT) {
-        if (p >= g_trapped_base && p < (s2l_u16)(g_trapped_base + g_trapped_count)) {
-            if (midi_mode(g_active_trap_mode)) {
-                return mpu_port((s2l_u16)(p - g_trapped_base), (int)is_out, (s2l_u8)val);
-            }
-            return snd2lpt_io_dispatch(&g_core, g_active_trap_mode,
-                                       (s2l_u16)(p - g_trapped_base), (int)is_out, (s2l_u8)val);
-        }
+    if (g_active_io_fn && (s2l_u16)(p - g_trapped_base) < g_trapped_count) {
+        return g_active_io_fn(&g_core, (s2l_u16)(p - g_trapped_base), (int)is_out, (s2l_u8)val);
     }
     return 0xFFu;
 }
@@ -730,9 +769,12 @@ s2l_u32 vxd_handle_api(s2l_u32 fn, const void *in_buf, s2l_u32 in_len,
             if (target == SND2LPT_DEV_OFF) return SND2LPT_ERR_DISABLED;
             start_mode_switch(target);
         }
+        if ((g_core.switch_phase || g_midi_count) && !g_midi_pending) {
+            g_midi_pending = (s2l_u8 *)vxd_heap_alloc(MIDI_PENDING_SIZE);
+        }
         f = vxd_pushf_cli();
         if (g_core.switch_phase || g_midi_count) {
-            if (in_len > sizeof(g_midi_pending) - g_midi_count) {
+            if (!g_midi_pending || in_len > MIDI_PENDING_SIZE - g_midi_count) {
                 vxd_popf(f);
                 return SND2LPT_ERR_BUSY;
             }
@@ -742,6 +784,7 @@ s2l_u32 vxd_handle_api(s2l_u32 fn, const void *in_buf, s2l_u32 in_len,
             snd2lpt_midi_send_bytes(&g_core, (const s2l_u8 *)in_buf, (s2l_u16)in_len);
         }
         vxd_popf(f);
+        free_midi_pending();
         return SND2LPT_OK;
     }
 
@@ -755,6 +798,7 @@ s2l_u32 vxd_handle_api(s2l_u32 fn, const void *in_buf, s2l_u32 in_len,
             snd2lpt_midi_reset(&g_core);
         }
         vxd_popf(f);
+        free_midi_pending();
         return SND2LPT_OK;
     }
 
@@ -770,8 +814,14 @@ s2l_u32 vxd_handle_api(s2l_u32 fn, const void *in_buf, s2l_u32 in_len,
         if (!enabled(g_cfg.wave_dac_mode) || !(SND2LPT_WAVE_MASK & (1u << g_cfg.wave_dac_mode))) {
             return SND2LPT_ERR_DISABLED;
         }
+        if (g_cfg.active_mode != g_cfg.wave_dac_mode && !(g_cfg.flags & SND2LPT_FLAG_AUTO_WAVE)) {
+            return SND2LPT_ERR_DISABLED;
+        }
+        if (!g_core.wave.ring) {
+            g_core.wave.ring = (s2l_u8 *)vxd_heap_alloc(SND2LPT_WAVE_RING_SIZE);
+            if (!g_core.wave.ring) return SND2LPT_ERR_BUSY;
+        }
         if (g_cfg.active_mode != g_cfg.wave_dac_mode) {
-            if (!(g_cfg.flags & SND2LPT_FLAG_AUTO_WAVE)) return SND2LPT_ERR_DISABLED;
             start_mode_switch(g_cfg.wave_dac_mode);
         }
         out_rate = (g_cfg.wave_dac_mode == SND2LPT_WAVE_DSS)
@@ -823,6 +873,7 @@ s2l_u32 vxd_handle_api(s2l_u32 fn, const void *in_buf, s2l_u32 in_len,
             break;
         case SND2LPT_WCMD_PAUSE:
             g_core.wave.playing = 0u;
+            wave_stop_hw();
             break;
         case SND2LPT_WCMD_RESET:
             snd2lpt_wave_reset(&g_core.wave);
@@ -831,6 +882,7 @@ s2l_u32 vxd_handle_api(s2l_u32 fn, const void *in_buf, s2l_u32 in_len,
         case SND2LPT_WCMD_CLOSE:
             snd2lpt_wave_reset(&g_core.wave);
             wave_stop_hw();
+            free_wave_ring();
             g_wave_open = 0u;
             break;
         default:

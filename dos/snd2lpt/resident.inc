@@ -23,6 +23,7 @@ cfg_ent_mode:   db 0            ; 1 = also trap 0x200 -> 0xA5 (SID ENT)
 cfg_ent_handle: dw 0
 cfg_dispatch:   dw 0
 cfg_mpu:        db 0            ; The resident driver owns the INT 70h hook.
+cfg_end_port:   dw 0            ; cfg_base_port + cfg_port_cnt for QEMM checks.
 
 CFG_EMM_TYPE    equ cfg_emm_type   - cfg_block
 CFG_DEV_ID      equ cfg_dev_id     - cfg_block
@@ -124,12 +125,7 @@ qemm_entry:
 .check_main:
         cmp dx, [cs:cfg_base_port]
         jb qemm_chain
-        push ax
-        mov ax, [cs:cfg_base_port]
-        add al, [cs:cfg_port_cnt]
-        adc ah, 0
-        cmp dx, ax
-        pop ax
+        cmp dx, [cs:cfg_end_port]
         jae qemm_chain
         ; QEMM supplies the client's DS. Use our resident segment here only.
         push ds

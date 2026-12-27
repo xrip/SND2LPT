@@ -19,7 +19,7 @@ typedef struct snd2lpt_io_ops_tag {
 } snd2lpt_io_ops_t;
 
 typedef struct snd2lpt_wave_tag {
-    s2l_u8  ring[SND2LPT_WAVE_RING_SIZE];
+    s2l_u8 *ring;
     s2l_u32 head;
     s2l_u32 tail;
     s2l_u32 sample_rate;
