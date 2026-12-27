@@ -63,7 +63,6 @@ static s2l_u8  g_rtc_saved_a;
 static s2l_u8  g_rtc_saved_b;
 static s2l_u8  g_rtc_active;
 static s2l_u8  g_dss_active;
-static s2l_u8  g_wave_using_dss;
 static s2l_u8  g_wave_open;
 static s2l_u8  g_inited;
 
@@ -285,15 +284,11 @@ static void wave_stop_hw(void) {
         vxd_vtd_end_min(1u);
         g_dss_active = 0u;
     }
-    g_wave_using_dss = 0u;
 }
 
 static void wave_start_dss(void) {
-    g_wave_using_dss = 1u;
-    if (g_core.wave.out_rate != SND2LPT_DSS_RATE && g_core.wave.sample_rate != 0u) {
-        snd2lpt_wave_set_out_rate(&g_core.wave, SND2LPT_DSS_RATE);
-    }
     if (g_core.hw_mode != SND2LPT_DEV_DSS && g_core.switch_phase == 0u) {
+        snd2lpt_wave_set_out_rate(&g_core.wave, SND2LPT_DSS_RATE);
         snd2lpt_switch_begin(&g_core, SND2LPT_DEV_DSS);
         if (!g_switch_to) {
             g_switch_to = vxd_set_timeout(SWITCH_DELAY_MS, 0u);
@@ -307,7 +302,8 @@ static void wave_start_dss(void) {
 }
 
 static void wave_start_hw(void) {
-    if (g_cfg.wave_dac_mode == SND2LPT_WAVE_DSS) {
+    /* A pause releases the timer but leaves the board in DSS mode. */
+    if (g_core.switch_target == SND2LPT_DEV_DSS) {
         wave_start_dss();
         return;
     }
@@ -324,7 +320,6 @@ static void wave_start_hw(void) {
             vxd_popf(f);
             vxd_vpicd_unmask(g_rtc_irq);
             g_rtc_active = 1u;
-            g_wave_using_dss = 0u;
         } else if (enabled(SND2LPT_DEV_DSS)) {
             /* Fall back to DSS 7 kHz VTD timer when IRQ8 is unavailable. */
             wave_start_dss();
@@ -333,7 +328,7 @@ static void wave_start_hw(void) {
 }
 
 void vxd_rtc_tick(void) {
-    if (!g_core.wave.playing || g_wave_using_dss) {
+    if (!g_core.wave.playing || g_dss_active || g_core.switch_phase) {
         return;
     }
     if (g_cfg.wave_dac_mode == SND2LPT_WAVE_COVOX) {
@@ -423,6 +418,15 @@ static s2l_u8 mpu_port(snd2lpt_core_t *c, s2l_u16 off, int out, s2l_u8 byte) {
     s2l_u8 result;
     s2l_u32 f;
     if (c->switch_phase || g_midi_count) return 0xFF;
+    if (c->mpu.uart) {
+        if (!out && off == 1 && !c->mpu.count) return 0x80;
+        if (out && off == 0) {
+            f = vxd_pushf_cli();
+            snd2lpt_midi_send_raw_byte(c, byte, 0);
+            vxd_popf(f);
+            return 0xFF;
+        }
+    }
     if (out && off == 1) {
         if (byte == 0x3F) {
             mpu_stop();
@@ -474,6 +478,13 @@ void vxd_switch_timer(void) {
         return;
     }
 
+    /* IRQ8 can fail while the board switches to the requested DAC. */
+    if (g_dss_active && g_core.hw_mode != SND2LPT_DEV_DSS) {
+        vxd_popf(f);
+        wave_start_dss();
+        return;
+    }
+
     /* A new switch can take the queue between chunks. */
     while (!g_core.switch_phase && g_midi_pending && pos < g_midi_count) {
         s2l_u16 chunk = (s2l_u16)(g_midi_count - pos);
@@ -511,6 +522,7 @@ static void start_mode_switch(s2l_u8 mode) {
         g_core.hw_mode = SND2LPT_DEV_OFF;
         g_core.switch_phase = 0u;
         vxd_popf(f);
+        free_midi_pending();
         return;
     }
     apply_traps_for_mode(mode);
@@ -604,7 +616,7 @@ static void fill_status(snd2lpt_status_t *st, s2l_u32 *bytes_ret) {
     st->hw_mode           = g_core.hw_mode;
     st->switching         = (g_core.switch_phase != 0u) ? 1u : 0u;
     st->wave_active       = g_core.wave.playing;
-    st->wave_using_dss    = g_wave_using_dss;
+    st->wave_using_dss    = g_dss_active;
     st->trapped_base      = g_trapped_base;
     st->trapped_count     = g_trapped_count;
     st->conflict_port     = g_conflict_port;
@@ -821,7 +833,7 @@ s2l_u32 vxd_handle_api(s2l_u32 fn, const void *in_buf, s2l_u32 in_len,
             g_core.wave.ring = (s2l_u8 *)vxd_heap_alloc(SND2LPT_WAVE_RING_SIZE);
             if (!g_core.wave.ring) return SND2LPT_ERR_BUSY;
         }
-        if (g_cfg.active_mode != g_cfg.wave_dac_mode) {
+        if (g_cfg.active_mode != g_cfg.wave_dac_mode || g_core.switch_target != g_cfg.wave_dac_mode) {
             start_mode_switch(g_cfg.wave_dac_mode);
         }
         out_rate = (g_cfg.wave_dac_mode == SND2LPT_WAVE_DSS)

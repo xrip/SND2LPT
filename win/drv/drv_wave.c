@@ -227,6 +227,12 @@ DWORD CALLBACK _export wodMessage(UINT uDeviceID, UINT uMessage, DWORD dwUser,
         if (!hdr || !(hdr->dwFlags & WHDR_PREPARED)) {
             return WAVERR_UNPREPARED;
         }
+        if (!g_wave_paused && !g_wave_started && hdr->dwBufferLength != 0UL) {
+            if (vxd16_wave_ctrl(SND2LPT_WCMD_START, NULL) != SND2LPT_OK) {
+                return MMSYSERR_ERROR;
+            }
+            g_wave_started = TRUE;
+        }
         hdr->dwFlags &= ~WHDR_DONE;
         hdr->dwFlags |= WHDR_INQUEUE;
         hdr->lpNext   = NULL;
@@ -237,12 +243,6 @@ DWORD CALLBACK _export wodMessage(UINT uDeviceID, UINT uMessage, DWORD dwUser,
         }
         g_q_tail = hdr;
         wave_pump();
-        if (!g_wave_paused && !g_wave_started) {
-            if (vxd16_wave_ctrl(SND2LPT_WCMD_START, NULL) != SND2LPT_OK) {
-                return MMSYSERR_ERROR;
-            }
-            g_wave_started = TRUE;
-        }
         if (!g_wave_paused && g_q_head != NULL) {
             wave_start_timer();
         }
@@ -263,15 +263,14 @@ DWORD CALLBACK _export wodMessage(UINT uDeviceID, UINT uMessage, DWORD dwUser,
         if (!g_wave_open) {
             return MMSYSERR_INVALHANDLE;
         }
-        g_wave_paused = FALSE;
+        if (!g_wave_paused) return MMSYSERR_NOERROR;
         if (g_q_head != NULL || g_bytes_fed != 0UL) {
             if (vxd16_wave_ctrl(SND2LPT_WCMD_RESTART, NULL) != SND2LPT_OK) return MMSYSERR_ERROR;
             g_wave_started = TRUE;
-            wave_pump();
-            if (g_q_head != NULL) {
-                wave_start_timer();
-            }
         }
+        g_wave_paused = FALSE;
+        wave_pump();
+        if (g_q_head != NULL) wave_start_timer();
         return MMSYSERR_NOERROR;
 
     case WODM_RESET:
@@ -281,6 +280,7 @@ DWORD CALLBACK _export wodMessage(UINT uDeviceID, UINT uMessage, DWORD dwUser,
         wave_stop_timer();
         vxd16_wave_ctrl(SND2LPT_WCMD_RESET, NULL);
         wave_flush_queue();
+        g_bytes_fed = 0UL;
         g_wave_paused = FALSE;
         g_wave_started = FALSE;
         return MMSYSERR_NOERROR;

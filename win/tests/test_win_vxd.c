@@ -268,6 +268,14 @@ static void test_roland(void) {
     vxd_switch_timer(); vxd_switch_timer();
     assert(S.hw_mode == mode && S.word_cnt == 0);
 
+    assert(vxd_handle_api(SND2LPT_FN_SET_MODE, &mode, 1, NULL, 0, NULL) == SND2LPT_OK);
+    assert(vxd_handle_api(SND2LPT_FN_MIDI_WRITE, sysex, 8, NULL, 0, NULL) == SND2LPT_OK);
+    assert(g_midi_pending && g_midi_count == 8);
+    mode = SND2LPT_DEV_OFF;
+    assert(vxd_handle_api(SND2LPT_FN_SET_MODE, &mode, 1, NULL, 0, NULL) == SND2LPT_OK);
+    assert(!g_switch_to && !g_midi_count && !g_midi_pending);
+    mode = SND2LPT_DEV_MT32;
+
     /* No partial writes when the switch buffer is full. Reset cancels the dump. */
     assert(vxd_handle_api(SND2LPT_FN_SET_MODE, &mode, 1, NULL, 0, NULL) == SND2LPT_OK);
     for (i = 0; i < MIDI_PENDING_SIZE; i += SND2LPT_MIDI_MAX_CHUNK) {
@@ -413,10 +421,23 @@ static void test_auto_midi_queue_and_rp2040_words(void) {
     printf("PASS auto-MIDI queue & all 7 synth RP2040 wire words\n");
 }
 
-static void test_wave_irq8_and_dss_fallback(void) {
+static s2l_u32 wave_ctrl(s2l_u8 cmd) {
+    return vxd_handle_api(SND2LPT_FN_WAVE_CTRL, &cmd, 1, NULL, 0, NULL);
+}
+
+static s2l_u32 start_stereo_wave(void) {
     snd2lpt_wave_open_t wo = { 8192, 2, 8, 0 };
-    snd2lpt_wave_write_t ww;
-    s2l_u8 cmd;
+    snd2lpt_wave_write_t ww = { 4, 0, { 0x11, 0xEE, 0x22, 0xDD } };
+    s2l_u32 rc;
+    assert(vxd_handle_api(SND2LPT_FN_WAVE_OPEN, &wo, sizeof(wo), NULL, 0, NULL) == SND2LPT_OK);
+    rc = wave_ctrl(SND2LPT_WCMD_START);
+    if (rc == SND2LPT_OK) {
+        assert(vxd_handle_api(SND2LPT_FN_WAVE_WRITE, &ww, 8, NULL, 0, NULL) == SND2LPT_OK);
+    }
+    return rc;
+}
+
+static void test_wave_irq8_and_dss_fallback(void) {
     snd2lpt_config_t cfg;
     snd2lpt_status_t st;
 
@@ -429,38 +450,47 @@ static void test_wave_irq8_and_dss_fallback(void) {
     S.stereo_l_cnt = 0; /* Discard silent park edge from PCVX clear -> idle. */
     S.stereo_r_cnt = 0;
 
-    assert(vxd_handle_api(SND2LPT_FN_WAVE_OPEN, &wo, sizeof(wo), NULL, 0, NULL) == SND2LPT_OK);
-    ww.length = 4; ww.data[0] = 0x11; ww.data[1] = 0xEE; ww.data[2] = 0x22; ww.data[3] = 0xDD;
-    assert(vxd_handle_api(SND2LPT_FN_WAVE_WRITE, &ww, 8, NULL, 0, NULL) == SND2LPT_OK);
-    cmd = SND2LPT_WCMD_START;
-    assert(vxd_handle_api(SND2LPT_FN_WAVE_CTRL, &cmd, 1, NULL, 0, NULL) == SND2LPT_OK);
+    assert(start_stereo_wave() == SND2LPT_OK);
     assert(S.irq8_active == 1 && S.dss_timer_active == 0);
     vxd_rtc_tick();
     vxd_rtc_tick();
     assert(S.stereo_l_cnt == 2 && S.stereo_l[0] == 0x11 && S.stereo_l[1] == 0x22);
     assert(S.stereo_r_cnt == 2 && S.stereo_r[0] == 0xEE && S.stereo_r[1] == 0xDD);
-    cmd = SND2LPT_WCMD_PAUSE;
-    assert(vxd_handle_api(SND2LPT_FN_WAVE_CTRL, &cmd, 1, NULL, 0, NULL) == SND2LPT_OK);
+    assert(wave_ctrl(SND2LPT_WCMD_PAUSE) == SND2LPT_OK);
     assert(S.irq8_active == 0 && !g_core.wave.playing);
-    cmd = SND2LPT_WCMD_RESTART;
-    assert(vxd_handle_api(SND2LPT_FN_WAVE_CTRL, &cmd, 1, NULL, 0, NULL) == SND2LPT_OK);
+    assert(wave_ctrl(SND2LPT_WCMD_RESTART) == SND2LPT_OK);
     assert(S.irq8_active == 1 && g_core.wave.playing);
-    cmd = SND2LPT_WCMD_CLOSE;
-    vxd_handle_api(SND2LPT_FN_WAVE_CTRL, &cmd, 1, NULL, 0, NULL);
+    assert(wave_ctrl(SND2LPT_WCMD_CLOSE) == SND2LPT_OK);
     assert(S.irq8_active == 0 && !g_core.wave.ring);
 
     /* Simulate IRQ8 unavailable -> automatic fallback to DSS 7 kHz VTD timer. */
     S.irq8_fail = 1;
-    assert(vxd_handle_api(SND2LPT_FN_WAVE_OPEN, &wo, sizeof(wo), NULL, 0, NULL) == SND2LPT_OK);
-    vxd_handle_api(SND2LPT_FN_WAVE_WRITE, &ww, 8, NULL, 0, NULL);
-    cmd = SND2LPT_WCMD_START;
-    vxd_handle_api(SND2LPT_FN_WAVE_CTRL, &cmd, 1, NULL, 0, NULL);
+    assert(start_stereo_wave() == SND2LPT_OK);
     assert(S.dss_timer_active == 1);
     vxd_switch_timer(); vxd_switch_timer(); /* Finish fallback switch to DSS. */
+    assert(wave_ctrl(SND2LPT_WCMD_PAUSE) == SND2LPT_OK);
+    S.irq8_fail = 0;
+    assert(wave_ctrl(SND2LPT_WCMD_RESTART) == SND2LPT_OK);
+    assert(S.dss_timer_active && !S.irq8_active && g_core.wave.out_rate == SND2LPT_DSS_RATE);
     vxd_dss_timer();
     assert(S.hw_mode == SND2LPT_DEV_DSS && S.dss_cnt >= 1);
+    assert(wave_ctrl(SND2LPT_WCMD_CLOSE) == SND2LPT_OK);
+
+    /* IRQ8 becomes available before the board finishes the switch to stereo. */
+    S.irq8_fail = 1;
+    assert(start_stereo_wave() == SND2LPT_OK);
+    assert(wave_ctrl(SND2LPT_WCMD_PAUSE) == SND2LPT_OK);
+    S.irq8_fail = 0;
+    assert(wave_ctrl(SND2LPT_WCMD_RESTART) == SND2LPT_OK);
+    assert(S.irq8_active && g_core.wave.out_rate == SND2LPT_RTC_8192);
+    vxd_rtc_tick();
+    assert(g_core.switch_phase && snd2lpt_wave_buffered(&g_core.wave) == 4u);
+    vxd_switch_timer(); vxd_switch_timer();
+    vxd_rtc_tick();
+    assert(S.hw_mode == SND2LPT_DEV_STEREO && snd2lpt_wave_buffered(&g_core.wave) == 2u);
     vxd_exit();
     assert(S.dss_timer_active == 0);
+
     /* A disabled DSS mode cannot serve as the IRQ8 fallback. */
     reset_sim(0x0400);
     S.irq8_fail = 1;
@@ -469,11 +499,9 @@ static void test_wave_irq8_and_dss_fallback(void) {
     cfg.enabled_mask &= (s2l_u16)~(1u << SND2LPT_DEV_DSS);
     assert(vxd_handle_api(SND2LPT_FN_SET_CONFIG, &cfg, sizeof(cfg), NULL, 0, NULL) == SND2LPT_OK);
     vxd_switch_timer(); vxd_switch_timer();
-    assert(vxd_handle_api(SND2LPT_FN_WAVE_OPEN, &wo, sizeof(wo), NULL, 0, NULL) == SND2LPT_OK);
-    assert(vxd_handle_api(SND2LPT_FN_WAVE_CTRL, &cmd, 1, NULL, 0, NULL) == SND2LPT_ERR_BUSY);
+    assert(start_stereo_wave() == SND2LPT_ERR_BUSY);
     assert(!g_core.wave.playing && !S.dss_timer_active && S.hw_mode == SND2LPT_DEV_STEREO);
-    cmd = SND2LPT_WCMD_CLOSE;
-    assert(vxd_handle_api(SND2LPT_FN_WAVE_CTRL, &cmd, 1, NULL, 0, NULL) == SND2LPT_OK);
+    assert(wave_ctrl(SND2LPT_WCMD_CLOSE) == SND2LPT_OK);
     printf("PASS wave IRQ8 stereo & DSS fallback\n");
 }
 
@@ -527,8 +555,13 @@ static void test_intelligent(s2l_u16 version, s2l_u8 mode, int busy) {
     assert(!mpu_timing && !mpu_to && !S.pending && !S.irq9_active);
     mpu_cmd(0x95);
     assert(mpu_timing);
-    mpu_cmd(0x3F);
+    vxd_io_dispatch(0x331, 1, 0x3F);
     assert(!mpu_timing && !S.irq9_active);
+    vxd_io_dispatch(0x330, 1, 0xF8);
+    assert(vxd_io_dispatch(0x331, 0, 0) == 0);
+    assert(vxd_io_dispatch(0x330, 0, 0) == 0xFE);
+    assert(vxd_io_dispatch(0x331, 0, 0) == 0x80);
+    assert(S.word_cnt > 0 && S.words[S.word_cnt - 1] == 0xF8);
     mpu_cmd(0xFF);
     mpu_cmd(0x95);
     start_mode_switch(SND2LPT_DEV_OPL2);
