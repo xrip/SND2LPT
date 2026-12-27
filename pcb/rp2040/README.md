@@ -2,7 +2,7 @@
 
 English · [Русский](README.ru.md)
 
-[KiCad project](SND2LPT-RP2040.kicad_pro) · [Schematic](SND2LPT-RP2040.kicad_sch) · [PCB](SND2LPT-RP2040.kicad_pcb)
+[KiCad project](SND2LPT-RP2040.kicad_pro) · [Schematic](SND2LPT-RP2040.kicad_sch) · [PCB](SND2LPT-RP2040.kicad_pcb) · [DIY wiring without a PCB](../README.md#rp2040)
 
 ![RP2040 board, top side](board.png)
 

@@ -1,0 +1,161 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 1816" width="1120" height="1816" role="img" aria-labelledby="title desc">
+  <title id="title">SND2LPT · YD-RP2040 wiring</title>
+  <desc id="desc">A male DB25 plug from the solder side and a YD-RP2040 module with USB-C at the top. Match the circles by number. Use one output, I2S or stereo PWM.</desc>
+  <style>
+    text {font-family:"Segoe UI",Arial,sans-serif;font-weight:600;font-size:20px;fill:#142d43}
+    .brand {font-size:34px;font-weight:800;fill:#7de4c6} .model {font-size:30px;font-weight:700;fill:white}
+    .heading {font-size:25px;font-weight:700} .note {font-size:19px;fill:#41596e}
+    .data {color:#006aa5} .ctrl {color:#6147ae} .status {color:#a04808} .gnd {color:#415567}
+    .power {color:#c22c44} .audio {color:#007564} .unused {color:#65788b} .ink {color:#142d43}
+    .net {font-size:17px;font-weight:700;fill:currentColor} .signal {font-size:21px;font-weight:700;fill:currentColor}
+    .number {fill:white;font-size:22px;font-weight:700} .num {font-size:20px;font-weight:700}
+    .pin {font-size:19px;fill:white} .small {font-size:18px} .badge {fill:currentColor}
+    .wire {fill:none;stroke:currentColor;stroke-width:3;stroke-linejoin:round;stroke-linecap:round}
+  </style>
+<rect x="0" y="0" width="1120" height="1816" rx="0" fill="#f2f6f9"/>
+<rect x="0" y="0" width="1120" height="76" rx="0" fill="#142d43"/>
+<text x="35" y="50" class="brand" text-anchor="start">SND2LPT</text>
+<text x="1084" y="49" class="model" text-anchor="end">YD-RP2040   /   USB-C</text>
+<g id="DB25">
+<rect x="20" y="92" width="1080" height="253" rx="16" fill="#fff"/>
+<text x="44" y="129" class="heading" text-anchor="start">DB25  /  Male plug  ·  Solder side</text>
+<text x="1077" y="128" class="note" text-anchor="end">Pin 1 is at the upper right.</text>
+<rect x="48" y="175" width="1024" height="128" rx="22" fill="#dae4ea" stroke="#8fa4b4" stroke-width="2"/>
+<circle cx="92" cy="239" r="22" fill="#90a4b2"/><circle cx="92" cy="239" r="17" fill="white"/>
+<circle cx="1028" cy="239" r="22" fill="#90a4b2"/><circle cx="1028" cy="239" r="17" fill="white"/>
+<path d="M164 180H956Q982 180 975 205L956 276Q951 298 931 298H189Q169 298 164 276L145 205Q138 180 164 180Z" fill="white" stroke="#869bab" stroke-width="3"/>
+  <g id="J1-1" class="ctrl"><circle cx="932" cy="210" r="22" class="badge"/><text x="932" y="218" class="number" text-anchor="middle">1</text><text x="932" y="165" class="net" text-anchor="middle">STB</text></g>
+  <g id="J1-2" class="data"><circle cx="870" cy="210" r="22" class="badge"/><text x="870" y="218" class="number" text-anchor="middle">2</text><text x="870" y="165" class="net" text-anchor="middle">D0</text></g>
+  <g id="J1-3" class="data"><circle cx="808" cy="210" r="22" class="badge"/><text x="808" y="218" class="number" text-anchor="middle">3</text><text x="808" y="165" class="net" text-anchor="middle">D1</text></g>
+  <g id="J1-4" class="data"><circle cx="746" cy="210" r="22" class="badge"/><text x="746" y="218" class="number" text-anchor="middle">4</text><text x="746" y="165" class="net" text-anchor="middle">D2</text></g>
+  <g id="J1-5" class="data"><circle cx="684" cy="210" r="22" class="badge"/><text x="684" y="218" class="number" text-anchor="middle">5</text><text x="684" y="165" class="net" text-anchor="middle">D3</text></g>
+  <g id="J1-6" class="data"><circle cx="622" cy="210" r="22" class="badge"/><text x="622" y="218" class="number" text-anchor="middle">6</text><text x="622" y="165" class="net" text-anchor="middle">D4</text></g>
+  <g id="J1-7" class="data"><circle cx="560" cy="210" r="22" class="badge"/><text x="560" y="218" class="number" text-anchor="middle">7</text><text x="560" y="165" class="net" text-anchor="middle">D5</text></g>
+  <g id="J1-8" class="data"><circle cx="498" cy="210" r="22" class="badge"/><text x="498" y="218" class="number" text-anchor="middle">8</text><text x="498" y="165" class="net" text-anchor="middle">D6</text></g>
+  <g id="J1-9" class="data"><circle cx="436" cy="210" r="22" class="badge"/><text x="436" y="218" class="number" text-anchor="middle">9</text><text x="436" y="165" class="net" text-anchor="middle">D7</text></g>
+  <g id="J1-10" class="status"><circle cx="374" cy="210" r="22" class="badge"/><text x="374" y="218" class="number" text-anchor="middle">10</text><text x="374" y="165" class="net" text-anchor="middle">ACK</text></g>
+  <g id="J1-11" class="status"><circle cx="312" cy="210" r="22" class="badge"/><text x="312" y="218" class="number" text-anchor="middle">11</text><text x="312" y="165" class="net" text-anchor="middle">BUSY</text></g>
+  <g id="J1-12" class="status"><circle cx="250" cy="210" r="22" class="badge"/><text x="250" y="218" class="number" text-anchor="middle">12</text><text x="250" y="165" class="net" text-anchor="middle">PE</text></g>
+  <g id="J1-13" class="status"><circle cx="188" cy="210" r="22" class="badge"/><text x="188" y="218" class="number" text-anchor="middle">13</text><text x="188" y="165" class="net" text-anchor="middle">SEL</text></g>
+  <g id="J1-14" class="ctrl"><circle cx="901" cy="268" r="22" class="badge"/><text x="901" y="276" class="number" text-anchor="middle">14</text><text x="901" y="327" class="net" text-anchor="middle">AFD</text></g>
+  <g id="J1-15" class="status"><circle cx="839" cy="268" r="22" class="badge"/><text x="839" y="276" class="number" text-anchor="middle">15</text><text x="839" y="327" class="net" text-anchor="middle">ERR</text></g>
+  <g id="J1-16" class="ctrl"><circle cx="777" cy="268" r="22" class="badge"/><text x="777" y="276" class="number" text-anchor="middle">16</text><text x="777" y="327" class="net" text-anchor="middle">INIT</text></g>
+  <g id="J1-17" class="ctrl"><circle cx="715" cy="268" r="22" class="badge"/><text x="715" y="276" class="number" text-anchor="middle">17</text><text x="715" y="327" class="net" text-anchor="middle">SELIN</text></g>
+  <g id="J1-18" class="gnd"><circle cx="653" cy="268" r="22" class="badge"/><text x="653" y="276" class="number" text-anchor="middle">18</text><text x="653" y="327" class="net" text-anchor="middle">GND</text></g>
+  <g id="J1-19" class="gnd"><circle cx="591" cy="268" r="22" class="badge"/><text x="591" y="276" class="number" text-anchor="middle">19</text><text x="591" y="327" class="net" text-anchor="middle">GND</text></g>
+  <g id="J1-20" class="gnd"><circle cx="529" cy="268" r="22" class="badge"/><text x="529" y="276" class="number" text-anchor="middle">20</text><text x="529" y="327" class="net" text-anchor="middle">GND</text></g>
+  <g id="J1-21" class="gnd"><circle cx="467" cy="268" r="22" class="badge"/><text x="467" y="276" class="number" text-anchor="middle">21</text><text x="467" y="327" class="net" text-anchor="middle">GND</text></g>
+  <g id="J1-22" class="gnd"><circle cx="405" cy="268" r="22" class="badge"/><text x="405" y="276" class="number" text-anchor="middle">22</text><text x="405" y="327" class="net" text-anchor="middle">GND</text></g>
+  <g id="J1-23" class="gnd"><circle cx="343" cy="268" r="22" class="badge"/><text x="343" y="276" class="number" text-anchor="middle">23</text><text x="343" y="327" class="net" text-anchor="middle">GND</text></g>
+  <g id="J1-24" class="gnd"><circle cx="281" cy="268" r="22" class="badge"/><text x="281" y="276" class="number" text-anchor="middle">24</text><text x="281" y="327" class="net" text-anchor="middle">GND</text></g>
+  <g id="J1-25" class="gnd"><circle cx="219" cy="268" r="22" class="badge"/><text x="219" y="276" class="number" text-anchor="middle">25</text><text x="219" y="327" class="net" text-anchor="middle">GND</text></g>
+</g>
+<g id="YD-RP2040">
+<rect x="20" y="360" width="1080" height="985" rx="16" fill="#fff"/>
+<text x="44" y="402" class="heading" text-anchor="start">YD-RP2040  /  Component side</text>
+<text x="1077" y="400" class="note" text-anchor="end">Grey pads = header pins   ·   Circles = DB25 contacts</text>
+<rect x="426" y="451" width="268" height="856" rx="18" fill="#142d43"/>
+<rect x="512" y="423" width="96" height="50" rx="8" fill="#ccdae4"/>
+<text x="560" y="455" class="num" text-anchor="middle">USB-C</text>
+<circle cx="442" cy="465" r="6" fill="#7de4c6"/>
+<rect x="508" y="814" width="104" height="104" rx="8" fill="#203e53" stroke="#537184" stroke-width="2"/>
+<text x="560" y="874" class="pin" text-anchor="middle">RP2040</text>
+  <g id="U1-1" class="unused" data-net="NC"><rect x="377" y="464" width="46" height="32" rx="4" fill="#ccdae4"/><text x="400" y="487" class="num" text-anchor="middle">1</text><text x="451" y="487" class="pin" text-anchor="start">GP0</text><text x="351" y="486" class="net" text-anchor="end">NC</text></g>
+  <g id="U1-2" class="data" data-net="D0"><rect x="377" y="506" width="46" height="32" rx="4" fill="#ccdae4"/><text x="400" y="529" class="num" text-anchor="middle">2</text><text x="451" y="529" class="pin" text-anchor="start">GP1</text><path d="M94 522H149M301 522H375" class="wire data"/><circle cx="75" cy="522" r="19" class="badge"/><text x="75" y="529" class="number" text-anchor="middle">2</text><text x="225" y="529" class="signal" text-anchor="middle">D0</text></g>
+  <g id="U1-3" class="gnd" data-net="GND"><rect x="377" y="548" width="46" height="32" rx="4" fill="#ccdae4"/><text x="400" y="571" class="num" text-anchor="middle">3</text><text x="451" y="571" class="pin" text-anchor="start">GND</text><path d="M376 564H330" class="wire gnd"/><path d="M330 564v9m-15 0h30m-24 7h18m-12 7h6" class="wire gnd"/></g>
+  <g id="U1-4" class="data" data-net="D1"><rect x="377" y="590" width="46" height="32" rx="4" fill="#ccdae4"/><text x="400" y="613" class="num" text-anchor="middle">4</text><text x="451" y="613" class="pin" text-anchor="start">GP2</text><path d="M94 606H149M301 606H375" class="wire data"/><circle cx="75" cy="606" r="19" class="badge"/><text x="75" y="613" class="number" text-anchor="middle">3</text><text x="225" y="613" class="signal" text-anchor="middle">D1</text></g>
+  <g id="U1-5" class="data" data-net="D2"><rect x="377" y="632" width="46" height="32" rx="4" fill="#ccdae4"/><text x="400" y="655" class="num" text-anchor="middle">5</text><text x="451" y="655" class="pin" text-anchor="start">GP3</text><path d="M94 648H149M301 648H375" class="wire data"/><circle cx="75" cy="648" r="19" class="badge"/><text x="75" y="655" class="number" text-anchor="middle">4</text><text x="225" y="655" class="signal" text-anchor="middle">D2</text></g>
+  <g id="U1-6" class="data" data-net="D3"><rect x="377" y="674" width="46" height="32" rx="4" fill="#ccdae4"/><text x="400" y="697" class="num" text-anchor="middle">6</text><text x="451" y="697" class="pin" text-anchor="start">GP4</text><path d="M94 690H149M301 690H375" class="wire data"/><circle cx="75" cy="690" r="19" class="badge"/><text x="75" y="697" class="number" text-anchor="middle">5</text><text x="225" y="697" class="signal" text-anchor="middle">D3</text></g>
+  <g id="U1-7" class="data" data-net="D4"><rect x="377" y="716" width="46" height="32" rx="4" fill="#ccdae4"/><text x="400" y="739" class="num" text-anchor="middle">7</text><text x="451" y="739" class="pin" text-anchor="start">GP5</text><path d="M94 732H149M301 732H375" class="wire data"/><circle cx="75" cy="732" r="19" class="badge"/><text x="75" y="739" class="number" text-anchor="middle">6</text><text x="225" y="739" class="signal" text-anchor="middle">D4</text></g>
+  <g id="U1-8" class="gnd" data-net="GND"><rect x="377" y="758" width="46" height="32" rx="4" fill="#ccdae4"/><text x="400" y="781" class="num" text-anchor="middle">8</text><text x="451" y="781" class="pin" text-anchor="start">GND</text><path d="M376 774H330" class="wire gnd"/><path d="M330 774v9m-15 0h30m-24 7h18m-12 7h6" class="wire gnd"/></g>
+  <g id="U1-9" class="data" data-net="D5"><rect x="377" y="800" width="46" height="32" rx="4" fill="#ccdae4"/><text x="400" y="823" class="num" text-anchor="middle">9</text><text x="451" y="823" class="pin" text-anchor="start">GP6</text><path d="M94 816H149M301 816H375" class="wire data"/><circle cx="75" cy="816" r="19" class="badge"/><text x="75" y="823" class="number" text-anchor="middle">7</text><text x="225" y="823" class="signal" text-anchor="middle">D5</text></g>
+  <g id="U1-10" class="data" data-net="D6"><rect x="377" y="842" width="46" height="32" rx="4" fill="#ccdae4"/><text x="400" y="865" class="num" text-anchor="middle">10</text><text x="451" y="865" class="pin" text-anchor="start">GP7</text><path d="M94 858H149M301 858H375" class="wire data"/><circle cx="75" cy="858" r="19" class="badge"/><text x="75" y="865" class="number" text-anchor="middle">8</text><text x="225" y="865" class="signal" text-anchor="middle">D6</text></g>
+  <g id="U1-11" class="data" data-net="D7"><rect x="377" y="884" width="46" height="32" rx="4" fill="#ccdae4"/><text x="400" y="907" class="num" text-anchor="middle">11</text><text x="451" y="907" class="pin" text-anchor="start">GP8</text><path d="M94 900H149M301 900H375" class="wire data"/><circle cx="75" cy="900" r="19" class="badge"/><text x="75" y="907" class="number" text-anchor="middle">9</text><text x="225" y="907" class="signal" text-anchor="middle">D7</text></g>
+  <g id="U1-12" class="ctrl" data-net="STROBE"><rect x="377" y="926" width="46" height="32" rx="4" fill="#ccdae4"/><text x="400" y="949" class="num" text-anchor="middle">12</text><text x="451" y="949" class="pin" text-anchor="start">GP9</text><path d="M94 942H149M301 942H375" class="wire ctrl"/><circle cx="75" cy="942" r="19" class="badge"/><text x="75" y="949" class="number" text-anchor="middle">1</text><text x="225" y="949" class="signal" text-anchor="middle">STROBE</text></g>
+  <g id="U1-13" class="gnd" data-net="GND"><rect x="377" y="968" width="46" height="32" rx="4" fill="#ccdae4"/><text x="400" y="991" class="num" text-anchor="middle">13</text><text x="451" y="991" class="pin" text-anchor="start">GND</text><path d="M376 984H330" class="wire gnd"/><path d="M330 984v9m-15 0h30m-24 7h18m-12 7h6" class="wire gnd"/></g>
+  <g id="U1-14" class="ctrl" data-net="AUTOFEED"><rect x="377" y="1010" width="46" height="32" rx="4" fill="#ccdae4"/><text x="400" y="1033" class="num" text-anchor="middle">14</text><text x="451" y="1033" class="pin" text-anchor="start">GP10</text><path d="M94 1026H149M301 1026H375" class="wire ctrl"/><circle cx="75" cy="1026" r="19" class="badge"/><text x="75" y="1033" class="number" text-anchor="middle">14</text><text x="225" y="1033" class="signal" text-anchor="middle">AUTOFEED</text></g>
+  <g id="U1-15" class="ctrl" data-net="INIT"><rect x="377" y="1052" width="46" height="32" rx="4" fill="#ccdae4"/><text x="400" y="1075" class="num" text-anchor="middle">15</text><text x="451" y="1075" class="pin" text-anchor="start">GP11</text><path d="M94 1068H149M301 1068H375" class="wire ctrl"/><circle cx="75" cy="1068" r="19" class="badge"/><text x="75" y="1075" class="number" text-anchor="middle">16</text><text x="225" y="1075" class="signal" text-anchor="middle">INIT</text></g>
+  <g id="U1-16" class="ctrl" data-net="SELIN"><rect x="377" y="1094" width="46" height="32" rx="4" fill="#ccdae4"/><text x="400" y="1117" class="num" text-anchor="middle">16</text><text x="451" y="1117" class="pin" text-anchor="start">GP12</text><path d="M94 1110H149M301 1110H375" class="wire ctrl"/><circle cx="75" cy="1110" r="19" class="badge"/><text x="75" y="1117" class="number" text-anchor="middle">17</text><text x="225" y="1117" class="signal" text-anchor="middle">SELIN</text></g>
+  <g id="U1-17" class="status" data-net="ERROR"><rect x="377" y="1136" width="46" height="32" rx="4" fill="#ccdae4"/><text x="400" y="1159" class="num" text-anchor="middle">17</text><text x="451" y="1159" class="pin" text-anchor="start">GP13</text><path d="M94 1152H149M301 1152H375" class="wire status"/><circle cx="75" cy="1152" r="19" class="badge"/><text x="75" y="1159" class="number" text-anchor="middle">15</text><text x="225" y="1159" class="signal" text-anchor="middle">ERROR</text></g>
+  <g id="U1-18" class="gnd" data-net="GND"><rect x="377" y="1178" width="46" height="32" rx="4" fill="#ccdae4"/><text x="400" y="1201" class="num" text-anchor="middle">18</text><text x="451" y="1201" class="pin" text-anchor="start">GND</text><path d="M376 1194H330" class="wire gnd"/><path d="M330 1194v9m-15 0h30m-24 7h18m-12 7h6" class="wire gnd"/></g>
+  <g id="U1-19" class="status" data-net="ACK"><rect x="377" y="1220" width="46" height="32" rx="4" fill="#ccdae4"/><text x="400" y="1243" class="num" text-anchor="middle">19</text><text x="451" y="1243" class="pin" text-anchor="start">GP14</text><path d="M94 1236H149M301 1236H375" class="wire status"/><circle cx="75" cy="1236" r="19" class="badge"/><text x="75" y="1243" class="number" text-anchor="middle">10</text><text x="225" y="1243" class="signal" text-anchor="middle">ACK</text></g>
+  <g id="U1-20" class="status" data-net="BUSY"><rect x="377" y="1262" width="46" height="32" rx="4" fill="#ccdae4"/><text x="400" y="1285" class="num" text-anchor="middle">20</text><text x="451" y="1285" class="pin" text-anchor="start">GP15</text><path d="M94 1278H149M301 1278H375" class="wire status"/><circle cx="75" cy="1278" r="19" class="badge"/><text x="75" y="1285" class="number" text-anchor="middle">11</text><text x="225" y="1285" class="signal" text-anchor="middle">BUSY</text></g>
+  <g id="U1-21" class="status" data-net="PE"><rect x="697" y="1262" width="46" height="32" rx="4" fill="#ccdae4"/><text x="720" y="1285" class="num" text-anchor="middle">21</text><text x="669" y="1285" class="pin" text-anchor="end">GP16</text><path d="M745 1278H819M971 1278H1026" class="wire status"/><circle cx="1045" cy="1278" r="19" class="badge"/><text x="1045" y="1285" class="number" text-anchor="middle">12</text><text x="895" y="1285" class="signal" text-anchor="middle">PE</text></g>
+  <g id="U1-22" class="status" data-net="SELECT"><rect x="697" y="1220" width="46" height="32" rx="4" fill="#ccdae4"/><text x="720" y="1243" class="num" text-anchor="middle">22</text><text x="669" y="1243" class="pin" text-anchor="end">GP17</text><path d="M745 1236H819M971 1236H1026" class="wire status"/><circle cx="1045" cy="1236" r="19" class="badge"/><text x="1045" y="1243" class="number" text-anchor="middle">13</text><text x="895" y="1243" class="signal" text-anchor="middle">SELECT</text></g>
+  <g id="U1-23" class="gnd" data-net="GND"><rect x="697" y="1178" width="46" height="32" rx="4" fill="#ccdae4"/><text x="720" y="1201" class="num" text-anchor="middle">23</text><text x="669" y="1201" class="pin" text-anchor="end">GND</text><path d="M744 1194H790" class="wire gnd"/><path d="M790 1194v9m-15 0h30m-24 7h18m-12 7h6" class="wire gnd"/></g>
+  <g id="U1-24" class="unused" data-net="NC"><rect x="697" y="1136" width="46" height="32" rx="4" fill="#ccdae4"/><text x="720" y="1159" class="num" text-anchor="middle">24</text><text x="669" y="1159" class="pin" text-anchor="end">GP18</text><text x="769" y="1158" class="net" text-anchor="start">NC</text></g>
+  <g id="U1-25" class="unused" data-net="NC"><rect x="697" y="1094" width="46" height="32" rx="4" fill="#ccdae4"/><text x="720" y="1117" class="num" text-anchor="middle">25</text><text x="669" y="1117" class="pin" text-anchor="end">GP19</text><text x="769" y="1116" class="net" text-anchor="start">NC</text></g>
+  <g id="U1-26" class="unused" data-net="NC"><rect x="697" y="1052" width="46" height="32" rx="4" fill="#ccdae4"/><text x="720" y="1075" class="num" text-anchor="middle">26</text><text x="669" y="1075" class="pin" text-anchor="end">GP20</text><text x="769" y="1074" class="net" text-anchor="start">NC</text></g>
+  <g id="U1-27" class="unused" data-net="NC"><rect x="697" y="1010" width="46" height="32" rx="4" fill="#ccdae4"/><text x="720" y="1033" class="num" text-anchor="middle">27</text><text x="669" y="1033" class="pin" text-anchor="end">GP21</text><text x="769" y="1032" class="net" text-anchor="start">NC</text></g>
+  <g id="U1-28" class="gnd" data-net="GND"><rect x="697" y="968" width="46" height="32" rx="4" fill="#ccdae4"/><text x="720" y="991" class="num" text-anchor="middle">28</text><text x="669" y="991" class="pin" text-anchor="end">GND</text><path d="M744 984H790" class="wire gnd"/><path d="M790 984v9m-15 0h30m-24 7h18m-12 7h6" class="wire gnd"/></g>
+  <g id="U1-29" class="unused" data-net="NC"><rect x="697" y="926" width="46" height="32" rx="4" fill="#ccdae4"/><text x="720" y="949" class="num" text-anchor="middle">29</text><text x="669" y="949" class="pin" text-anchor="end">GP22</text><text x="769" y="948" class="net" text-anchor="start">NC</text></g>
+  <g id="U1-30" class="unused" data-net="NC"><rect x="697" y="884" width="46" height="32" rx="4" fill="#ccdae4"/><text x="720" y="907" class="num" text-anchor="middle">30</text><text x="669" y="907" class="pin" text-anchor="end">RUN</text><text x="769" y="906" class="net" text-anchor="start">NC</text></g>
+  <g id="U1-31" class="audio" data-net="I2S_DATA"><rect x="697" y="842" width="46" height="32" rx="4" fill="#ccdae4"/><text x="720" y="865" class="num" text-anchor="middle">31</text><text x="669" y="865" class="pin" text-anchor="end">GP26</text><path d="M744 858H799" class="wire audio"/><circle cx="799" cy="858" r="5" class="badge"/><text x="818" y="865" class="signal" text-anchor="start">DIN  /  PWM L</text></g>
+  <g id="U1-32" class="audio" data-net="I2S_BCLK"><rect x="697" y="800" width="46" height="32" rx="4" fill="#ccdae4"/><text x="720" y="823" class="num" text-anchor="middle">32</text><text x="669" y="823" class="pin" text-anchor="end">GP27</text><path d="M744 816H799" class="wire audio"/><circle cx="799" cy="816" r="5" class="badge"/><text x="818" y="823" class="signal" text-anchor="start">BCK  /  PWM R</text></g>
+  <g id="U1-33" class="gnd" data-net="GND"><rect x="697" y="758" width="46" height="32" rx="4" fill="#ccdae4"/><text x="720" y="781" class="num" text-anchor="middle">33</text><text x="669" y="781" class="pin" text-anchor="end">GND</text><path d="M744 774H790" class="wire gnd"/><path d="M790 774v9m-15 0h30m-24 7h18m-12 7h6" class="wire gnd"/></g>
+  <g id="U1-34" class="audio" data-net="I2S_LRCLK"><rect x="697" y="716" width="46" height="32" rx="4" fill="#ccdae4"/><text x="720" y="739" class="num" text-anchor="middle">34</text><text x="669" y="739" class="pin" text-anchor="end">GP28</text><path d="M744 732H799" class="wire audio"/><circle cx="799" cy="732" r="5" class="badge"/><text x="818" y="739" class="signal" text-anchor="start">LCK  ·  I2S only</text></g>
+  <g id="U1-35" class="unused" data-net="NC"><rect x="697" y="674" width="46" height="32" rx="4" fill="#ccdae4"/><text x="720" y="697" class="num" text-anchor="middle">35</text><text x="669" y="697" class="pin" text-anchor="end">GP29</text><text x="769" y="696" class="net" text-anchor="start">NC</text></g>
+  <g id="U1-36" class="unused" data-net="NC"><rect x="697" y="632" width="46" height="32" rx="4" fill="#ccdae4"/><text x="720" y="655" class="num" text-anchor="middle">36</text><text x="669" y="655" class="pin" text-anchor="end">3V3</text><text x="769" y="654" class="net" text-anchor="start">NC</text></g>
+  <g id="U1-37" class="unused" data-net="NC"><rect x="697" y="590" width="46" height="32" rx="4" fill="#ccdae4"/><text x="720" y="613" class="num" text-anchor="middle">37</text><text x="669" y="613" class="pin" text-anchor="end">GP23</text><text x="769" y="612" class="net" text-anchor="start">NC</text></g>
+  <g id="U1-38" class="gnd" data-net="GND"><rect x="697" y="548" width="46" height="32" rx="4" fill="#ccdae4"/><text x="720" y="571" class="num" text-anchor="middle">38</text><text x="669" y="571" class="pin" text-anchor="end">GND</text><path d="M744 564H790" class="wire gnd"/><path d="M790 564v9m-15 0h30m-24 7h18m-12 7h6" class="wire gnd"/></g>
+  <g id="U1-39" class="unused" data-net="NC"><rect x="697" y="506" width="46" height="32" rx="4" fill="#ccdae4"/><text x="720" y="529" class="num" text-anchor="middle">39</text><text x="669" y="529" class="pin" text-anchor="end">VIN</text><text x="769" y="528" class="net" text-anchor="start">NC</text></g>
+  <g id="U1-40" class="power" data-net="VOUT"><rect x="697" y="464" width="46" height="32" rx="4" fill="#ccdae4"/><text x="720" y="487" class="num" text-anchor="middle">40</text><text x="669" y="487" class="pin" text-anchor="end">VOUT</text><path d="M744 480H799" class="wire power"/><circle cx="799" cy="480" r="5" class="badge"/><text x="818" y="487" class="signal" text-anchor="start">DAC VIN  ·  I2S only</text></g>
+<text x="47" y="1326" class="note" text-anchor="start">Connect DB25 pins 18–25 to the common ground.</text>
+<text x="1075" y="1326" class="note" text-anchor="end">NC  =  Leave open</text>
+</g>
+<rect x="20" y="1361" width="1080" height="56" rx="11" fill="#142d43"/>
+<text x="560" y="1398" class="heading" text-anchor="middle" style="fill:white">Choose one audio output   ·   I2S or stereo PWM</text>
+<g id="i2s">
+<rect x="20" y="1433" width="407" height="363" rx="16" fill="white"/>
+<text x="44" y="1475" class="heading" text-anchor="start">A    I2S  /  GY-PCM5102</text>
+<text x="44" y="1512" class="note" text-anchor="start">YD-RP2040</text>
+<text x="371" y="1512" class="note" text-anchor="middle">DAC</text>
+<rect x="290" y="1528" width="112" height="247" rx="12" fill="#142d43"/>
+  <g id="U2-1" class="gnd" data-net="GND"><text x="113" y="1557" class="signal" text-anchor="start">GND</text><path d="M192 1550H275" class="wire gnd"/><rect x="275" y="1536" width="34" height="28" rx="3" fill="#ccdae4"/><text x="292" y="1556" class="small" text-anchor="middle">1</text><text x="352" y="1557" class="pin" text-anchor="middle">SCK</text></g>
+  <g id="U2-2" class="audio" data-net="I2S_BCLK"><rect x="47" y="1574" width="46" height="32" rx="4" fill="#ccdae4"/><text x="70" y="1597" class="num" text-anchor="middle">32</text><text x="113" y="1597" class="signal" text-anchor="start">GP27</text><path d="M192 1590H275" class="wire audio"/><rect x="275" y="1576" width="34" height="28" rx="3" fill="#ccdae4"/><text x="292" y="1596" class="small" text-anchor="middle">2</text><text x="352" y="1597" class="pin" text-anchor="middle">BCK</text></g>
+  <g id="U2-3" class="audio" data-net="I2S_DATA"><rect x="47" y="1614" width="46" height="32" rx="4" fill="#ccdae4"/><text x="70" y="1637" class="num" text-anchor="middle">31</text><text x="113" y="1637" class="signal" text-anchor="start">GP26</text><path d="M192 1630H275" class="wire audio"/><rect x="275" y="1616" width="34" height="28" rx="3" fill="#ccdae4"/><text x="292" y="1636" class="small" text-anchor="middle">3</text><text x="352" y="1637" class="pin" text-anchor="middle">DIN</text></g>
+  <g id="U2-4" class="audio" data-net="I2S_LRCLK"><rect x="47" y="1654" width="46" height="32" rx="4" fill="#ccdae4"/><text x="70" y="1677" class="num" text-anchor="middle">34</text><text x="113" y="1677" class="signal" text-anchor="start">GP28</text><path d="M192 1670H275" class="wire audio"/><rect x="275" y="1656" width="34" height="28" rx="3" fill="#ccdae4"/><text x="292" y="1676" class="small" text-anchor="middle">4</text><text x="352" y="1677" class="pin" text-anchor="middle">LCK</text></g>
+  <g id="U2-5" class="gnd" data-net="GND"><text x="113" y="1717" class="signal" text-anchor="start">GND</text><path d="M192 1710H275" class="wire gnd"/><rect x="275" y="1696" width="34" height="28" rx="3" fill="#ccdae4"/><text x="292" y="1716" class="small" text-anchor="middle">5</text><text x="352" y="1717" class="pin" text-anchor="middle">GND</text></g>
+  <g id="U2-6" class="power" data-net="VOUT"><rect x="47" y="1734" width="46" height="32" rx="4" fill="#ccdae4"/><text x="70" y="1757" class="num" text-anchor="middle">40</text><text x="113" y="1757" class="signal" text-anchor="start">VOUT</text><path d="M192 1750H275" class="wire power"/><rect x="275" y="1736" width="34" height="28" rx="3" fill="#ccdae4"/><text x="292" y="1756" class="small" text-anchor="middle">6</text><text x="352" y="1757" class="pin" text-anchor="middle">VIN</text></g>
+</g>
+<g id="pwm" class="audio">
+<rect x="443" y="1433" width="657" height="363" rx="16" fill="white"/>
+<text x="468" y="1475" class="heading" text-anchor="start">B    Stereo PWM  /  3.5 mm jack</text>
+<text x="468" y="1512" class="note" text-anchor="start">GP28  ·  Leave open</text>
+<text x="1075" y="1512" class="note" text-anchor="end">Line output</text>
+  <g id="pwm-left">
+<rect x="468" y="1554" width="46" height="32" rx="4" fill="#ccdae4"/><text x="491" y="1577" class="num" text-anchor="middle">31</text>
+<text x="526" y="1577" class="signal" text-anchor="start">GP26</text>
+<path d="M593 1570H609M733 1570H910M922 1570H983" class="wire audio"/>
+<rect x="609" y="1554" width="124" height="32" rx="3" fill="white" stroke="#007564" stroke-width="2"/>
+<text x="671" y="1577" class="small" text-anchor="middle">R1  1 kΩ</text>
+<circle cx="762" cy="1570" r="5" class="badge"/>
+<path d="M762 1570v23m-15 0h30m-30 9h30" class="wire gnd"/>
+<path d="M762 1602v12m-15 0h30m-24 7h18m-12 7h6" class="wire gnd"/>
+<text x="785" y="1603" class="small" text-anchor="start">C1  10 nF</text>
+<path d="M910 1554v32M922 1554v32" class="wire ink"/>
+<text x="916" y="1545" class="small" text-anchor="middle">C3  10 µF</text>
+<text x="894" y="1564" class="signal power" text-anchor="middle">+</text>
+<circle cx="983" cy="1570" r="5" class="badge"/>
+<text x="998" y="1577" class="num" text-anchor="start">Tip · L</text>
+  </g>
+  <g id="pwm-right">
+<rect x="468" y="1670" width="46" height="32" rx="4" fill="#ccdae4"/><text x="491" y="1693" class="num" text-anchor="middle">32</text>
+<text x="526" y="1693" class="signal" text-anchor="start">GP27</text>
+<path d="M593 1686H609M733 1686H910M922 1686H983" class="wire audio"/>
+<rect x="609" y="1670" width="124" height="32" rx="3" fill="white" stroke="#007564" stroke-width="2"/>
+<text x="671" y="1693" class="small" text-anchor="middle">R2  1 kΩ</text>
+<circle cx="762" cy="1686" r="5" class="badge"/>
+<path d="M762 1686v23m-15 0h30m-30 9h30" class="wire gnd"/>
+<path d="M762 1718v12m-15 0h30m-24 7h18m-12 7h6" class="wire gnd"/>
+<text x="785" y="1719" class="small" text-anchor="start">C2  10 nF</text>
+<path d="M910 1670v32M922 1670v32" class="wire ink"/>
+<text x="916" y="1661" class="small" text-anchor="middle">C4  10 µF</text>
+<text x="894" y="1680" class="signal power" text-anchor="middle">+</text>
+<circle cx="983" cy="1686" r="5" class="badge"/>
+<text x="998" y="1693" class="num" text-anchor="start">Ring · R</text>
+  </g>
+<path d="M900 1753v12m-15 0h30m-24 7h18m-12 7h6" class="wire gnd"/>
+<text x="927" y="1772" class="num" text-anchor="start">Sleeve  /  GND</text>
+</g>
+</svg>

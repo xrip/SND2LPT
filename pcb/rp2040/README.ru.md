@@ -2,7 +2,7 @@
 
 [English](README.md) · Русский
 
-[Проект KiCad](SND2LPT-RP2040.kicad_pro) · [Принципиальная схема](SND2LPT-RP2040.kicad_sch) · [Плата](SND2LPT-RP2040.kicad_pcb)
+[Проект KiCad](SND2LPT-RP2040.kicad_pro) · [Принципиальная схема](SND2LPT-RP2040.kicad_sch) · [Плата](SND2LPT-RP2040.kicad_pcb) · [Монтаж проводами без платы](../README.ru.md#rp2040)
 
 ![Плата RP2040, лицевая сторона](board.png)
 
