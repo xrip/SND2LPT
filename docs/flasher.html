@@ -240,15 +240,20 @@
     <div class="card warn-box">
       <strong>Disconnect the DB25 before flashing.</strong>
       Header <code>J4</code> shares <code>PA2</code> (TX) and <code>PA3</code> (RX) with LPT data lines <code>D2</code> and <code>D3</code>.
-      Use one 5 V power source only. The USB-UART adapter RX must tolerate 5 V, and its TX must output at least 3.5 V for logic high.
+      Use only one 5 V supply. The RX input on the USB-UART adapter must tolerate 5 V.
+      Its TX output must supply at least 3.5 V for a logic high.
     </div>
 
     <div class="card">
       <h2>1. Prepare the board</h2>
       <ol class="steps">
-        <li>Connect <code>GND</code>, adapter <code>RX</code> to <code>J4 TX (PA2)</code>, and adapter <code>TX</code> to <code>J4 RX (PA3)</code>.</li>
-        <li>Connect J4 pin 6 to pin 3. Apply power. Disconnect the link after reset.</li>
-        <li>Click <strong>Connect &amp; Flash</strong> and select your USB-UART adapter.</li>
+        <li>Disconnect power. Leave the adapter power lead disconnected.</li>
+        <li>Connect the adapter ground to J4 pin 4.</li>
+        <li>Connect the adapter <code>RX</code> to J4 pin 1, <code>TX (PA2)</code>.</li>
+        <li>Connect the adapter <code>TX</code> to J4 pin 2, <code>RX (PA3)</code>.</li>
+        <li>Connect J4 pin 6 to pin 3. Supply 5 V through J2.</li>
+        <li>Remove the link after reset.</li>
+        <li>Click <strong>Connect &amp; Flash</strong>. Select your USB-UART adapter.</li>
       </ol>
     </div>
 

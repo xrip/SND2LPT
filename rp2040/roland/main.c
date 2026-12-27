@@ -1,0 +1,43 @@
+/* Copyright 2026 (c) Ilya Maslennikov aka xrip (https://xrip.ru) */
+#include "rp2040_hal.h"
+#include "roland.h"
+
+enum { VOX_DEV_MT32 = 11, VOX_DEV_CM32L = 12 };
+static uint16_t tail;
+
+static void reset(unsigned model) {
+    lpt_route_status(VOX_DEV_MIDI);
+    tail = midi_head();
+    if (la_bank_tag == LA_BANK_TAG) la_reset(model);
+    audio_reset();
+}
+
+int main(void) {
+    la_worker_launch();
+    vox_hal_init();
+    reset(LA_CM32L);
+    for (;;) {
+        switch (lpt_poll_mode(VOX_DEV_MIDI)) {
+        case VOX_DEV_MT32:  reset(LA_MT32); break;
+        case VOX_DEV_CM32L: reset(LA_CM32L); break;
+        case VOX_DEV_MIDI:  reset(la.model); break;
+        }
+        if (!la.bank) continue; /* A DOS-only update can precede the first UF2 bank install. */
+        uint16_t available = midi_head() - tail;
+        if (available >= MIDI_CAPACITY) {
+            reset(la.model);
+            continue;
+        }
+        /* Larger bursts can starve PWM during a bank upload at 128 MHz. */
+        for (unsigned n = 0; n < 4 && n < available && la_ready(); ++n) {
+            unsigned word = midi_fifo[tail++ & (MIDI_CAPACITY - 1u)];
+            if ((word & (LPT_AUTOFEED | LPT_SELIN)) != (LPT_AUTOFEED | LPT_SELIN)) continue;
+            if (!(word & LPT_STROBE)) la_midi(word);
+            else if ((uint8_t)word == 0xFFu) la_reset(la.model);
+        }
+        if (audio_space() < LA_BLOCK * ROLAND_REPEAT) continue;
+        int16_t stereo[LA_BLOCK * 2];
+        la_render(stereo, LA_BLOCK);
+        audio_write_block(stereo);
+    }
+}

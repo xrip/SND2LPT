@@ -1,33 +1,20 @@
 /* Copyright 2026 (c) Ilya Maslennikov aka xrip (https://xrip.ru) */
 /*
  * Replays the DOS driver port writes to the RP2040 firmware and checks the captured
- * writes, the status lines and the I2S output.
+ * writes, the status lines and the I2S or PWM output.
  *
  * Usage: node tests/rp2040/bus.mjs <bootrom.bin> [build directory]
  * Needs: npm install --no-save rp2040js@1.4.4, arm-none-eabi-nm, and the RP2040 B2 boot ROM from
  * https://github.com/raspberrypi/pico-bootrom-rp2040/releases (convert the ELF to binary).
  * Set ONLY=name,name to run some tests and VERBOSE=1 to print all results.
  */
-import { readFileSync } from 'node:fs';
-import { Board, PIN, TONES, check, failures, near, pitch } from './board.mjs';
+import { Board, PIN, TONES, Updater, check, failures, near, pitch } from './board.mjs';
 
 const [bootrom, buildDir = 'build/rp2040/rp2040'] = process.argv.slice(2);
 
-function command(b, byte) {
-    b.outb(0, byte);
-    b.outb(2, 0x0E);
-    b.run(200e3);
-    b.outb(0, 0);
-    b.outb(2, 0x0B);
-    b.run(200e3);
-}
-
 function selectMode(b, id) {
-    const code = 0xC0 | ((id + 2) << 1);
-    const odd = code.toString(2).replaceAll('0', '').length & 1;
-    command(b, code | odd);
+    b.modeRequest(id);
     check('mode', b.mode, id);
-    b.captured();
 }
 
 /* lpt_write_pulse in dos/snd2lpt/resident.inc */
@@ -53,23 +40,18 @@ function writeTandy(b, value) {
     check('ACK pulse us', (b.ns - start) / 1e3, (us) => us > 4 && us < 9);
 }
 
-/* midi_dispatch in dos/snd2lpt/drv_midi.inc */
-function writeMidi(b, value, flag) {
-    const base = flag ? 0x00 : 0x01;
-    b.outb(0, value);
-    b.outb(2, base);
-    b.run(b.ioNs);
-    b.outb(2, base | 0x04);
-}
 
 /* Control bytes from the DOS drivers. Index = target * 2 + flag. */
+const OPL_PULSES = [[0x0D, 0x09], [0x0C, 0x08], [0x05, 0x01]];
+const writeOpl = (b, word) => pulse(b, word & 0xFF, ...OPL_PULSES[word >> 8]);
 const CMS_PULSES = [[0x0D, 0x09], [0x0C, 0x08], [0x07, 0x03], [0x06, 0x02]];
 const AY_PULSES = [[0x05, 0x0D], [0x00, 0x0C], [0x05, 0x07], [0x00, 0x06], [0x05, 0x01]];
 const writeWord = {
-    OPL2: (b, word) => pulse(b, word & 0xFF, ...(word >> 8 ? [0x0C, 0x08] : [0x0D, 0x09])),
+    OPL2: writeOpl,
+    OPL3: writeOpl,
     TND: (b, word) => writeTandy(b, word & 0xFF),
     CMS: (b, word) => pulse(b, word & 0xFF, ...CMS_PULSES[word >> 8]),
-    MIDI: (b, word) => writeMidi(b, word & 0xFF, word >> 8),
+    MIDI: (b, word) => b.sendMidi(word),
     SID: (b, word) => pulse(b, word & 0xFF, ...AY_PULSES[word >> 8]),
     AY: (b, word) => pulse(b, word & 0xFF, ...AY_PULSES[word >> 8])
 };
@@ -90,45 +72,6 @@ function tone(b, name) {
     check('right pitch', pitch(b.frames, 1), near(expected[1], 2));
 }
 
-/* The transfer functions in dos/snd2lpt/flash.inc */
-class Updater {
-    constructor(board) {
-        this.board = board;
-        command(board, 0xED);
-        this.clock = 0;
-        this.send('VOXF');
-        this.info = [this.receive(), this.receive(), this.receive(), this.receive()];
-    }
-    send(bytes) {
-        for (const byte of Buffer.from(bytes)) {
-            const { board } = this;
-            this.clock ^= 1;
-            board.outb(0, byte);
-            board.outb(2, this.clock ? 0x0F : 0x0B);
-            const start = board.ns;
-            while ((board.status() >> 6 & 1) !== this.clock) {
-                if (board.ns - start > 100e6) { throw new Error('no ACK'); }
-            }
-        }
-    }
-    receive() {
-        let value = 0;
-        for (let bit = 0; bit < 8; ++bit) {
-            this.board.outb(2, 0x0F);
-            this.board.run(63 * this.board.ioNs);
-            value |= (this.board.status() >> 6 & 1) << bit;
-            this.board.outb(2, 0x0B);
-            this.board.run(32 * this.board.ioNs);
-        }
-        return value;
-    }
-    page(index, data, damage = 0) {
-        const bytes = [index & 255, index >> 8, ...data];
-        const sums = [bytes.reduce((a, b) => a ^ b), bytes.reduce((a, b) => a + b) & 255];
-        this.send(['P'.charCodeAt(0), index & 255, index >> 8, 0, data[0] ^ damage, ...data.subarray(1), ...sums]);
-        return this.receive();
-    }
-}
 
 const peak = (frames) => Math.max(...frames.flat().map(Math.abs));
 const spread = (frames, channel) => Math.max(...frames.map((f) => f[channel])) - Math.min(...frames.map((f) => f[channel]));
@@ -140,8 +83,18 @@ const tests = {
         b.run(5e6);
         check('sysclk', b.mcu.clkSys, 153.6e6);
         check('frame rate', b.frames.length / (b.ns - start) * 1e9, near(96000, 200));
-        check('pins', [PIN.DIR, PIN.ERROR, PIN.ACK, PIN.BUSY, PIN.PE, PIN.SELECT, PIN.UNMUTE].map((p) => b.pin(p)), [0, 0, 0, 0, 0, 0, 1]);
+        check('pins', [PIN.ERROR, PIN.ACK, PIN.BUSY, PIN.PE, PIN.SELECT].map((p) => b.pin(p)), [0, 0, 0, 0, 0]);
         check('silence', peak(b.frames), 0);
+    },
+
+    modeSwitch(b) {
+        selectMode(b, 0);
+        b.outb(0, 0);
+        b.run(10e6); /* A constant Covox level charges the DC filter. */
+        selectMode(b, 4);
+        b.frames = [];
+        b.run(4e6);
+        check('silent OPL2 after Covox', peak(b.frames), 0);
     },
 
     covox(b) {
@@ -197,6 +150,51 @@ const tests = {
     },
 
     opl2: (b) => tone(b, 'OPL2'),
+    opl3(b) {
+        tone(b, 'OPL3');
+        const write = (reg, value) => {
+            writeOpl(b, (reg & 0xFF) | ((reg & 0x100) << 1));
+            writeOpl(b, 0x100 | value);
+        };
+        write(0xC0, 0x20);
+        write(0x1C3, 0x10);
+        b.run(5e6);
+        b.frames = [];
+        b.run(25e6);
+        check('live pan left', pitch(b.frames, 0), near(660, 2));
+        check('live pan right', pitch(b.frames, 1), near(440, 2));
+        write(0x1B0, 0x13);
+        b.run(10e6);
+        b.frames = [];
+        b.run(5e6);
+        check('four-operator key off', spread(b.frames, 0), (n) => n < 100);
+        check('other bank still plays', spread(b.frames, 1), (n) => n > 1000);
+
+        write(0x104, 0);
+        for (const bank of [0, 256]) {
+            for (let c = 0; c < 9; ++c) {
+                const slot = Math.floor(c / 3) * 8 + c % 3;
+                for (const op of [slot, slot + 3]) {
+                    write(bank + 0x20 + op, 0xE1);
+                    write(bank + 0x40 + op, 12);
+                    write(bank + 0x60 + op, 0xF1);
+                    write(bank + 0x80 + op, 0x1F);
+                    write(bank + 0xE0 + op, c % 8);
+                }
+                write(bank + 0xC0 + c, bank ? 0x1E : 0x2E);
+                write(bank + 0xA0 + c, 0x44 + c * 5);
+                write(bank + 0xB0 + c, 0x32);
+                b.run(150e3);
+            }
+        }
+        for (const pairs of [0, 63]) {
+            write(0x104, pairs);
+            b.run(5e6);
+            b.minFill = Infinity;
+            b.run(25e6);
+            check('minimum ring fill with 36 operators, pair mask ' + pairs, b.minFill, (n) => n >= 64);
+        }
+    },
     tandy: (b) => tone(b, 'TND'),
     cms: (b) => tone(b, 'CMS'),
     sid: (b) => tone(b, 'SID'),
@@ -204,11 +202,60 @@ const tests = {
     midi(b) {
         tone(b, 'MIDI');
         /* All 24 voices and running-status writes at the MPU-401 rate. */
-        for (let i = 0; i < 24; ++i) { writeMidi(b, 40 + i * 2, 0); writeMidi(b, 127, 0); }
+        for (let i = 0; i < 24; ++i) { b.sendMidi(40 + i * 2, 127); }
         b.run(3e6);
         b.minFill = Infinity;
-        for (let i = 0; i < 40; ++i) { writeMidi(b, i & 1 ? 52 : 53, 0); writeMidi(b, 127, 0); b.run(320e3); }
+        for (let i = 0; i < 40; ++i) { b.sendMidi(i & 1 ? 52 : 53, 127); b.run(320e3); }
         check('minimum ring fill under load', b.minFill, (n) => n >= 64);
+    },
+
+    mt32(b) {
+        const send = b.sendMidi.bind(b);
+        const assign = (offset, ...channels) => {
+            const data = [0x10, 0, offset, ...channels];
+            send(0xF0, 0x41, 0x10, 0x16, 0x12, ...data, -data.reduce((a, v) => a + v) & 127, 0xF7);
+        };
+        const listen = () => {
+            b.run(20e6);
+            b.frames = [];
+            b.run(25e6);
+            return b.frames;
+        };
+        selectMode(b, 7);
+        send(0xB1, 64, 127); /* The old channel owns the sustain pedal. */
+        assign(0x0D, 0);
+        send(0xF0, 0x41, 0x10, 0x16, 0x12, 0x10, 0, 0x0D, 1, 0, 0xF7); /* Bad checksum. */
+        send(0xB1, 64, 0, 0x91, 69, 120);
+        check('previous receive channel is silent', peak(listen()), 0);
+        send(0xC0, 72, 0x90, 69, 120); /* MT-32 program 72 maps to GM flute. */
+        check('part 1 on channel 1', pitch(listen()), near(440, 2));
+        for (const [pan, side] of [[0, 0], [127, 1]]) {
+            send(0xB0, 10, pan);
+            const frames = listen();
+            check('held note on selected side', spread(frames, side), (n) => n > 1000);
+            check('held note on opposite side', spread(frames, 1 - side), (n) => n < 100);
+        }
+        send(0xB0, 10, 64, 0x80, 69, 0);
+        b.run(140e6);
+        check('no sustain from previous channel', spread(listen(), 0), (n) => n < 100);
+        send(0x90, 69, 120, 0xB0, 121, 0, 0xE0, 127, 127);
+        check('MT-32 octave bend after CC121', pitch(listen()), near(880, 4));
+        assign(0x0D, 16);
+        send(0x90, 69, 120);
+        check('part off', spread(listen(), 0), (n) => n < 50);
+        send(0xF0, 0x7E, 0x7F, 9, 1, 0xF7, 0xC0, 73, 0x90, 69, 120);
+        check('GM On restores channel 1', pitch(listen()), near(440, 2));
+
+        selectMode(b, 7);
+        send(0xB1, 7, 0); /* Mute part 1 before both parts receive channel 1. */
+        assign(0x0D, 0, 0, 3, 4, 5, 6, 7, 8, 15);
+        send(0xC0, 72, 0x90, 69, 120);
+        check('part 2 also receives channel 1', pitch(listen()), near(440, 2));
+        assign(0x0E, 16);
+        send(0x99, 38, 120);
+        check('original rhythm channel is silent', spread(listen(), 0), (n) => n < 50);
+        send(0x9F, 38, 120);
+        check('rhythm on channel 16', spread(listen(), 0), (n) => n > 100);
     },
 
     ay(b) {
@@ -236,7 +283,7 @@ const tests = {
             }
             return [ack ^ 0xA000, busy ^ 0x3000, pe ^ 0x3000];
         };
-        command(b, 0xEB);
+        b.command(0xEB);
         for (const levels of [0x000, 0xFFF, 0x001, 0x080, 0x100, 0x200, 0x400, 0x800, 0x7FE]) {
             check('echo ' + levels.toString(16), echo(levels), [levels, levels, levels]);
         }
@@ -247,8 +294,9 @@ const tests = {
 
     flash(b) {
         const installed = b.mcu.flash.slice(0, 65536);
-        /* A new image with a different size: the firmware and 300 more bytes. */
-        const image = Buffer.concat([readFileSync(buildDir + '/RP2040.bin'), Buffer.alloc(300, 0xA5)]);
+        /* Leave one byte in the last 256-byte flash page. DOS sends 128-byte pages. */
+        const firmware = b.firmware;
+        const image = Buffer.concat([firmware, Buffer.alloc(257 - firmware.length % 256, 0xA5)]);
         const pages = Array.from({ length: Math.ceil(image.length / 128) }, (_, i) =>
             Buffer.concat([image.subarray(i * 128, i * 128 + 128), Buffer.alloc(128, 0xFF)]).subarray(0, 128));
 
@@ -260,13 +308,26 @@ const tests = {
         selectMode(b, 6);
         check('flash after a broken transfer', Buffer.compare(installed, b.mcu.flash.slice(0, 65536)), 0);
 
+        const empty = new Updater(b);
+        empty.send('GO');
+        check('reject empty image', empty.receive(), 0xE3);
+
+        const gap = new Updater(b);
+        check('first page', gap.page(0, pages[0]), 0x5A);
+        check('skipped page', gap.page(2, pages[2]), 0xE3);
+        gap.send('GO');
+        check('reject GO after a skipped page', gap.receive(), 0xE3);
+        check('flash after a skipped page', Buffer.compare(installed, b.mcu.flash.slice(0, 65536)), 0);
+
         const update = new Updater(b);
-        check('damaged page', update.page(0, pages[0], 1), 0xE1);
         check('page out of range', update.page(512, pages[0]), 0xE3);
+        check('damaged page', update.page(0, pages[0], 1), 0xE1);
         check('all pages', new Set(pages.map((data, i) => update.page(i, data))), (s) => s.size === 1 && s.has(0x5A));
         update.send('GO');
         check('flash write status', update.receive(), 0x5A);
         check('new image in flash', Buffer.compare(image, b.mcu.flash.slice(0, image.length)), 0);
+        check('flash padding', b.mcu.flash.slice(image.length, image.length + 255).every((v) => v === 0xFF), true);
+        if (b.bank) { check('bank after FLASH', b.bank.compare(b.mcu.flash, 65536, 65536 + b.bank.length), 0); }
         b.run(1e6);
         check('mode after restart', b.mode, 4);
         selectMode(b, 5);

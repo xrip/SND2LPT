@@ -14,6 +14,7 @@ static void reference_byte(midi_synth_t *m, int *sysex, uint8_t byte) {
     }
     if (byte == 0xF7u) {
         *sysex = 0;
+        if (m->sysex_state == SYSEX_MT32_DATA) midi_sysex_byte(m, byte);
         m->sysex_state = SYSEX_IDLE;
         return;
     }
@@ -48,7 +49,7 @@ static void reference_byte(midi_synth_t *m, int *sysex, uint8_t byte) {
     m->msg[m->msg_pos++] = byte;
     if (m->msg_pos >= m->msg_len) {
         if (m->msg[0] < 0xF0u) {
-            midi_dispatch(m, m->msg[0], m->msg[1], m->msg_len == 3 ? m->msg[2] : 0);
+            midi_route(m, m->msg[0], m->msg[1], m->msg_len == 3 ? m->msg[2] : 0);
         }
         m->msg_len = 0;
     }
@@ -111,6 +112,7 @@ int main(void) {
         0x90, 62, 0xF4, 100, 0xF5, 42, 0xF6, 5, 0xF0, 0xFD, 0x90, 63, 80,
         64, 0xF7, 90, 65, 0xF9, 100, 0xD0, 20, 0xFE, 30,
         0xF0, 0x41, 0x10, 0x16, 0x12, 0x20, 0xF7, 0xC1, 8,
+        0xF0, 0x41, 0x10, 0x16, 0x12, 0x10, 0, 0x0D, 0, 0xF8, 0x63, 0xF7, 0xC0, 8, 59,
         0xF0, 0x7E, 0x7F, 0x09, 0x01, 0xF7, 0xC1, 8
     };
     check_mt32_remap();

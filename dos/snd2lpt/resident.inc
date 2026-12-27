@@ -13,8 +13,8 @@ amis_header:
 cfg_block:
 cfg_lpt_idx:    db 0            ; 0..2 = LPT1..3, 0xFF = ADDRxxx
 cfg_emm_type:   db 0            ; 1 = EMM386, 2 = QEMM
-cfg_dev_id:     db 0            ; 4..9
-cfg_port_cnt:   db 0            ; 1, 2, 16, or 32
+cfg_dev_id:     db 0            ; 4..12
+cfg_port_cnt:   db 0            ; 1, 2, 4, 16, or 32
 cfg_base_port:  dw 0
 cfg_lpt_port:   dw 0x0378
 cfg_emm_handle: dw 0
@@ -22,6 +22,7 @@ cfg_qpi_entry:  dd 0
 cfg_ent_mode:   db 0            ; 1 = also trap 0x200 -> 0xA5 (SID ENT)
 cfg_ent_handle: dw 0
 cfg_dispatch:   dw 0
+cfg_mpu:        db 0            ; The resident driver owns the INT 70h hook.
 
 CFG_EMM_TYPE    equ cfg_emm_type   - cfg_block
 CFG_DEV_ID      equ cfg_dev_id     - cfg_block
@@ -57,15 +58,22 @@ amis_match:
         iret
 amis_install_check:
         mov al, 0xFF
-        mov cx, 0x0100          ; version 1.0
+        mov cx, 0x0101          ; version 1.1
         mov dx, cs
         mov di, amis_header
         iret
 amis_hook_table:
         mov dx, cs
         mov bx, amis_hooks
+        cmp byte [cs:cfg_mpu], 0
+        je .done
+        mov bx, amis_midi_hooks
+.done:
         iret
 
+amis_midi_hooks:
+        db 0x70
+        dw mpu_irq8
 amis_hooks:
         db 0x2D
         dw amis_handler

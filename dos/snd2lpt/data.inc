@@ -37,7 +37,7 @@ dev_table:
         DEV_ROW dn_stereo, 1,  0, 0,      0,             lbl_stereo
         DEV_ROW dn_ftl,    2,  0, 0,      0,             lbl_ftl
         DEV_ROW dn_dss,    3,  0, 0,      0,             lbl_dss
-        DEV_ROW dn_opl2,   4,  2, 0x0388, opl2_dispatch, lbl_opl2
+        DEV_ROW dn_opl2,   4,  2, 0x0388, opl_dispatch , lbl_opl2
         DEV_ROW dn_tnd,    5,  1, 0x00C0, tnd_dispatch,  lbl_tnd
         DEV_ROW dn_tandy,  5,  1, 0x00C0, tnd_dispatch,  lbl_tnd
         DEV_ROW dn_cms,    6, 16, 0x0220, cms_dispatch,  lbl_cms
@@ -48,6 +48,9 @@ dev_table:
         DEV_ROW dn_ay,     9, 16, 0x0220, ay_dispatch,   lbl_ay
         DEV_ROW dn_csm,    9, 16, 0x0220, ay_dispatch,   lbl_ay
         DEV_ROW dn_sm,     9, 16, 0x0220, ay_dispatch,   lbl_ay
+        DEV_ROW dn_opl3,  10,  4, 0x0388, opl_dispatch,  lbl_opl3
+        DEV_ROW dn_mt32,  11,  2, 0x0330, midi_dispatch, lbl_mt32
+        DEV_ROW dn_cm32l, 12,  2, 0x0330, midi_dispatch, lbl_cm32l
         dw 0
 
 dn_covox:       db 'COVOX', 0
@@ -55,10 +58,13 @@ dn_stereo:      db 'STEREO', 0
 dn_ftl:         db 'FTL', 0
 dn_dss:         db 'DSS', 0
 dn_opl2:        db 'OPL2', 0
+dn_opl3:        db 'OPL3', 0
 dn_tnd:         db 'TND', 0
 dn_tandy:       db 'TANDY', 0
 dn_cms:         db 'CMS', 0
 dn_midi:        db 'MIDI', 0
+dn_mt32:        db 'MT32', 0
+dn_cm32l:       db 'CM32L', 0
 dn_s2p:         db 'S2P', 0
 dn_sid:         db 'SID', 0
 dn_ssi:         db 'SSI', 0
@@ -73,9 +79,12 @@ lbl_dss:        db '3: Disney Sound Source$'
 lbl_opl2:       db '4: OPL2LPT (YM3812)$'
 lbl_tnd:        db '5: TNDLPT (NCR 8496)$'
 lbl_cms:        db '6: CMSLPT (2x SAA1099)$'
-lbl_midi:       db '7: DreamBlaster S2P (GM MIDI UART)$'
+lbl_midi:       db '7: DreamBlaster S2P (General MIDI)$'
 lbl_sid:        db '8: Innovation SSI-2001 (MOS 6581 SID)$'
 lbl_ay:         db '9: Covox Sound Master / Dual AY8930$'
+lbl_opl3:       db '10: OPL3LPT (YMF262, RP2040)$'
+lbl_mt32:       db '11: Roland MT-32 (RP2040 LA)$'
+lbl_cm32l:      db '12: Roland CM-32L (RP2040 LA)$'
 
 msg_request:         db 'Sent mode request: $'
 msg_lpt:         db ' on LPT 0x$'
@@ -93,7 +102,8 @@ msg_free_fail:    db 'TSR detached. DOS could not free its memory. Restart DOS.'
 msg_unload_fail:  db 'Error: Could not unload SND2LPT TSR.', 13, 10, '$'
 msg_no_lpt:       db 'Error: Selected LPT port not present.', 13, 10, '$'
 msg_no386:        db '8086/286 CPU: mode request sent without TSR (TSR requires 386+).', 13, 10, '$'
-msg_no_emm:       db 'Error: TSR requires EMM386 4.46+ or QEMM 7.03+ (use NOTSR for mode only).', 13, 10, '$'
+msg_no_emm:       db 'TSR needs EMM386 4.46+, QEMM 7.03+ or JEMM with QPIEMU.', 13, 10
+                  db 'Use NOTSR to select the mode only.', 13, 10, '$'
 msg_no_amis:      db 'Error: No free AMIS multiplex ID.', 13, 10, '$'
 
 msg_usage:      db 'SND2LPT 2.0 - DOS driver and LPT firmware updater for PY32, CH32 and RP2040', 13, 10
@@ -112,6 +122,9 @@ msg_list:       db 'Supported SND2LPT devices:', 13, 10
                 db '  OPL2        - Mode 4: AdLib / OPL2LPT (TSR 0x388-0x389)', 13, 10
                 db '  TND (TANDY) - Mode 5: Tandy 3-Voice / TNDLPT (TSR 0x0C0)', 13, 10
                 db '  CMS         - Mode 6: Game Blaster / CMSLPT (TSR 0x220-0x22F)', 13, 10
-                db '  MIDI (S2P)  - Mode 7: GM MIDI UART / S2P (TSR 0x330-0x331)', 13, 10
+                db '  MIDI (S2P)  - Mode 7: GM MIDI / S2P (TSR 0x330-0x331)', 13, 10
                 db '  SID (SSI)   - Mode 8: Innovation SSI-2001 (TSR 0x280-0x29F, +ENT 0x200)', 13, 10
-                db '  AY (CSM/SM) - Mode 9: Covox Sound Master (TSR 0x220-0x22F)', 13, 10, '$'
+                db '  AY (CSM/SM) - Mode 9: Covox Sound Master (TSR 0x220-0x22F)', 13, 10
+                db '  OPL3        - Mode 10: OPL3LPT (RP2040, TSR 0x388-0x38B)', 13, 10
+                db '  MT32, CM32L - Modes 11, 12: Roland (RP2040 LA, TSR 0x330-0x331)', 13, 10
+                db '  Modes 7, 11 and 12 support MPU-401 UART and intelligent playback.', 13, 10, '$'

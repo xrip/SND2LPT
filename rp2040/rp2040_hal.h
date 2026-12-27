@@ -5,10 +5,10 @@
 #include <stdint.h>
 #include "hardware/gpio.h"
 #include "hardware/pio.h"
+#include "py32_config.h"
 
 /* The PIO programs read D0..SELIN as one block of 12 pins. Keep this order. */
 enum {
-    PIN_LPT_DIR      = 0,  /* D0..D7 buffer direction: 0 = PC to RP2040. */
     PIN_LPT_D0       = 1,
     PIN_LPT_D7       = 8,
     PIN_LPT_STROBE   = 9,
@@ -20,13 +20,12 @@ enum {
     PIN_LPT_BUSY     = 15,
     PIN_LPT_PE       = 16,
     PIN_LPT_SELECT   = 17,
-    /* I2S and PWM share GP26 and GP27. Only one audio output is built. */
-    PIN_PWM_L        = 26, /* PWM5_A: left RC filter output. */
-    PIN_PWM_R        = 27, /* PWM5_B: right RC filter output. */
+    /* BCLK and LRCLK must be consecutive for PIO side-set. */
     PIN_I2S_DATA     = 26,
     PIN_I2S_BCLK     = 27,
     PIN_I2S_LRCLK    = 28,
-    PIN_UNMUTE       = 29
+    PIN_PWM_L        = PIN_I2S_DATA,
+    PIN_PWM_R        = PIN_I2S_BCLK
 };
 
 /* Bits of an LPT level word. Bits 0..7 are D0..D7. */
@@ -50,8 +49,17 @@ static inline uint32_t lpt_levels(void) {
 }
 
 void vox_hal_init(void);
+void lpt_route_status(vox_dev_id_t dev);
+/* Return the requested mode, the current mode after DIAG or FLASH, or UINT32_MAX when idle. */
+uint32_t lpt_poll_mode(uint32_t current);
 
-/* The DMA plays a ring of 96 kHz stereo frames without CPU work. */
+#ifdef SND2LPT_ROLAND
+#define ROLAND_REPEAT (SND2LPT_RP2040_PWM ? ((SYS_CLK_HZ == 200000000 || SYS_CLK_HZ == 250000000) ? 5u : 4u) : 1u)
+void audio_write_block(const int16_t *stereo);
+enum { MIDI_RING_BITS = 15, MIDI_CAPACITY = (1u << MIDI_RING_BITS) / sizeof(uint16_t) };
+extern const volatile uint16_t *midi_fifo;
+uint16_t midi_head(void);
+#endif
 void     audio_reset(void);
 uint32_t audio_space(void);
 void     audio_put(int32_t left, int32_t right, uint32_t repeat);

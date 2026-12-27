@@ -8,9 +8,9 @@ This kit redirects Windows multimedia output and DOS-box sound-chip I/O to SND2L
 
 | File | Target | Purpose |
 | --- | --- | --- |
-| `SND2LPT.VXD` | Windows 95, 98 | Dynamic Ring-0 VxD (SDK `0x0400`): traps chip ports, sends PCVX mode switches, drives Wave DAC (RTC IRQ8 or DSS 7 kHz) |
-| `SND2LPT.386` | Windows 3.1, 3.11 | Static Ring-0 VxD (SDK `0x030A`): same driver built for Windows 3.x enhanced mode |
-| `SND2LPT.DRV` | Windows 3.1, 3.11, 95, 98 | 16-bit MMSYSTEM driver: General MIDI Out (`modMessage`) and Wave Out (`wodMessage`) |
+| `SND2LPT.VXD` | Windows 95, 98 | Dynamic Ring-0 VxD (SDK `0x0400`). It traps ports, selects modes with PCVX and drives the Wave DAC through RTC IRQ8 or DSS at 7 kHz. |
+| `SND2LPT.386` | Windows 3.1, 3.11 | Static Ring-0 VxD (SDK `0x030A`) for Windows 3.x enhanced mode |
+| `SND2LPT.DRV` | Windows 3.1, 3.11, 95, 98 | 16-bit MMSYSTEM driver for General MIDI Out (`modMessage`) and Wave Out (`wodMessage`) |
 | `SND2TRAY.EXE` | Windows 95, 98 | 32-bit taskbar tray switcher with Windows MIDI/Wave output submenus and Settings dialog |
 | `SND2WIN.EXE` | Windows 3.1, 3.11 | 16-bit minimized switcher with menu bar and Settings dialog |
 | `OEMSETUP.INF` | Windows 3.1, 3.11 | Control Panel -> Drivers installer |
@@ -18,39 +18,75 @@ This kit redirects Windows multimedia output and DOS-box sound-chip I/O to SND2L
 
 For Windows AdLib/OPL2 playback, use the built-in `MSADLIB.DRV`. It writes to `0x388-0x389`, and `SND2LPT.VXD` traps those ports when OPL2 mode is active.
 
+For OPL3 games on RP2040, select mode 10. The driver traps `388–38B`. If an earlier installation retained the `3FF` mask, enable OPL3 in Settings.
+
+For the [RP2040 Roland firmware](../rp2040/roland/README.md), select mode 11 (MT-32) or 12 (CM-32L). Both share `MidiPort`. The driver keeps the selected model and forwards SysEx messages during Windows MIDI playback. If the installer retained the older `7FF` mask, enable both devices in Settings.
+
+During a mode switch the driver buffers up to 32 KiB of MIDI data. If you change the target mid-switch, the driver discards the previous target’s data. If Windows reports `MIDIERR_NOTREADY`, retry after the switch finishes.
+
 ## Install on Windows 95 / 98
 
 1. Copy the contents of `build/win/` to one directory or floppy image.
-2. Right-click `SND2LPT.INF` and select **Install**, or use Control Panel -> Add New Hardware -> Have Disk and select `SND2LPT.INF`.
-3. Restart Windows so `SND2LPT.VXD` loads from `WINDOWS\SYSTEM` and `SND2TRAY.EXE` starts in the tray. If `SND2LPT.VXD` is not yet loaded at boot, `SND2TRAY.EXE` loads it dynamically from `WINDOWS\SYSTEM` or from its own directory.
-4. Click the tray icon to select a device mode, open Settings, or switch the default Windows MIDI or Wave output.
+2. Right-click `SND2LPT.INF`. Select **Install**.
+   Alternatively, open **Control Panel → Add New Hardware → Have Disk**. Select `SND2LPT.INF`.
+3. Restart Windows.
+4. Click the tray icon. Select a device mode, open Settings or change the default MIDI or Wave output.
+
+Windows loads `SND2LPT.VXD` from `WINDOWS\SYSTEM` and starts `SND2TRAY.EXE`.
+If the VxD does not load at startup, the tray program loads it from `WINDOWS\SYSTEM` or its own directory.
 
 ## Install on Windows 3.1 / 3.11
 
-1. Copy `SND2LPT.DRV`, `SND2LPT.386`, `SND2WIN.EXE`, and `OEMSETUP.INF` to one directory.
-2. Open Control Panel -> Drivers -> Add -> Unlisted or Updated Driver, and select `OEMSETUP.INF`.
-3. If needed, add `device=snd2lpt.386` under `[386Enh]` in `SYSTEM.INI`.
-4. Add `SND2WIN.EXE` to the StartUp group in Program Manager.
-5. Restart Windows.
+1. Copy `SND2LPT.DRV`, `SND2LPT.386`, `SND2WIN.EXE` and `OEMSETUP.INF` to one directory.
+2. Open **Control Panel → Drivers → Add → Unlisted or Updated Driver**.
+3. Select `OEMSETUP.INF`.
+4. If necessary, add `device=snd2lpt.386` under `[386Enh]` in `SYSTEM.INI`.
+5. Add `SND2WIN.EXE` to the StartUp group in Program Manager.
+6. Restart Windows.
+
+## MPU-401 playback in a DOS session
+
+Use the Windows driver for games in a DOS session. Do not load the DOS TSR in that session.
+Select MIDI (7), MT-32 (11) or CM-32L (12) for the installed firmware.
+Set the same MPU port in the game and in Settings. The default base address is `330h`.
+
+The VxD handles UART and [intelligent playback](../dos/README.md#mpu-401-playback).
+It uses a Windows timer for timed tracks. It requests virtual IRQ 9 for the DOS session.
+If Windows cannot allocate IRQ 9, games can still poll the status port.
+Native Windows MIDI output uses the multimedia driver directly.
 
 ## Real MIDI and Real Sound Card Coexistence
 
-- **DOS games**: Select `Off (Real Hardware)` or a non-MIDI mode in the tray menu to release the MIDI I/O port trap (`0x330`). Select `MIDI` to claim it again. On Windows 95/98, inactive ports are removed with `Remove_IO_Handler`. On Windows 3.1, inactive ports use `Disable_Global_Trapping`.
-- **Port conflicts**: If another VxD owns the requested port, `SND2LPT.VXD` rolls back the trap and reports the conflict port in the tray tooltip, Status dialog, and Settings dialog. Change the chip base port in Settings (for example, move MIDI to `0x300`) or select `Off (Real Hardware)`.
-- **Windows MIDI / Wave Output**: On Windows 95/98, open the `Windows MIDI Output` or `Windows Wave Output` submenu in `SND2TRAY.EXE` to switch the default Windows mapper between SND2LPT and any installed sound card in one click. On Windows 3.1, open Control Panel -> MIDI Mapper from `SND2WIN.EXE`.
-- **Auto-switch**: By default, mode switching is manual so Windows sound events do not interrupt an active DOS game. Enable `Auto-switch to MIDI on playback` or `Auto-switch to Wave DAC on playback` in the tray menu or Settings if you want automatic switching.
+**DOS games.** Select `Off (Real Hardware)` or a mode outside MIDI, MT-32 and CM-32L to release the MIDI ports.
+Select a MIDI mode to capture the ports again.
+On Windows 95/98, the driver calls `Remove_IO_Handler` for inactive ports.
+On Windows 3.1, it calls `Disable_Global_Trapping`.
+
+**Port conflicts.** If another VxD owns a port, SND2LPT cancels the new port traps.
+The tray tooltip, Status dialog and Settings dialog show the port number.
+Change the base address in Settings or select `Off (Real Hardware)`. For example, you can move MIDI to `0x300`.
+
+**Windows output.** On Windows 95/98, open `Windows MIDI Output` or `Windows Wave Output` in `SND2TRAY.EXE`.
+Select SND2LPT or an installed sound card as the default device.
+On Windows 3.1, open **Control Panel → MIDI Mapper** from `SND2WIN.EXE`.
+
+**Automatic switching.** The default settings require manual mode selection. This prevents Windows sounds from interrupting a DOS game.
+For automatic selection, enable the applicable option in the tray menu or Settings.
+
+- `Auto-switch to MIDI on playback`
+- `Auto-switch to Wave DAC on playback`
 
 ## Configuration (`SYSTEM.INI` `[SND2LPT]`)
 
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `LptPort` | `378` | Parallel port base address (hex) |
-| `Mode` | `7` | Active mode (`0`-`9`, or `255` for Off) |
-| `EnabledMask` | `3FF` | Bitmask of enabled devices (`0`-`9`) |
-| `Opl2Port` | `388` | OPL2 base port (2 ports) |
+| `Mode` | `7` | Active mode (`0`-`12`, or `255` for Off) |
+| `EnabledMask` | `1FFF` | Bitmask of enabled devices (`0`-`12`) |
+| `Opl2Port` | `388` | Shared base for OPL2 (2 ports) and OPL3 (4 ports) |
 | `TndPort` | `C0` | Tandy base port (1 port) |
 | `CmsPort` | `220` | CMS base port (16 ports) |
-| `MidiPort` | `330` | MPU-401 UART base port (2 ports) |
+| `MidiPort` | `330` | MPU-401 base address for UART and intelligent playback (2 ports) |
 | `SidPort` | `280` | SID base port (32 ports) |
 | `AyPort` | `220` | Sound Master / AY8930 base port (16 ports) |
 | `SidEnt` | `0` | Trap `0x200` returning `0xA5` when SID is active |
@@ -61,13 +97,13 @@ For Windows AdLib/OPL2 playback, use the built-in `MSADLIB.DRV`. It writes to `0
 
 ## Build and Verify
 
-Requires Open Watcom 2.0 (default `E:\WATCOM`), Python 3, and 32-bit MinGW GCC for host tests.
+The build requires Open Watcom 2.0 (default `E:\WATCOM`), Python 3, and 32-bit MinGW GCC for host tests.
 
 ```powershell
 pwsh -File win\build.ps1
 python win\tests\check_binaries.py build\win
-gcc -O2 -Wall -Wextra -Werror -o build\test_win_core.exe win\tests\test_win_core.c win\common\snd2lpt_core.c
-gcc -O2 -Wall -Wextra -Werror -o build\test_win_vxd.exe win\tests\test_win_vxd.c win\common\snd2lpt_core.c
+gcc -O2 -Wall -Wextra -Werror -o build\test_win_core.exe win\tests\test_win_core.c win\common\snd2lpt_core.c common\mpu401.c
+gcc -O2 -Wall -Wextra -Werror -o build\test_win_vxd.exe win\tests\test_win_vxd.c win\common\snd2lpt_core.c common\mpu401.c
 build\test_win_core.exe
 build\test_win_vxd.exe
 ```

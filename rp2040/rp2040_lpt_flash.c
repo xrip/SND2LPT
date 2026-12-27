@@ -14,8 +14,6 @@
 #define CHIP_ID       0x40u
 #define PAGE_SHIFT    7u
 #define PAGE_SIZE     (1u << PAGE_SHIFT)
-#define IMAGE_MAX_KB  64u
-#define IMAGE_MAX     (IMAGE_MAX_KB * 1024u)
 #define HOST_LIMIT_US 5000000u /* A floppy drive can delay the next page for some seconds. */
 
 #define ST_OK         0x5Au
@@ -23,7 +21,7 @@
 #define ST_BAD_VERIFY 0xE2u
 #define ST_BAD_RANGE  0xE3u
 
-static uint8_t g_image[IMAGE_MAX];
+lpt_input_t lpt_input;
 static bool    g_clock;
 static bool    g_host_lost; /* After a timeout, all waits end at once. */
 
@@ -80,9 +78,9 @@ static uint8_t receive_page(uint32_t page, uint32_t *image_size) {
     if (!xor_ok || !add_ok) { return ST_BAD_CSUM; }
 
     uint32_t offset = (page | (uint32_t)page_high << 8) << PAGE_SHIFT;
-    if (offset >= IMAGE_MAX) { return ST_BAD_RANGE; }
-    memcpy(&g_image[offset], data, PAGE_SIZE);
-    *image_size = offset + PAGE_SIZE;
+    if (offset != *image_size || offset >= sizeof lpt_input.image) { return ST_BAD_RANGE; }
+    memcpy(&lpt_input.image[offset], data, PAGE_SIZE);
+    *image_size += PAGE_SIZE;
     return ST_OK;
 }
 
@@ -92,9 +90,11 @@ static uint32_t round_up(uint32_t value, uint32_t unit) {
 
 /* All firmware code and data are in RAM, so the flash can be offline here. */
 static uint8_t write_image(uint32_t image_size) {
+    uint32_t size = round_up(image_size, FLASH_PAGE_SIZE);
+    memset(lpt_input.image + image_size, 0xFF, size - image_size);
     flash_range_erase(0u, round_up(image_size, FLASH_SECTOR_SIZE));
-    flash_range_program(0u, g_image, round_up(image_size, FLASH_PAGE_SIZE));
-    return memcmp((const void *)XIP_BASE, g_image, image_size) == 0 ? ST_OK : ST_BAD_VERIFY;
+    flash_range_program(0u, lpt_input.image, size);
+    return memcmp((const void *)XIP_BASE, lpt_input.image, size) == 0 ? ST_OK : ST_BAD_VERIFY;
 }
 
 void lpt_flash(void) {
@@ -110,21 +110,25 @@ void lpt_flash(void) {
     }
     send_byte(CHIP_ID);
     send_byte(PAGE_SHIFT);
-    send_byte(IMAGE_MAX_KB);
-    send_byte(CHIP_ID ^ PAGE_SHIFT ^ IMAGE_MAX_KB ^ 0xA5u);
+    send_byte(LPT_IMAGE_KB);
+    send_byte(CHIP_ID ^ PAGE_SHIFT ^ LPT_IMAGE_KB ^ 0xA5u);
 
     uint32_t image_size = 0u;
+    uint8_t status = ST_BAD_RANGE;
     while (!g_host_lost) {
         uint8_t command = receive_byte();
         uint8_t argument = receive_without_ack();
         if (command == 'G' && argument == 'O') {
-            uint8_t status = write_image(image_size);
+            if (status == ST_OK) { status = write_image(image_size); }
             acknowledge(); /* The host waits for this ACK during the flash write. */
             send_byte(status);
             if (status == ST_OK) { watchdog_reboot(0u, 0u, 0u); }
             return;
         }
         acknowledge();
-        if (command == 'P') { send_byte(receive_page(argument, &image_size)); }
+        if (command == 'P') {
+            status = receive_page(argument, &image_size);
+            send_byte(status);
+        }
     }
 }

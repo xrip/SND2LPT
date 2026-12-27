@@ -2,7 +2,7 @@
 
 English · [Русский](README.ru.md)
 
-Both PY32 and CH32 variants use the same tray and lid. The case fits the 41.5 × 39 × 1.6 mm PCB. The separate [RP2040 board](../pcb/rp2040/README.md) (65 × 42 mm) uses the [RP2040 case](rp2040/README.md).
+The PY32 and CH32 boards use the same tray and lid. The case fits the 41.5 × 39 × 1.6 mm PCB. The separate [RP2040 board](../pcb/rp2040/README.md) (65 × 42 mm) uses the [RP2040 case](rp2040/README.md).
 
 | PY32 · front | CH32 · back |
 | --- | --- |
@@ -28,7 +28,8 @@ The plastic body measures 43.3 × 46.5 × 17.15 mm. The DB25 flange and audio ja
 
 ## Regenerate the case
 
-Run these commands from the repository root. Create the `build` directory first. Use KiCad 10, Python 3.12, CadQuery 2.8.0, trimesh 5.2.6 and lxml.
+Use KiCad 10, Python 3.12, CadQuery 2.8.0, trimesh 5.2.6 and lxml.
+Create the `build` directory in the repository root. Run these commands from that root.
 
 ```sh
 kicad-cli pcb export step --force --variant PY32 --no-dnp -o build/PY32.step pcb/SND2LPT.kicad_pcb
@@ -46,4 +47,4 @@ python case/render.py --ch32
 python tools/pack_viewer.py
 ```
 
-The last command updates the shared model and interactive BOM and creates `build/SND2LPT-viewer.html`.
+The last command updates the shared model and the interactive bill of materials (BOM). It also creates `build/SND2LPT-viewer.html`.

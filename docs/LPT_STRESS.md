@@ -6,21 +6,23 @@ This document records synthetic LPT input sweeps for PY32 and CH32. For isolated
 
 ## PY32F003F18P6TU input load
 
-These results came from a diagnostic build on one chip at approximately 48 MHz. The audio buffer held 128 frames.
+One chip ran the diagnostic firmware at approximately 48 MHz. The audio buffer held 128 frames.
 
-The [recorded sweep](lpt-load.csv) contains 187 cases. It includes 14 runs without input and 14 bursts. Each sustained test ran for 200 ms. One address and data pair uses two events. A MIDI event here is one byte. Rates refer to input events per second.
+The [recorded sweep](lpt-load.csv) contains 187 cases. It includes 14 runs without input and 14 bursts. Each sustained test ran for 200 ms.
+
+The test counts each address and data pair as two events. Each MIDI byte counts as one event. The rates refer to input events per second.
 
 The table shows the last rate that passed before the first failure. If every rate passed, the table shows the highest tested rate. The tests use synthetic patterns. Actual games and physical LPT ports can give different results.
 
-| Mode and workload | Highest rate in initial passing range | First failing rate tested | First failure |
+| Mode and workload | Last rate before a failure | First failing rate tested | First failure |
 | --- | ---: | ---: | --- |
-| Covox | 100,000 bus changes | — | Direct 96 kHz sampling. No per-write capture guarantee |
+| Covox | 100,000 bus changes | — | The 96 kHz sampler can miss writes |
 | Stereo-On-1 | 100,000 | — | — |
 | FTL | 100,000 | — | — |
 | DSS | 7,000 | 10,000 | 585 writes while full |
 | OPL2, nine FM channels, repeated pitch | 75,000 | 100,000 | 3,401 drops |
 | OPL2, nine FM channels, alternating pitch | 30,000 | 40,000 | 1,325 drops |
-| Tandy, four voices | 50,000 | — | All ACK completions counted |
+| Tandy, four voices | 50,000 | — | The test counted all ACK pulses |
 | CMS, twelve voices | 20,000 | 30,000 | 871 underruns |
 | MIDI, 24 panned voices, repeated note | 30,000 | 40,000 | 2,025 drops |
 | MIDI, 24 panned voices, alternating notes | 20,000 | 30,000 | 41 drops |
@@ -29,11 +31,13 @@ The table shows the last rate that passed before the first failure. If every rat
 | AY, two expanded chips | 30,000 | 40,000 | 446 underruns |
 | AY, two compatibility chips | 40,000 | 50,000 | 659 underruns |
 
-For alternating OPL2 pitch, 40,000 events/s lost 1,325 commands. The 50,000 events/s run passed. At 75,000 events/s, 786 commands dropped. The data does not establish a single throughput limit.
+With alternating OPL2 pitch, the receiver lost 1,325 commands at 40,000 events/s. The 50,000 events/s run passed. At 75,000 events/s, the receiver lost 786 commands. The data does not establish a single throughput limit.
 
 Each synth profile passed a separate 128-event burst. The burst rate was 100,000 events/s except for Tandy at 50,000. DSS consumes 7,000 bytes/s. The generator ignored its full signal.
 
-OPL2 profile 1 repeats 0xE8 at register 0xA8. Profile 2 alternates 0xA8 and 0xE8. MIDI profile 1 repeats note 28. Profile 2 alternates notes 28 and 92. Both use running status and velocity 92.
+OPL2 profile 1 repeats `0xE8` at register `0xA8`. Profile 2 alternates `0xA8` and `0xE8`.
+
+MIDI profile 1 repeats note 28. Profile 2 alternates notes 28 and 92. Both MIDI profiles use running status and velocity 92.
 
 ### AY and CMS comparison
 
@@ -47,16 +51,22 @@ OPL2 profile 1 repeats 0xE8 at register 0xA8. Profile 2 alternates 0xA8 and 0xE8
 
 ### Repeat the PY32 test
 
-1. Use the [PY32 bench firmware](https://github.com/xrip/SND2LPT/tree/bench#uart-diagnostics). Disconnect the DB25. The test drives pins.
-2. Open the UART at 115200 8N1.
-3. Send `H` for pin and timer checks. Send `B` for isolated synthesis costs.
-4. Send `L` for the load sweep. Wait for `L complete`. PA2 also carries D2, so OPL2 can cause a UART break.
+**Disconnect the DB25 connector before the test.** The test drives the pins.
+
+1. Install the [PY32 bench firmware](https://github.com/xrip/SND2LPT/tree/bench#uart-diagnostics).
+2. Open the UART at 115200 baud with 8N1.
+3. Send `H` to check the pins and timers.
+4. Send `B` to measure synthesis alone.
+5. Send `L` to start the load sweep.
+6. Wait for `L complete`.
+
+PA2 also carries D2, so OPL2 can cause a UART break.
 
 TIM16 drives PA6. TIM14 drives PF0 where necessary. TIM17 triggers DMA writes to EXTI. Tandy uses a TIM14 compare event for ACK.
 
 Compare scheduled events, interrupt entries and decoded words. Check dropped commands, mismatches and underruns separately. A lost word can shift the comparison phase. Interrupt counts alone do not establish correct playback.
 
-Covox samples the bus directly. Stereo and FTL use interrupts without a synth FIFO. These tests do not check every DAC sample, cable timing, external voltage levels or analog audio.
+Covox samples the bus directly. Stereo and FTL use interrupts without a synth FIFO. These tests do not check every DAC sample. They do not measure cable timing, external voltages or analog audio.
 
 ## CH32V003F4P6 input load
 
@@ -65,7 +75,7 @@ Each sweep used 200 ms windows on one CH32V003F4P6 at 48 MHz. SysTick generated 
 | Workload | Highest Passing Sustained Rate | Burst Test |
 | :--- | :---: | :---: |
 | **Stereo-On-1** (96 kHz) | `100,000` events/s | — |
-| **DSS** (48 kHz ISR, 7 kHz FIFO) | `7,000` events/s (`10k` hits `585` full writes) | — |
+| **DSS** (48 kHz ISR, 7 kHz FIFO) | `7,000` events/s (`585` writes to a full FIFO at `10,000` events/s) | — |
 | **TNDLPT 4ch** (48 kHz) | `50,000` events/s (`10,000` ACKs) | `128` @ 50k: `0` drops, `0` underruns |
 | **CMSLPT 12ch + env** (48 kHz) | `30,000` events/s | `128` @ 100k: `0` drops, `0` underruns |
 | **AY CSM 3ch expanded** (32 kHz) | `50,000` events/s | `128` @ 100k: `0` drops, `0` underruns |

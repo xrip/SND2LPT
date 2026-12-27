@@ -1,9 +1,33 @@
 ; Copyright 2026 (c) Ilya Maslennikov aka xrip (https://xrip.ru)
 ; EMM386 4.46+ and QEMM 7.03+ I/O virtualization install and unload (386+ only)
 
+; Called before the TSR starts. The port trap cannot call DOS to install an ISR.
+mpu_install:
+        mov ax, mpu_state
+        mov dx, MPU_INIT
+        call mpu401_io_
+        mov ax, 0x350A
+        int 0x21
+        mov [mpu_old0a], bx
+        mov [mpu_old0a+2], es
+        mov ax, 0x3571
+        int 0x21
+        mov [mpu_old71], bx
+        mov [mpu_old71+2], es
+        mov ax, 0x3570
+        int 0x21
+        mov [mpu_old70], bx
+        mov [mpu_old70+2], es
+        mov dx, mpu_irq8
+        mov ax, 0x2570
+        int 0x21
+        push ds
+        pop es
+        ret
+
 ; Unload resident instance at [res_seg]:[res_cfg_off]. CF=1 returns an error message in DS:DX.
 unload_resident:
-        ; Check both chains before removing any traps.
+        ; Check the interrupt chains before removing any traps.
         mov ax, 0x352D
         int 0x21
         mov ax, es
@@ -11,6 +35,16 @@ unload_resident:
         jne .fail
         cmp bx, amis_handler
         jne .fail
+        cmp byte [es:cfg_mpu], 0
+        je .ports
+        mov ax, 0x3570
+        int 0x21
+        mov ax, es
+        cmp ax, [res_seg]
+        jne .fail
+        cmp bx, mpu_irq8
+        jne .fail
+.ports:
         mov es, [res_seg]
         mov bx, [res_cfg_off]
         cmp byte [es:bx + CFG_EMM_TYPE], 1
@@ -79,6 +113,20 @@ unload_resident:
         pop es
 
 .un_unhook:
+        mov es, [res_seg]
+        cmp byte [es:cfg_mpu], 0
+        je .remove_amis
+        push ds
+        mov ds, [res_seg]
+        pushf
+        cli
+        call mpu_stop
+        popf
+        lds dx, [mpu_old70]
+        mov ax, 0x2570
+        int 0x21
+        pop ds
+.remove_amis:
         push ds
         mov ds, [res_seg]
         mov dx, [amis_next]
@@ -152,7 +200,7 @@ try_emm386:
         push cs
         pop es
         mov si, emm386_table
-        mov di, resident_end
+        mov di, [tsr_end]
         mov ax, 0x4A15
         xor bx, bx
         stc
@@ -167,7 +215,7 @@ try_emm386:
         push cs
         pop es
         mov si, emm386_ent_table
-        mov di, resident_end
+        mov di, [tsr_end]
         mov ax, 0x4A15
         xor bx, bx
         stc
@@ -189,8 +237,21 @@ try_qemm:
         mov si, qpi_buf
         mov cx, 4
         call ioctl_read_dev
-        jc .fail
+        jnc .have_qpi
+        ; JEMM's QPIEMU exports QPI through INT 2Fh without an EMMQXXX0 device.
+        xor di, di
+        mov es, di
+        mov ax, 0x1684
+        mov bx, 0x4354
+        int 0x2F
+        test al, al
+        jnz .fail
+        mov [qpi_buf], di
+        mov [qpi_buf + 2], es
+.have_qpi:
         mov eax, [qpi_buf]
+        test eax, eax
+        jz .fail
         mov [cfg_qpi_entry], eax
         mov ah, 3
         call far [cfg_qpi_entry]

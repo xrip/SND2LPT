@@ -12,6 +12,8 @@ extern vxd_io_dispatch:near
 extern vxd_handle_api:near
 extern vxd_switch_timer:near
 extern vxd_dss_timer:near
+extern vxd_mpu_timer:near
+extern vxd_mpu_vm_exit:near
 extern vxd_rtc_tick:near
 
 ; Public exports and helpers for C.
@@ -27,6 +29,10 @@ public vxd_get_profile_hex
 public vxd_get_profile_dec
 public vxd_get_profile_bool
 public vxd_vpicd_virt_irq8
+public vxd_vpicd_virt_irq9
+public vxd_vpicd_request
+public vxd_dos_vm
+public vxd_time_ms
 public vxd_vpicd_mask
 public vxd_vpicd_unmask
 public vxd_vpicd_unhook
@@ -81,6 +87,16 @@ g_rtc_irq_desc label dword
 
 g_rtc_irq_handle dd 0
 
+g_mpu_irq_desc label dword
+    dw 9, 2                      ; IRQ 9, VPICD_OPT_CAN_SHARE
+    dd offset vxd_mpu_pass_irq
+    dd 0, 0, 0, 0, 500, 0
+
+vxd_mpu_pass_irq proc near
+    stc                          ; Leave physical IRQ 9 to the hardware driver.
+    ret
+vxd_mpu_pass_irq endp
+
 ; System Control dispatcher (EAX = message, ESI = optional DIOCPARAMETERS).
 SND2LPT_Control proc near
     cmp eax, SYS_CRITICAL_INIT
@@ -95,6 +111,10 @@ SND2LPT_Control proc near
     je  ctrl_exit
     cmp eax, SYS_DYNAMIC_DEVICE_EXIT
     je  ctrl_exit
+    cmp eax, VM_TERMINATE
+    je  ctrl_vm_exit
+    cmp eax, DESTROY_VM
+    je  ctrl_vm_exit
     cmp eax, W32_DEVICEIOCONTROL
     je  ctrl_ioctl
 ctrl_ok:
@@ -104,6 +124,15 @@ ctrl_ok:
 ctrl_init:
     pushad
     call vxd_init
+    popad
+    clc
+    ret
+
+ctrl_vm_exit:
+    pushad
+    push ebx
+    call vxd_mpu_vm_exit
+    add esp, 4
     popad
     clc
     ret
@@ -382,6 +411,13 @@ vxd_dss_timer_stub proc near
     ret
 vxd_dss_timer_stub endp
 
+vxd_mpu_timer_stub proc near
+    pushad
+    call vxd_mpu_timer
+    popad
+    ret
+vxd_mpu_timer_stub endp
+
 ; CMOS RTC IRQ8 hardware ISR.
 vxd_rtc_isr_stub proc near
     pushad
@@ -443,7 +479,7 @@ vxd_disable_trapping proc near
     ret
 vxd_disable_trapping endp
 
-; u32 vxd_set_timeout(u32 ms, u32 which) ; which: 0=switch, 1=dss
+; Timer selection: 0 = switch, 1 = DSS, 2 = MPU.
 vxd_set_timeout proc near
     push esi
     push edx
@@ -451,6 +487,9 @@ vxd_set_timeout proc near
     mov edx, [esp + 16]         ; which
     test edx, edx
     jz  to_sw
+    mov esi, offset vxd_mpu_timer_stub
+    cmp edx, 2
+    je  to_go
     mov esi, offset vxd_dss_timer_stub
     jmp to_go
 to_sw:
@@ -511,6 +550,50 @@ vxd_get_profile_bool proc near
     ret
 vxd_get_profile_bool endp
 
+; Only DOS VMs can receive emulated MPU interrupts.
+vxd_dos_vm proc near
+    push ebx
+    VxDCall VMM_Get_Cur_VM_Handle
+    VxDCall VMM_Test_Sys_VM_Handle
+    mov eax, 0
+    jz  mpu_system_vm
+    mov eax, ebx
+mpu_system_vm:
+    pop ebx
+    ret
+vxd_dos_vm endp
+
+vxd_time_ms proc near
+    VxDCall VMM_Get_System_Time
+    ret
+vxd_time_ms endp
+
+vxd_vpicd_virt_irq9 proc near
+    push edi
+    mov edi, offset g_mpu_irq_desc
+    VxDCall VPICD_Virtualize_IRQ
+    jnc mpu_have_irq
+    xor eax, eax
+mpu_have_irq:
+    pop edi
+    ret
+vxd_vpicd_virt_irq9 endp
+
+vxd_vpicd_request proc near
+    push ebx
+    mov eax, [esp + 8]
+    mov ebx, [esp + 12]
+    cmp dword ptr [esp + 16], 0
+    je  mpu_clear
+    VxDCall VPICD_Set_Int_Request
+    jmp short mpu_return
+mpu_clear:
+    VxDCall VPICD_Clear_Int_Request
+mpu_return:
+    pop ebx
+    ret
+vxd_vpicd_request endp
+
 vxd_vpicd_virt_irq8 proc near
     push edi
     mov edi, offset g_rtc_irq_desc
@@ -548,9 +631,11 @@ vxd_vpicd_unhook proc near
     mov eax, [esp + 4]
     test eax, eax
     jz  vh_done
+    cmp eax, [g_rtc_irq_handle]
+    jne vh_release
+    mov dword ptr [g_rtc_irq_handle], 0
+vh_release:
     VxDCall VPICD_Force_Default_Behavior
-    xor eax, eax
-    mov [g_rtc_irq_handle], eax
 vh_done:
     ret
 vxd_vpicd_unhook endp

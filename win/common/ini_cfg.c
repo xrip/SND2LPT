@@ -13,9 +13,12 @@ const char *snd2lpt_dev_name(s2l_u8 mode) {
     case SND2LPT_DEV_FTL:    return "FTL Sound Adapter";
     case SND2LPT_DEV_DSS:    return "Disney Sound Source";
     case SND2LPT_DEV_OPL2:   return "AdLib / OPL2LPT (YM3812)";
+    case SND2LPT_DEV_OPL3:   return "OPL3LPT (YMF262, RP2040)";
     case SND2LPT_DEV_TND:    return "Tandy 3-Voice (TNDLPT)";
     case SND2LPT_DEV_CMS:    return "Game Blaster (CMSLPT)";
     case SND2LPT_DEV_MIDI:   return "General MIDI (DreamBlaster S2P)";
+    case SND2LPT_DEV_MT32:   return "Roland MT-32 (RP2040 LA)";
+    case SND2LPT_DEV_CM32L:  return "Roland CM-32L (RP2040 LA)";
     case SND2LPT_DEV_SID:    return "Innovation SSI-2001 (SID)";
     case SND2LPT_DEV_AY:     return "Sound Master / Dual AY8930";
     case SND2LPT_DEV_OFF:    return "Off (Real Hardware)";
@@ -30,9 +33,12 @@ const char *snd2lpt_dev_short_name(s2l_u8 mode) {
     case SND2LPT_DEV_FTL:    return "FTL";
     case SND2LPT_DEV_DSS:    return "DSS";
     case SND2LPT_DEV_OPL2:   return "OPL2";
+    case SND2LPT_DEV_OPL3:   return "OPL3";
     case SND2LPT_DEV_TND:    return "TND";
     case SND2LPT_DEV_CMS:    return "CMS";
     case SND2LPT_DEV_MIDI:   return "MIDI";
+    case SND2LPT_DEV_MT32:   return "MT32";
+    case SND2LPT_DEV_CM32L:  return "CM32L";
     case SND2LPT_DEV_SID:    return "SID";
     case SND2LPT_DEV_AY:     return "AY";
     case SND2LPT_DEV_OFF:    return "OFF";
@@ -129,7 +135,7 @@ void snd2lpt_ini_load(snd2lpt_config_t *cfg) {
 
     snd2lpt_config_defaults(cfg);
     cfg->lpt_port      = ini_get_hex("LptPort", cfg->lpt_port);
-    cfg->enabled_mask  = (s2l_u16)(ini_get_hex("EnabledMask", cfg->enabled_mask) & 0x03FFu);
+    cfg->enabled_mask  = (s2l_u16)(ini_get_hex("EnabledMask", cfg->enabled_mask) & SND2LPT_DEFAULT_MASK);
     cfg->port_opl2     = ini_get_hex("Opl2Port", cfg->port_opl2);
     cfg->port_tnd      = ini_get_hex("TndPort", cfg->port_tnd);
     cfg->port_cms      = ini_get_hex("CmsPort", cfg->port_cms);
@@ -163,7 +169,7 @@ void snd2lpt_ini_load(snd2lpt_config_t *cfg) {
 void snd2lpt_ini_save(const snd2lpt_config_t *cfg) {
     ini_set_hex("LptPort", cfg->lpt_port);
     ini_set_dec("Mode", cfg->active_mode);
-    ini_set_hex("EnabledMask", (s2l_u16)(cfg->enabled_mask & 0x03FFu));
+    ini_set_hex("EnabledMask", (s2l_u16)(cfg->enabled_mask & SND2LPT_DEFAULT_MASK));
     ini_set_hex("Opl2Port", cfg->port_opl2);
     ini_set_hex("TndPort", cfg->port_tnd);
     ini_set_hex("CmsPort", cfg->port_cms);

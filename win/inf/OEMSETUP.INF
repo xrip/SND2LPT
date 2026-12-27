@@ -22,7 +22,7 @@ snd2lpt = 1:snd2lpt.drv, "MIDI,Wave", "SND2LPT Parallel Port Sound Adapter", 1:s
 ; [SND2LPT]
 ; LptPort=378
 ; Mode=7
-; EnabledMask=3FF
+; EnabledMask=1FFF
 ; Opl2Port=388
 ; TndPort=C0
 ; CmsPort=220

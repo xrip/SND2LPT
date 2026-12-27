@@ -606,7 +606,7 @@ static void opl2_op_add16_c(const opl2_add_args_t *args, int32_t *mix) {
 
 /* Rhythm mode (channels 6..8) stays in Flash to preserve SRAM stack headroom. */
 __attribute__((noinline))
-static void render_rhythm16(opl2_fast_t *chip, uint32_t trem, int32_t *mix) {
+static void render_rhythm16(opl2_fast_t *chip, uint32_t trem, int32_t *bass, int32_t *snare, int32_t *tom) {
     opl2f_op_t *bd_m = &chip->ch[6].op[0];
     opl2f_op_t *bd_c = &chip->ch[6].op[1];
     opl2f_op_t *hh   = &chip->ch[7].op[0];
@@ -667,23 +667,23 @@ static void render_rhythm16(opl2_fast_t *chip, uint32_t trem, int32_t *mix) {
             bd_m->phase += bd_m->phase_inc;
             uint32_t ph = (bd_c->phase >> 9) + (chip->ch[6].con ? 0u : (uint32_t)bdm);
             bd_c->phase += bd_c->phase_inc;
-            mix[i] += op_lookup_op(bd_c, ph, env_bd_c) << 1;
+            bass[i] += op_lookup_op(bd_c, ph, env_bd_c) * 2;
         }
         if (env_hh < 0x0C00u) {
             uint32_t ph = (rm_xor << 9) | ((rm_xor ^ (n & 1u)) ? 0xD0u : 0x34u);
-            mix[i] += op_lookup_op(hh, ph, env_hh) << 1;
+            snare[i] += op_lookup_op(hh, ph, env_hh) * 2;
         }
         if (env_sd < 0x0C00u) {
             uint32_t ph = (hh_b8 << 9) | ((hh_b8 ^ (n & 1u)) << 8);
-            mix[i] += op_lookup_op(sd, ph, env_sd) << 1;
+            snare[i] += op_lookup_op(sd, ph, env_sd) * 2;
         }
         if (env_tt < 0x0C00u) {
-            mix[i] += op_lookup_op(tt, tt->phase >> 9, env_tt) << 1;
+            tom[i] += op_lookup_op(tt, tt->phase >> 9, env_tt) * 2;
             tt->phase += tt->phase_inc;
         }
         if (env_tc < 0x0C00u) {
             uint32_t ph = (rm_xor << 9) | 0x100u;
-            mix[i] += op_lookup_op(tc, ph, env_tc) << 1;
+            tom[i] += op_lookup_op(tc, ph, env_tc) * 2;
         }
     }
     bd_m->out = (int16_t)bd_o0;
@@ -691,13 +691,7 @@ static void render_rhythm16(opl2_fast_t *chip, uint32_t trem, int32_t *mix) {
     chip->noise = n;
 }
 
-__attribute__((noinline))
-void opl2_fast_render16(opl2_fast_t *chip, int16_t out[OPL2F_BLOCK_SAMPLES]) {
-    int32_t mix[OPL2F_BLOCK_SAMPLES];
-    for (uint32_t i = 0u; i < OPL2F_BLOCK_SAMPLES; ++i) {
-        mix[i] = 0;
-    }
-
+static inline void advance_lfo(opl2_fast_t *chip) {
     /* Update LFOs once per 16-sample block.
      * Tremolo: 49716 / 64 = 776.8 steps/s (210 steps = 3.70 Hz).
      * Vibrato: 49716 / 1024 = 48.55 steps/s (8 steps = 6.07 Hz).
@@ -716,6 +710,91 @@ void opl2_fast_render16(opl2_fast_t *chip, int16_t out[OPL2F_BLOCK_SAMPLES]) {
         chip->vib_acc = (uint16_t)(chip->vib_acc - OPL2_BLOCKS_PER_SEC);
         chip->vib_pos = (uint8_t)((chip->vib_pos + 1u) & 7u);
     }
+}
+
+static inline int32_t vibrato_base(const opl2_fast_t *chip, const opl2f_ch_t *ch) {
+    uint32_t pos = chip->vib_pos;
+    if ((pos & 3u) == 0u) { return 0; }
+    int32_t range = (ch->fnum >> 7) & 7u;
+    if (pos & 1u) { range >>= 1; }
+    range >>= chip->vib_shift;
+    if (pos & 4u) { range = -range; }
+    return (range * (1 << ch->block)) >> 1;
+}
+
+static inline void render_melodic16(opl2_fast_t *chip, uint32_t c, int32_t *mix) {
+    uint32_t trem = chip->trem_val;
+    opl2f_ch_t *ch = &chip->ch[c];
+    opl2f_op_t *mod = &ch->op[0];
+    opl2f_op_t *car = &ch->op[1];
+
+    uint32_t env_m = step_env_block(mod, trem);
+    uint32_t env_c = step_env_block(car, trem);
+
+    if (car->eg_state == OPL2F_EG_OFF && (!ch->con || mod->eg_state == OPL2F_EG_OFF)) {
+        chip->active_mask &= (uint16_t)~(1u << c);
+        return;
+    }
+
+    uint32_t inc_m = mod->phase_inc;
+    uint32_t inc_c = car->phase_inc;
+    if (mod->vib | car->vib) {
+        int32_t vbase = vibrato_base(chip, ch);
+        if (mod->vib) { inc_m += opl2_vib_delta(vbase, mod->mult); }
+        if (car->vib) { inc_c += opl2_vib_delta(vbase, car->mult); }
+    }
+
+    if (ch->con) {
+        if (env_m < 0x0C00u) {
+            opl2_add_args_t a = { mod, env_m, inc_m, ch->fb ? (9u - ch->fb) : 0u };
+#ifdef __arm__
+            opl2_op_add16_m0(&a, mix, k_exprom_inv);
+#else
+            opl2_op_add16_c(&a, mix);
+#endif
+        } else {
+            mod->phase += inc_m << 4;
+        }
+        if (env_c < 0x0C00u) {
+            opl2_add_args_t a = { car, env_c, inc_c, 0u };
+#ifdef __arm__
+            opl2_op_add16_m0(&a, mix, k_exprom_inv);
+#else
+            opl2_op_add16_c(&a, mix);
+#endif
+        } else {
+            car->phase += inc_c << 4;
+        }
+    } else if (env_c < 0x0C00u) {
+        opl2_fm_args_t args = {
+            .mod = mod,
+            .car = car,
+            .env_pack = (env_c << 16) | (env_m & 0xFFFFu),
+            .inc_m = inc_m,
+            .inc_c = inc_c,
+            .fb_sh = ch->fb ? (9u - ch->fb) : 0u
+        };
+#ifdef __arm__
+        opl2_fm_ch16_m0(&args, mix, k_exprom_inv);
+#elif defined(__riscv) && defined(OPL2_COMPACT_TABLES)
+        opl2_fm_ch16_rv32(&args, mix, k_logsin_q, k_exprom_inv);
+#else
+        opl2_fm_ch16_c(&args, mix);
+#endif
+    } else {
+        mod->phase += inc_m << 4;
+        car->phase += inc_c << 4;
+    }
+}
+
+__attribute__((noinline))
+void opl2_fast_render16(opl2_fast_t *chip, int16_t out[OPL2F_BLOCK_SAMPLES]) {
+    int32_t mix[OPL2F_BLOCK_SAMPLES];
+    for (uint32_t i = 0u; i < OPL2F_BLOCK_SAMPLES; ++i) {
+        mix[i] = 0;
+    }
+
+    advance_lfo(chip);
 
     uint32_t active = chip->active_mask;
     if (active == 0u) {
@@ -726,87 +805,17 @@ void opl2_fast_render16(opl2_fast_t *chip, int16_t out[OPL2F_BLOCK_SAMPLES]) {
     }
 
     uint32_t trem = chip->trem_val;
-    uint32_t vpos = chip->vib_pos;
-    uint32_t vshift = chip->vib_shift;
     uint32_t melodic_mask = active & ((chip->rhy & 0x20u) ? 0x003Fu : 0x01FFu);
 
     for (uint32_t c = 0u; melodic_mask != 0u; ++c, melodic_mask >>= 1) {
         if ((melodic_mask & 1u) == 0u) {
             continue;
         }
-        opl2f_ch_t *ch = &chip->ch[c];
-        opl2f_op_t *mod = &ch->op[0];
-        opl2f_op_t *car = &ch->op[1];
-
-        uint32_t env_m = step_env_block(mod, trem);
-        uint32_t env_c = step_env_block(car, trem);
-
-        if (car->eg_state == OPL2F_EG_OFF && (!ch->con || mod->eg_state == OPL2F_EG_OFF)) {
-            chip->active_mask &= (uint16_t)~(1u << c);
-            continue;
-        }
-
-        uint32_t inc_m = mod->phase_inc;
-        uint32_t inc_c = car->phase_inc;
-        if ((mod->vib | car->vib) != 0u && (vpos & 3u) != 0u) {
-            int32_t range = (int32_t)((ch->fnum >> 7) & 7u);
-            if (vpos & 1u) { range >>= 1; }
-            range >>= vshift;
-            if (vpos & 4u) { range = -range; }
-            int32_t vbase = (range << ch->block) >> 1;
-            if (mod->vib) {
-                inc_m = (uint32_t)((int32_t)inc_m + opl2_vib_delta(vbase, mod->mult));
-            }
-            if (car->vib) {
-                inc_c = (uint32_t)((int32_t)inc_c + opl2_vib_delta(vbase, car->mult));
-            }
-        }
-
-        if (ch->con) {
-            if (env_m < 0x0C00u) {
-                opl2_add_args_t a = { mod, env_m, inc_m, ch->fb ? (9u - ch->fb) : 0u };
-#ifdef __arm__
-                opl2_op_add16_m0(&a, mix, k_exprom_inv);
-#else
-                opl2_op_add16_c(&a, mix);
-#endif
-            } else {
-                mod->phase += inc_m << 4;
-            }
-            if (env_c < 0x0C00u) {
-                opl2_add_args_t a = { car, env_c, inc_c, 0u };
-#ifdef __arm__
-                opl2_op_add16_m0(&a, mix, k_exprom_inv);
-#else
-                opl2_op_add16_c(&a, mix);
-#endif
-            } else {
-                car->phase += inc_c << 4;
-            }
-        } else if (env_c < 0x0C00u) {
-            opl2_fm_args_t args = {
-                .mod = mod,
-                .car = car,
-                .env_pack = (env_c << 16) | (env_m & 0xFFFFu),
-                .inc_m = inc_m,
-                .inc_c = inc_c,
-                .fb_sh = ch->fb ? (9u - ch->fb) : 0u
-            };
-#ifdef __arm__
-            opl2_fm_ch16_m0(&args, mix, k_exprom_inv);
-#elif defined(__riscv) && defined(OPL2_COMPACT_TABLES)
-            opl2_fm_ch16_rv32(&args, mix, k_logsin_q, k_exprom_inv);
-#else
-            opl2_fm_ch16_c(&args, mix);
-#endif
-        } else {
-            mod->phase += inc_m << 4;
-            car->phase += inc_c << 4;
-        }
+        render_melodic16(chip, c, mix);
     }
 
     if ((chip->rhy & 0x20u) && (active & 0x01C0u)) {
-        render_rhythm16(chip, trem, mix);
+        render_rhythm16(chip, trem, mix, mix, mix);
     }
 
     for (uint32_t i = 0u; i < OPL2F_BLOCK_SAMPLES; ++i) {
@@ -817,3 +826,7 @@ void opl2_fast_render16(opl2_fast_t *chip, int16_t out[OPL2F_BLOCK_SAMPLES]) {
         out[i] = (int16_t)s;
     }
 }
+
+#ifdef SND2LPT_OPL3
+#include "opl3_fast.inc"
+#endif

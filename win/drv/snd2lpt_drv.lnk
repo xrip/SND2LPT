@@ -15,4 +15,5 @@ file build/win/obj/drv_vxd16.obj
 file build/win/obj/drv_ini16.obj
 file build/win/obj/drv_dlg16.obj
 file build/win/obj/drv_core16.obj
+file build/win/obj/drv_mpu16.obj
 option resource=build/win/obj/drv.res

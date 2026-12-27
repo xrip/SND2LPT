@@ -25,32 +25,52 @@ SND2LPT UNLOAD
 
 ## Resident driver
 
-Modes 0–3 use direct LPT output. Modes 4–9 can use a resident driver (TSR) for games that write to sound card ports. The TSR requires a 386 or later CPU and EMM386 4.46+ or QEMM 7.03+. For EMM386, a typical CONFIG.SYS entry is `DEVICE=C:\DOS\EMM386.EXE NOEMS`.
+Modes 0–3 use direct LPT output. Modes 4–12 can use a resident driver (TSR) for games that write to sound card ports.
+The TSR needs a 386 or later CPU and one of these memory managers to intercept port access.
+
+- EMM386 4.46 or later. A typical `CONFIG.SYS` entry is `DEVICE=C:\DOS\EMM386.EXE NOEMS`.
+- QEMM 7.03 or later.
+- JEMM386 with [QPIEMU](https://github.com/Baron-von-Riedesel/Jemm/blob/master/JLM/QPIEMU/QPIEMU.txt).
+  After JEMM386 starts, run `JLOAD QPIEMU.DLL`. SND2LPT calls the QPI interface directly. `STATUS` identifies this interface as QEMM.
 
 | Device | Default ports | Notes |
 | --- | --- | --- |
 | OPL2 | 388–389 | [ADPATCH](https://github.com/pdewacht/adlipt) for compatible games |
+| OPL3 | 388–38B | RP2040 only. Two YMF262 register banks. |
 | TND | 0C0 | Alias TANDY |
 | CMS | 220–22F | Game Blaster |
-| MIDI | 330–331 | Alias S2P. Use [SoftMPU](https://github.com/pdewacht/softmpu) for intelligent mode. |
+| MIDI | 330–331 | Alias S2P. The TSR supports [MPU-401 playback](#mpu-401-playback). |
+| MT32, CM32L | 330–331 | Modes 11 and 12 require the [Roland firmware](../rp2040/roland/README.md) for RP2040. |
 | SID | 280–29F | PY32 and RP2040. Alias SSI. Add ENT for port 200. |
 | AY | 220–22F | Aliases CSM and SM |
 
 The utility unloads an existing SND2LPT driver before it selects a new mode. Use `NOTSR` for native LPT software or external drivers. On older CPUs, the utility skips TSR installation. Some protected-mode games bypass I/O traps. For DOS games running inside Windows 3.1/95/98, use the [Windows driver kit](../win/README.md) instead of this TSR.
 
 ```bat
+SND2LPT OPL3
 SND2LPT AY 240
 SND2LPT SID 280 ENT
-SND2LPT MIDI NOTSR
-SOFTMPU.EXE /MPU:330 /OUTPUT:LPT1
+SND2LPT MIDI
 ```
+
+Use `SND2LPT OPL3 NOTSR` with native OPL3LPT software. On the falling edge of INIT, STROBE low selects an address and SELIN selects its bank. STROBE high writes data to the last address. Use SND2LPT to select the mode. The PicoVox OPL3 mode code selects MIDI here.
 
 ## Check the connection
 
 Stop playback. Reduce the volume. Disconnect the programmer before you connect the LPT port.
 
-- **All MCUs**. Run `SND2LPT PINS` to drive one output high at a time. Measure the DB25 pin relative to ground. Press a key to advance. Press Esc to finish. On CH32, use the [pin map](../docs/pinout.svg) instead of the PY32 GPIO labels. On RP2040, check the pin mapping in [rp2040_hal.h](../rp2040/rp2040_hal.h).
-- **PY32 and RP2040**. Run `SND2LPT DIAG` to check the 12 inputs and three status connections. The test interrupts playback. After the test, DOS requests the resident driver mode or OPL2 if the port has no driver.
+**All MCUs**
+
+1. Run `SND2LPT PINS` to drive one output high at a time.
+2. Measure the DB25 pin relative to ground.
+3. Press a key to advance. Press Esc to finish.
+
+For CH32, use the [pin map](../docs/pinout.svg) instead of the PY32 GPIO labels.
+For RP2040, use the pin numbers in [rp2040_hal.h](../rp2040/rp2040_hal.h).
+
+**PY32 and RP2040**
+
+Run `SND2LPT DIAG` to check the 12 inputs and three status connections. The test interrupts playback. After the test, DOS requests the resident driver mode or OPL2 if the port has no driver.
 
 | Result | Meaning |
 | --- | --- |
@@ -66,25 +86,87 @@ If a wiring fault blocks entry, use [manual entry on the PY32 PCB](../pcb/README
 
 BUSY and PE share PA14. DIAG cannot detect a swap between these two wires. A missing R3 or R4 causes a missing return path. The test cannot check individual ground wires, audio quality or timing under load.
 
+## MPU-401 playback
+
+Modes 7, 11 and 12 use the MPU-401 interface in `SND2LPT.COM`. The interface handles UART and intelligent playback.
+The game selects the protocol with commands to the MPU. The selected firmware determines the sound.
+
+1. For General MIDI, run `SND2LPT MIDI` with a compatible multi-device image.
+   For the Roland image, run `SND2LPT MT32` or `SND2LPT CM32L`.
+2. Select the same device in the game.
+3. Set the MPU port to `330h` unless you chose a different base address.
+
+For example, use these commands for Day of the Tentacle with the MT-32.
+
+```bat
+SND2LPT MT32
+TENTACLE.EXE r330
+```
+
+The DOS driver handles the following playback functions.
+
+- Reset, UART selection, status, acknowledgments and version queries
+- Direct MIDI messages, running status and SysEx
+- Eight timed tracks, conductor commands, tempo, time base and clock requests
+
+The controller starts in intelligent mode. Command `3Fh` selects UART. Command `FFh` resets the controller.
+The synthesis engine receives MIDI through the S2P link. The interface has no MIDI input or recording function.
+
+**Timer and interrupts.** The TSR uses the real-time clock (RTC) at 1,024 Hz for timed playback.
+If another program uses RTC interrupts, SND2LPT leaves the RTC unchanged. Timed tracks then cannot advance.
+UART playback does not need this timer.
+
+Games can poll the status port. For games that install an IRQ 2 or IRQ 9 handler, the TSR can call the new handler.
+This software notification does not drive a physical interrupt line.
+Close the game before you run `SND2LPT UNLOAD`.
+
+Use the built-in driver first. If a game needs an external MPU implementation, select `NOTSR` to release the ports.
+For example, the [S2P version of SoftMPU](https://github.com/pdewacht/softmpu#readme) supports this alternative on LPT1.
+
+```bat
+SND2LPT MT32 NOTSR
+SOFTMPU.EXE /MPU:330 /OUTPUT:LPT1
+```
+
+Omit SoftMPU's [`/MT32` option](https://github.com/pdewacht/softmpu/blob/master/SRC/MIDI.C#L573-L607) with the Roland image.
+That option sends extra bank and pitch commands for DreamBlaster.
+
+## Roland MT-32 and CM-32L on RP2040
+
+With the Roland firmware, `SND2LPT MT32` selects MT-32 1.07.
+`SND2LPT CM32L` selects CM-32L 1.02. Both models use the Roland PCM bank and accept user timbres through SysEx DT1.
+The eight melodic parts start on channels 2–9. Rhythm uses channel 10.
+For software that writes directly to S2P, add `NOTSR`.
+
 ## MT-32 program mapping
 
-MIDI starts in General MIDI mode. The prefix `F0 41 xx 16 12` selects approximate GM instruments for later MT-32 Program Change messages. The default pitch-bend range changes from 2 to 12 semitones. The parser ignores custom timbre data and checksums.
+On the multi-device builds, MIDI starts in General MIDI mode. The prefix `F0 41 xx 16 12` selects approximate GM instruments for later MT-32 Program Change messages. The default pitch-bend range changes from 2 to 12 semitones. The parser ignores custom timbres.
 
-GS (`F0 41 xx 42 12`), GM On (`F0 7E xx 09 01`), GM2 On (`F0 7E xx 09 03`) and the MPU reset command restore GM mapping. Here `xx` is the device ID.
+All three RP2040 MIDI engines accept [MT-32 System DT1 writes](https://www.dosdays.co.uk/topics/images/dusko_mt32/Roland%20MT-32%20Midi%20Implementation.pdf#page=8) to addresses `10 00 0D` through `10 00 15`. These set the receive channels for parts 1–8 and rhythm. Values `00`–`0F` select channels 1–16. Value `10` disables a part. Multiple parts can share a channel.
+
+The two GM engines accept all 16 channels until the first valid assignment. A partial write starts with channels 2–9 for the eight melodic parts and channel 10 for rhythm. Later writes change only the specified parts. The firmware checks the Roland checksum before it changes assignments.
+
+To move part 1 to channel 1, send `F0 41 10 16 12 10 00 0D 00 63 F7`.
+
+On the two GM engines, GS (`F0 41 xx 42 12`), GM On (`F0 7E xx 09 01`), GM2 On (`F0 7E xx 09 03`) and the MPU reset command restore GM program and channel mapping. Here `xx` is the device ID.
 
 ## Firmware updates
+
+For the RP2040 GM builds, install the complete UF2 via USB BOOTSEL first. The DOS updater writes only the application and preserves the sample bank.
 
 Use this command only on a board that already has a compatible LPT loader. For a blank chip, use [PY32 UART](../README.md#install-py32-firmware), [CH32 SWIO](../README.md#install-ch32-firmware), or [RP2040 USB BOOTSEL](../README.md#install-rp2040-firmware). See the [DOS update procedure](../README.md#update-firmware-from-dos) for files, commands and recovery.
 
 The command uses the eight data lines, INIT and ACK. The MCU reports the target and page size. The loader checks each written page. PY32 and RP2040 use 128-byte pages. CH32 uses 64-byte pages.
 
-For RP2040, run `SND2LPT FLASH RP2040.BIN` (I2S) or `SND2LPT FLASH RP2040_PWM.BIN` (PWM). The board first receives the complete image in RAM. Then it writes and checks the flash and restarts. If the transfer stops, the board returns to its installed firmware after 5 seconds. The image limit is 64 KB.
+For RP2040, run `SND2LPT FLASH RP2040.BIN` (I2S) or `SND2LPT FLASH RP2040PW.BIN` (PWM). The board first receives the complete image in RAM. Then it writes and checks the flash and restarts. If the transfer stops, the board returns to its installed firmware after 5 seconds. The image limit is 64 KiB.
+
+For the Roland edition, use `SND2LPT FLASH RP32LA.BIN` for I2S or `SND2LPT FLASH RP32LAPW.BIN` for PWM. Install the complete UF2 through BOOTSEL first. DOS updates preserve the bank.
 
 | Message | Action |
 | --- | --- |
 | No LPT loader reply | Check the port, cable and installed firmware. Use the initial programmer if the loader cannot start. |
 | Invalid device information | Check INIT, ACK and ground. Check the loader version. |
-| Firmware architecture does not match | Select the correct image. The target may still be in the loader. |
+| Firmware architecture does not match | Select the image for your MCU. The target may still be in the loader. |
 | Page check failed | Record the page number. Keep power connected. Retry if the loader responds. |
-| Flash write failed | RP2040 only. Keep the power on and run `FLASH` again. If the board lost power, use BOOTSEL. |
+| Flash write failed | RP2040 only. Keep the power on. Run `FLASH` again. If the board lost power, use BOOTSEL. |
 | No valid restart reply | Check whether the application starts before you select a mode. |

@@ -8,4 +8,5 @@ option description 'SND2LPT Virtual Sound Device Driver (Win95/98)'
 file build/win/obj/vxd_entry.obj
 file build/win/obj/vxd_main.obj
 file build/win/obj/vxd_core.obj
+file build/win/obj/vxd_mpu.obj
 export SND2LPT_DDB.1

@@ -13,7 +13,7 @@
 #define TRAY_ICON_ID     1
 
 #define IDM_MODE_OFF     1000
-#define IDM_MODE_BASE    1010 /* 1010..1019 = modes 0..9 */
+#define IDM_MODE_BASE    1010
 #define IDM_AUTO_MIDI    1030
 #define IDM_AUTO_WAVE    1031
 #define IDM_SETTINGS     1040

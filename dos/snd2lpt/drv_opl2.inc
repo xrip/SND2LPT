@@ -1,17 +1,24 @@
 ; Copyright 2026 (c) Ilya Maslennikov aka xrip (https://xrip.ru)
-; Mode 4: OPL2LPT / AdLib (base+0..1, INIT fall, PF0=0 addr / PF0=1 data)
+; Modes 4 and 10: OPL2LPT and OPL3LPT. SELIN selects the upper address bank.
 
 opl_addr:       db 0
 opl_status:     db 0
 
-opl2_dispatch:
+opl_dispatch:
         test cl, 4
         jz .rd
         push ax
         push bx
         push dx
-        test dl, dl
+        test dl, 1
         jnz .wr_data
+        test dl, 2
+        jz .low_addr
+        mov byte [opl_addr], 0  ; Upper register 04 selects four-operator pairs, not timers.
+        mov bx, 0x0501
+        call lpt_write_pulse
+        jmp .wr_done
+.low_addr:
         mov [opl_addr], al
         mov bx, 0x0D09          ; pre 0x0D (PF0=0), fall 0x09 (INIT=0), idle 0x04
         call lpt_write_pulse
@@ -45,7 +52,7 @@ opl2_dispatch:
         pop ax
         ret
 .rd:
-        test dl, dl
+        test dl, 1
         jnz .rd_ff
         mov al, [opl_status]
         ret

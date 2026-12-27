@@ -8,14 +8,17 @@ English · [Русский](README.ru.md)
 
 The board uses a ready-made **YD-RP2040** module from VCC-GND Studio. The module supplies the board from its USB-C port. The board measures 65 × 42 mm and uses no fine-pitch SMD parts. Use the dedicated [RP2040 case](../../case/rp2040/README.md) (the PY32/CH32 case does not fit).
 
-One board supports **two mutually exclusive audio output variants**:
+**Install only one audio output.** The two circuits share `GP26` and `GP27`.
+The `GY-PCM5102` module covers the PWM filter area.
 
-- **Variant 1 — I2S DAC:** solder the ready-made **GY-PCM5102** (`PCM5102A`) module at `U2` and flash `RP2040.uf2` (`rp2040` preset). Leave `R1`, `R2`, `C1`–`C4`, and `J2` unpopulated.
-- **Variant 2 — Stereo PWM:** solder the RC filter (`R1`, `R2`, `C1`–`C4`) and 3.5 mm jack `J2`, then flash `RP2040_PWM.uf2` (`rp2040-pwm` preset). Leave `U2` unpopulated.
+| Output | Install | Leave empty | Standard image and preset |
+| --- | --- | --- | --- |
+| I2S DAC | `GY-PCM5102` (`PCM5102A`) at `U2` | `R1`, `R2`, `C1`–`C4`, `J2` | `RP2040.uf2` · `rp2040` |
+| Stereo PWM | RC filter and 3.5 mm jack `J2` | `U2` | `RP2040PW.uf2` · `rp2040-pwm` |
 
-**Do not solder both variants on the same board.** Both share `GP26` and `GP27`, and the `GY-PCM5102` module covers the PWM filter area.
-
-**No one has assembled this board yet.** Order a small quantity first. Check your module before you order: the two pin rows must be 17.78 mm apart.
+**The PCB still needs its first physical assembly test.**
+Before you order, check that the two pin rows on your module are 17.78 mm apart.
+Order a small quantity first.
 
 ## Parts
 
@@ -46,25 +49,36 @@ The resistors and capacitors use hybrid THT / SMD (1206 or 0805) footprints. Ins
 ## Assemble the board
 
 1. Install the male DB25 at `J1` across the board edge. Solder pins 1–13 on the front and pins 14–25 on the back.
-2. Install **one** audio output variant:
-   - **I2S variant:** solder the `GY-PCM5102` module onto the 1×6 header at `U2`. Match `SCK`, `BCK`, `DIN`, `LCK`, `GND`, and `VIN` to the silkscreen labels. Leave `R1`, `R2`, `C1`–`C4`, and `J2` empty.
-   - **PWM variant:** solder `R1`, `R2`, `C1`–`C4` (observe polarity on `C3` and `C4`: `+` is left), and `J2`. Leave `U2` empty.
+2. Install the parts for the selected audio output.
+   - **I2S.** Align `SCK`, `BCK`, `DIN`, `LCK`, `GND` and `VIN` with the labels. Solder the module to the 1×6 header at `U2`.
+   - **PWM.** Put the positive leads of `C3` and `C4` on the left. Solder `R1`, `R2`, `C1`–`C4` and `J2`.
 3. Install `U1` with its USB-C port at the board edge. Pin 1 has the square pad.
-4. Check for a short from ground to `U1` pin 40 (`VOUT`). Correct any short before you apply power.
-5. Hold `BOOT` on the module and connect USB. Copy `RP2040.uf2` (I2S variant) or `RP2040_PWM.uf2` (PWM variant) to the new drive.
-6. Connect the LPT cable. Run `SND2LPT DIAG`.
+4. Check for a short from ground to `U1` pin 40 (`VOUT`). Remove any short before you apply power.
+5. Hold `BOOT` while you connect the module to USB. Release `BOOT` when the drive appears.
+6. Copy the [UF2 for your firmware and output](../../README.md#install-rp2040-firmware) to the drive.
+7. Check the LPT signal levels before you connect the cable. See [Design](#design).
+8. Connect the LPT cable. Run `SND2LPT DIAG`.
 
-Use `SND2LPT FLASH RP2040.BIN` or `SND2LPT FLASH RP2040_PWM.BIN` for [later updates from DOS](../../dos/README.md#firmware-updates).
+Use `SND2LPT FLASH RP2040.BIN` or `SND2LPT FLASH RP2040PW.BIN` for [later updates from DOS](../../dos/README.md#firmware-updates).
+
+The [dedicated Roland firmware](../../rp2040/roland/README.md) uses the same pins. Install `RP32LA.uf2` for I2S or `RP32LAPW.uf2` for PWM.
 
 ## Design
 
-- **LPT.** DB25 pins connect directly to RP2040 digital pins `GP1`–`GP17` without a level shifter. `GP0`, `GP18`, `GP29`, and `3V3` are left unconnected on the PCB. Although not officially rated for 5 V, these digital RP2040 pins handle 5 V LPT signals in this design. Check your host port levels if you use an uncommon adapter.
-- **Shared audio pins.** Both output variants use `GP26` and `GP27`:
-  - `GP26`: `I2S_DATA` (I2S) / `PWM_L` (`PWM5_A`, 96 kHz PWM)
-  - `GP27`: `I2S_BCLK` (I2S) / `PWM_R` (`PWM5_B`, 96 kHz PWM)
+- **LPT.** The PCB connects the DB25 directly to `GP1`–`GP17`. It has no level shifter.
+  The PCB leaves `GP0`, `GP18`, `GP29` and `3V3` open.
+
+  Projects with this wiring use 5 V LPT signals on the digital inputs.
+  A [Raspberry Pi engineer](https://forums.raspberrypi.com/viewtopic.php?p=2091712) describes a 5.0 V limit for non-ADC inputs while IOVDD is at 3.3 V.
+  This exceeds the [published input rating](https://datasheets.raspberrypi.com/rp2040/rp2040-datasheet.pdf#page=591).
+  Do not apply 5 V before the 3.3 V supply is stable. This guidance excludes the ADC pins.
+
+- **Audio.** Both outputs use `GP26` and `GP27`. The multi-device images use 96 kHz PWM.
+  - `GP26`: `I2S_DATA` (I2S) / `PWM_L` (`PWM5_A`)
+  - `GP27`: `I2S_BCLK` (I2S) / `PWM_R` (`PWM5_B`)
   - `GP28`: `I2S_LRCLK` (I2S only)
 - **I2S module.** `U2` uses the `GY-PCM5102` purple breakout board (~32 × 17 mm). Its `SCK` pin connects to `GND` on the PCB so the `PCM5102A` uses its internal PLL. `VIN` connects to `U1` pin 40 (`VOUT`).
-- **PWM filter.** Each channel uses a 1 kΩ / 10 nF low-pass filter (~15.9 kHz cutoff) followed by a 10 µF DC-blocking capacitor into `J2`. The firmware drives 96 kHz stereo PWM on slice 5 (`GP26`/`GP27`) from a 153.6 MHz clock (1,600 levels).
+- **PWM filter.** Each channel uses a 1 kΩ / 10 nF low-pass filter (~15.9 kHz cutoff) followed by a 10 µF DC-blocking capacitor into `J2`. The multi-device firmware drives 96 kHz stereo PWM on slice 5 (`GP26`/`GP27`) from a 153.6 MHz clock (1,600 levels).
 
 KiCad 10.0.9 reported 0 ERC errors, 0 ERC warnings, 0 DRC violations, 0 unconnected pads, and 0 schematic mismatches. The netlist agrees with the pins in [rp2040_hal.h](../../rp2040/rp2040_hal.h). The module dimensions come from an [unofficial collection of its data](https://github.com/initdc/YD-RP2040).
 

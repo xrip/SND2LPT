@@ -132,6 +132,10 @@ static const uint8_t k_mt32_to_gm[128] = {
     115, 112,  55, 124, 123,  55,  98, 115   /* 120..127 Sound Effects      */
 };
 
+static inline uint8_t default_bend_range(uint8_t mt32_mode) {
+    return mt32_mode ? 12u : 2u;
+}
+
 /* Pitch bend +/-12 semitones in Q14 (16384 = unity). */
 static const uint16_t k_pitch_bend_q14[25] = {
      8192u,  8679u,  9195u,  9742u, 10321u, 10935u, 11585u, 12274u, 13004u, 13777u,
@@ -298,10 +302,6 @@ static inline void set_gain_ramp(midi_voice_t *v) {
 #endif
 }
 
-static inline uint8_t chan_msg_len(uint8_t status) {
-    return ((status & 0xE0u) == 0xC0u) ? 2u : 3u;
-}
-
 static inline uint8_t scale_sustain(uint8_t vel, uint8_t sustain_level) {
     return (uint8_t)(midi_mul(midi_mul((uint32_t)vel, (uint32_t)sustain_level), 328u) >> 16);
 }
@@ -318,20 +318,10 @@ static uint8_t melodic_velocity(const midi_synth_t *m, uint8_t ch, uint8_t note,
     return (v > 255u) ? 255u : (uint8_t)v;
 }
 
-enum {
-    SYSEX_IDLE = 0,
-    SYSEX_MFR,
-    SYSEX_ROLAND_DEV,
-    SYSEX_UNIV_DEV,
-    SYSEX_ROLAND_MODEL,
-    SYSEX_UNIV_SUB1,
-    SYSEX_MT32_CMD,
-    SYSEX_GS_CMD,
-    SYSEX_GM_SUB2
-};
-
-static inline uint8_t default_bend_range(uint8_t mt32_mode) {
-    return mt32_mode ? 12u : 2u;
+static inline void midi_set_bend_range(midi_synth_t *m, uint8_t range) {
+    for (uint8_t i = 0u; i < MIDI_CHANNELS; ++i) {
+        m->chan[i].bend_range = range;
+    }
 }
 
 static void reset_channel_controllers(midi_synth_t *m, uint8_t ch) {
@@ -340,53 +330,6 @@ static void reset_channel_controllers(midi_synth_t *m, uint8_t ch) {
     m->chan[ch].bend_range = default_bend_range(m->mt32_mode);
     m->chan[ch].rpn_flags = 0u;
     m->sustain_mask &= (uint16_t)~(1u << ch);
-}
-
-/* Match Roland MT-32 (41 xx 16 12), GS (41 xx 42 12), and GM On (7E xx 09 01/03). */
-__attribute__((noinline))
-static void midi_sysex_byte(midi_synth_t *m, uint8_t byte) {
-    uint8_t next = SYSEX_IDLE;
-    int8_t target = -1;
-
-    switch (m->sysex_state) {
-    case SYSEX_MFR:
-        if (byte == 0x41u) { next = SYSEX_ROLAND_DEV; }
-        else if (byte == 0x7Eu) { next = SYSEX_UNIV_DEV; }
-        break;
-    case SYSEX_ROLAND_DEV:
-        next = SYSEX_ROLAND_MODEL;
-        break;
-    case SYSEX_UNIV_DEV:
-        next = SYSEX_UNIV_SUB1;
-        break;
-    case SYSEX_ROLAND_MODEL:
-        if (byte == 0x16u) { next = SYSEX_MT32_CMD; }
-        else if (byte == 0x42u) { next = SYSEX_GS_CMD; }
-        break;
-    case SYSEX_UNIV_SUB1:
-        if (byte == 0x09u) { next = SYSEX_GM_SUB2; }
-        break;
-    case SYSEX_MT32_CMD:
-        if (byte == 0x12u) { target = 1; }
-        break;
-    case SYSEX_GS_CMD:
-        if (byte == 0x12u) { target = 0; }
-        break;
-    case SYSEX_GM_SUB2:
-        if (byte == 0x01u || byte == 0x03u) { target = 0; }
-        break;
-    default:
-        break;
-    }
-
-    m->sysex_state = next;
-    if (target >= 0 && m->mt32_mode != (uint8_t)target) {
-        m->mt32_mode = (uint8_t)target;
-        uint8_t range = default_bend_range(m->mt32_mode);
-        for (uint8_t i = 0u; i < MIDI_CHANNELS; ++i) {
-            m->chan[i].bend_range = range;
-        }
-    }
 }
 
 void midi_synth_reset(midi_synth_t *m) {
@@ -765,8 +708,7 @@ static void midi_dispatch(midi_synth_t *m, uint8_t status, uint8_t d1, uint8_t d
     }
 
     if (cmd == 0xCu) {
-        uint8_t prog = d1 & 0x7Fu;
-        m->chan[ch].program = m->mt32_mode ? k_mt32_to_gm[prog] : prog;
+        m->chan[ch].program = d1;
         return;
     }
 
@@ -783,6 +725,132 @@ static void midi_dispatch(midi_synth_t *m, uint8_t status, uint8_t d1, uint8_t d
                 v->phase_inc = calc_note_inc(v->note, pq14);
             }
         }
+    }
+}
+
+static inline uint8_t chan_msg_len(uint8_t status) {
+    return ((status & 0xE0u) == 0xC0u) ? 2u : 3u;
+}
+
+enum {
+    SYSEX_IDLE = 0,
+    SYSEX_MFR,
+    SYSEX_ROLAND_DEV,
+    SYSEX_UNIV_DEV,
+    SYSEX_ROLAND_MODEL,
+    SYSEX_UNIV_SUB1,
+    SYSEX_MT32_CMD,
+    SYSEX_GS_CMD,
+    SYSEX_GM_SUB2,
+    SYSEX_MT32_DATA
+};
+
+#ifdef SND2LPT_MT32_CHANNELS
+static void mt32_detach(midi_synth_t *m, unsigned ch) {
+    /* The old receive channel can no longer send pedal-up or note-off. */
+    midi_dispatch(m, 0xB0u | ch, 64u, 0u);
+    midi_dispatch(m, 0xB0u | ch, 120u, 0u);
+}
+
+/* MT-32 system offsets 0x0D..0x15 select the receive channels for eight parts and rhythm. */
+static void mt32_assign(midi_synth_t *m) {
+    const uint8_t *data = m->dt1;
+    if (m->dt1_len < 5u || data[0] != 0x10u || data[1] != 0u) { return; }
+    uint8_t sum = 0u;
+    for (unsigned i = 0; i < m->dt1_len; ++i) { sum += data[i]; }
+    if (sum & 0x7Fu) { return; }
+
+    for (unsigned i = 3u; i + 1u < m->dt1_len; ++i) {
+        unsigned offset = data[2] + i - 3u;
+        if (offset < 0x0Du || offset > 0x15u || data[i] > 16u) { continue; }
+        unsigned part = offset - 0x0Du;
+        if (!m->assigned) {
+            mt32_detach(m, 0u);
+            for (unsigned ch = 10; ch < MIDI_CHANNELS; ++ch) { mt32_detach(m, ch); }
+            for (unsigned j = 0; j < 9u; ++j) { m->part_channel[j] = j + 1u; }
+            m->assigned = 1u;
+        }
+        if (m->part_channel[part] != data[i]) {
+            mt32_detach(m, part + 1u);
+            m->part_channel[part] = data[i];
+        }
+    }
+}
+#endif
+
+static inline void midi_route(midi_synth_t *m, uint8_t status, uint8_t d1, uint8_t d2) {
+    if ((status >> 4) == 0xCu && m->mt32_mode) { d1 = k_mt32_to_gm[d1]; }
+#ifdef SND2LPT_MT32_CHANNELS
+    /* Keep each program on its part. Several parts can share one receive channel. */
+    if (m->assigned) {
+        for (unsigned i = 0; i < 9u; ++i) {
+            if (m->part_channel[i] == (status & 15u)) {
+                midi_dispatch(m, (status & 0xF0u) | (i + 1u), d1, d2);
+            }
+        }
+        return;
+    }
+#endif
+    midi_dispatch(m, status, d1, d2);
+}
+
+/* Match Roland MT-32 (41 xx 16 12), GS (41 xx 42 12), and GM On (7E xx 09 01/03). */
+__attribute__((noinline))
+static void midi_sysex_byte(midi_synth_t *m, uint8_t byte) {
+    uint8_t next = SYSEX_IDLE;
+    int8_t target = -1;
+
+    switch (m->sysex_state) {
+    case SYSEX_MFR:
+        if (byte == 0x41u) { next = SYSEX_ROLAND_DEV; }
+        else if (byte == 0x7Eu) { next = SYSEX_UNIV_DEV; }
+        break;
+    case SYSEX_ROLAND_DEV:
+        next = SYSEX_ROLAND_MODEL;
+        break;
+    case SYSEX_UNIV_DEV:
+        next = SYSEX_UNIV_SUB1;
+        break;
+    case SYSEX_ROLAND_MODEL:
+        if (byte == 0x16u) { next = SYSEX_MT32_CMD; }
+        else if (byte == 0x42u) { next = SYSEX_GS_CMD; }
+        break;
+    case SYSEX_UNIV_SUB1:
+        if (byte == 0x09u) { next = SYSEX_GM_SUB2; }
+        break;
+    case SYSEX_MT32_CMD:
+        if (byte == 0x12u) { target = 1; }
+        break;
+    case SYSEX_GS_CMD:
+        if (byte == 0x12u) { target = 0; }
+        break;
+    case SYSEX_GM_SUB2:
+        if (byte == 0x01u || byte == 0x03u) { target = 0; }
+        break;
+    default:
+        break;
+    }
+
+#ifdef SND2LPT_MT32_CHANNELS
+    if (target == 1) {
+        m->dt1_len = 0u;
+        next = SYSEX_MT32_DATA;
+    } else if (target == 0 && m->assigned) {
+        for (unsigned i = 1u; i <= 9u; ++i) { mt32_detach(m, i); }
+        m->assigned = 0u;
+    } else if (m->sysex_state == SYSEX_MT32_DATA) {
+        if (byte == 0xF7u) {
+            mt32_assign(m);
+        } else if (m->dt1_len < sizeof(m->dt1)) {
+            m->dt1[m->dt1_len++] = byte;
+            next = SYSEX_MT32_DATA;
+        }
+    }
+#endif
+    m->sysex_state = next;
+    if (target >= 0 && m->mt32_mode != (uint8_t)target) {
+        m->mt32_mode = (uint8_t)target;
+        midi_set_bend_range(m, default_bend_range(m->mt32_mode));
     }
 }
 
@@ -805,7 +873,7 @@ void midi_synth_write_byte(midi_synth_t *m, uint8_t byte) {
         if (m->msg_pos == len) {
             m->msg_len = 0;
             if (m->msg[0] < 0xF0u) {
-                midi_dispatch(m, m->msg[0], m->msg[1], len == 3u ? m->msg[2] : 0u);
+                midi_route(m, m->msg[0], m->msg[1], len == 3u ? m->msg[2] : 0u);
             }
         }
         return;
@@ -821,10 +889,12 @@ void midi_synth_write_byte(midi_synth_t *m, uint8_t byte) {
         m->sysex_state = SYSEX_MFR;
         return;
     }
-    m->sysex_state = SYSEX_IDLE;
     if (byte == 0xF7u) {
+        if (m->sysex_state == SYSEX_MT32_DATA) { midi_sysex_byte(m, byte); }
+        m->sysex_state = SYSEX_IDLE;
         return;
     }
+    m->sysex_state = SYSEX_IDLE;
     m->msg[0] = byte;
     m->msg_pos = 1u;
     if (byte < 0xF0u) {

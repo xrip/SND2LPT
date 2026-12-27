@@ -1,4 +1,5 @@
 /* Copyright 2026 (c) Ilya Maslennikov aka xrip (https://xrip.ru) */
+#include <stddef.h>
 #include "snd2lpt_core.h"
 
 void s2l_memset(void *dst, s2l_u8 val, s2l_u32 len) {
@@ -36,9 +37,12 @@ void snd2lpt_config_defaults(snd2lpt_config_t *cfg) {
 
 s2l_u16 snd2lpt_mode_port(const snd2lpt_config_t *cfg, s2l_u8 mode) {
     switch (mode) {
-    case SND2LPT_DEV_OPL2: return cfg->port_opl2;
+    case SND2LPT_DEV_OPL2:
+    case SND2LPT_DEV_OPL3: return cfg->port_opl2;
     case SND2LPT_DEV_TND:  return cfg->port_tnd;
     case SND2LPT_DEV_CMS:  return cfg->port_cms;
+    case SND2LPT_DEV_MT32:
+    case SND2LPT_DEV_CM32L:
     case SND2LPT_DEV_MIDI: return cfg->port_midi;
     case SND2LPT_DEV_SID:  return cfg->port_sid;
     case SND2LPT_DEV_AY:   return cfg->port_ay;
@@ -49,8 +53,11 @@ s2l_u16 snd2lpt_mode_port(const snd2lpt_config_t *cfg, s2l_u8 mode) {
 s2l_u16 snd2lpt_mode_port_count(s2l_u8 mode) {
     switch (mode) {
     case SND2LPT_DEV_OPL2: return SND2LPT_PORTS_OPL2;
+    case SND2LPT_DEV_OPL3: return SND2LPT_PORTS_OPL3;
     case SND2LPT_DEV_TND:  return SND2LPT_PORTS_TND;
     case SND2LPT_DEV_CMS:  return SND2LPT_PORTS_CMS;
+    case SND2LPT_DEV_MT32:
+    case SND2LPT_DEV_CM32L:
     case SND2LPT_DEV_MIDI: return SND2LPT_PORTS_MIDI;
     case SND2LPT_DEV_SID:  return SND2LPT_PORTS_SID;
     case SND2LPT_DEV_AY:   return SND2LPT_PORTS_AY;
@@ -62,8 +69,8 @@ void snd2lpt_core_reset_chips(snd2lpt_core_t *c) {
     c->opl_addr     = 0u;
     c->opl_status   = 0u;
     c->cms_detect   = 0u;
-    c->mpu_uart     = 0u;
-    c->mpu_ack      = 0u;
+    mpu401_io(&c->mpu, MPU_INIT, 0);
+    c->mpu_flags    = 0u;
     c->sid_last_bus = 0u;
     c->sid_v3_flo   = 0u;
     c->sid_v3_fhi   = 0u;
@@ -99,7 +106,7 @@ s2l_u8 snd2lpt_pcvx_byte(s2l_u8 dev_id) {
 
 void snd2lpt_park_ctrl(snd2lpt_core_t *c, s2l_u8 dev_id) {
     /* Falling-edge modes idle at 0x04; rising-edge modes (TND, MIDI) stay at INIT=0. */
-    if (dev_id == SND2LPT_DEV_OPL2 || dev_id == SND2LPT_DEV_CMS ||
+    if (dev_id == SND2LPT_DEV_OPL2 || dev_id == SND2LPT_DEV_OPL3 || dev_id == SND2LPT_DEV_CMS ||
         dev_id == SND2LPT_DEV_SID  || dev_id == SND2LPT_DEV_AY ||
         dev_id == SND2LPT_DEV_STEREO || dev_id == SND2LPT_DEV_DSS) {
         c->io.outb(c->io.ctx, (s2l_u16)(c->lpt_port + 2u), SND2LPT_CTRL_IDLE);
@@ -145,15 +152,18 @@ static void lpt_write_pulse(snd2lpt_core_t *c, s2l_u8 data, s2l_u8 pre, s2l_u8 s
     c->io.outb(c->io.ctx, ctrl, SND2LPT_CTRL_IDLE);
 }
 
-/* Mode 4: OPL2LPT / AdLib (base+0..1). */
+/* OPL3 adds a second address port. Both data ports use the last selected register. */
 s2l_u8 snd2lpt_io_opl2(snd2lpt_core_t *c, s2l_u16 off, int is_out, s2l_u8 val) {
     if (!is_out) {
-        return (off == 0u) ? c->opl_status : 0xFFu;
+        return (off == 0u || off == 2u) ? c->opl_status : 0xFFu;
     }
     if (off == 0u) {
         c->opl_addr = val;
         lpt_write_pulse(c, val, 0x0Du, 0x09u);
-    } else if (off == 1u) {
+    } else if (off == 2u) {
+        c->opl_addr = 0u; /* Upper-bank 04 controls pairing, not timers. */
+        lpt_write_pulse(c, val, 0x05u, 0x01u);
+    } else if (off == 1u || off == 3u) {
         if (c->opl_addr == 0x04u) {
             if (val & 0x80u) {
                 c->opl_status = 0u;
@@ -230,35 +240,18 @@ void snd2lpt_midi_send_raw_byte(snd2lpt_core_t *c, s2l_u8 byte, int is_cmd) {
     c->io.outb(c->io.ctx, ctrl, (s2l_u8)(bl | 0x04u));
 }
 
-/* Mode 7: DreamBlaster S2P / MPU-401 UART (base+0..1). */
+void mpu401_send(mpu401_t *mpu, uint16_t word) {
+    snd2lpt_core_t *c = (snd2lpt_core_t *)((char *)mpu - offsetof(snd2lpt_core_t, mpu));
+    snd2lpt_midi_send_raw_byte(c, (s2l_u8)word, word >> 8);
+}
+
 s2l_u8 snd2lpt_io_midi(snd2lpt_core_t *c, s2l_u16 off, int is_out, s2l_u8 val) {
-    if (!is_out) {
-        if (off == 0u) {
-            if (c->mpu_ack) {
-                c->mpu_ack = 0u;
-                return 0xFEu;
-            }
-            return 0x00u;
-        }
-        /* Status port: bit 6 = 0 (write ready), bit 7 = 0 if ACK pending. */
-        return c->mpu_ack ? 0x00u : 0x80u;
-    }
-    if (off == 0u) {
-        snd2lpt_midi_send_raw_byte(c, val, 0);
-    } else if (off == 1u) {
-        if (val == 0xFFu) {
-            c->mpu_uart = 0u;
-            c->mpu_ack  = 1u;
-            snd2lpt_midi_send_raw_byte(c, val, 1);
-        } else if (val == 0x3Fu) {
-            c->mpu_uart = 1u;
-            c->mpu_ack  = 1u;
-            snd2lpt_midi_send_raw_byte(c, val, 1);
-        } else if (c->mpu_uart == 0u) {
-            c->mpu_ack = 1u;
-        }
-    }
-    return 0xFFu;
+    s2l_u16 op, result;
+    if (off > 1u) return 0xFFu;
+    op = (s2l_u16)((is_out ? MPU_WRITE : MPU_READ) + off);
+    result = mpu401_io(&c->mpu, op, val);
+    c->mpu_flags = result & (MPU_IRQ | MPU_TIMER);
+    return (s2l_u8)result;
 }
 
 /* Mode 8: Innovation SSI-2001 / MOS 6581 SID (base+0..31). */
@@ -386,9 +379,12 @@ s2l_u8 snd2lpt_io_ay(snd2lpt_core_t *c, s2l_u16 off, int is_out, s2l_u8 val) {
 
 s2l_u8 snd2lpt_io_dispatch(snd2lpt_core_t *c, s2l_u8 mode, s2l_u16 off, int is_out, s2l_u8 val) {
     switch (mode) {
-    case SND2LPT_DEV_OPL2: return snd2lpt_io_opl2(c, off, is_out, val);
+    case SND2LPT_DEV_OPL2:
+    case SND2LPT_DEV_OPL3: return snd2lpt_io_opl2(c, off, is_out, val);
     case SND2LPT_DEV_TND:  return snd2lpt_io_tnd(c, off, is_out, val);
     case SND2LPT_DEV_CMS:  return snd2lpt_io_cms(c, off, is_out, val);
+    case SND2LPT_DEV_MT32:
+    case SND2LPT_DEV_CM32L:
     case SND2LPT_DEV_MIDI: return snd2lpt_io_midi(c, off, is_out, val);
     case SND2LPT_DEV_SID:  return snd2lpt_io_sid(c, off, is_out, val);
     case SND2LPT_DEV_AY:   return snd2lpt_io_ay(c, off, is_out, val);
@@ -430,8 +426,9 @@ s2l_u8 snd2lpt_midi_short_len(s2l_u8 status) {
 }
 
 void snd2lpt_midi_reset(snd2lpt_core_t *c) {
-    c->mpu_uart = 1u;
-    c->mpu_ack  = 0u;
+    mpu401_io(&c->mpu, MPU_INIT, 0);
+    c->mpu.uart = 1u;
+    c->mpu_flags = 0;
     snd2lpt_midi_send_raw_byte(c, 0xFFu, 1);
     snd2lpt_midi_send_raw_byte(c, 0x3Fu, 1);
 }

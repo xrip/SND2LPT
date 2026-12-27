@@ -2,33 +2,18 @@
 #include <stdbool.h>
 #include "hardware/irq.h"
 #include "hardware/sync.h"
-#include "hardware/timer.h"
 #include "py32_config.h"
 #include "rp2040_devices.h"
 #include "rp2040_hal.h"
-#include "rp2040_lpt_flash.h"
-#include "square_synth.h"
-#include "ay_synth.h"
-#include "sid_synth.h"
-#include "midi_synth.h"
-#include "opl2_fast.h"
+#include "synth_commands.h"
 
-_Static_assert(OPL2F_BLOCK_SAMPLES == MIDI_BLOCK_SAMPLES, "Synth block size mismatch");
-
-/* Only one synth engine is active at a time. */
-static union {
-    tandy_synth_t tandy;
-    cms_synth_t   cms;
-    ay_synth_t    ay;
-    sid_synth_t   sid;
-    midi_synth_t  midi;
-    opl2_fast_t   opl2;
-} g_synth;
+static vox_synth_mem_t g_synth;
 
 /* 96 kHz output frames for each synth sample. The synths run at 24, 32 or 48 kHz. */
 static const uint8_t g_frame_repeat[VOX_DEV_COUNT] = {
     [VOX_DEV_OPL2] = 3u, [VOX_DEV_TANDY] = 2u, [VOX_DEV_CMS] = 2u,
-    [VOX_DEV_MIDI] = 4u, [VOX_DEV_SID] = 3u,   [VOX_DEV_AY] = 3u
+    [VOX_DEV_MIDI] = 4u, [VOX_DEV_SID] = 3u,   [VOX_DEV_AY] = 3u,
+    [VOX_DEV_OPL3] = 3u
 };
 
 static vox_dev_id_t g_active_dev;
@@ -52,9 +37,6 @@ static volatile uint32_t g_dss_head;
 static volatile uint32_t g_dss_tail;
 static uint32_t          g_dss_phase;
 static uint8_t           g_dss_sample;
-
-/* Mode switch state (LPT command). */
-static bool g_pcvx_armed;
 
 /* ---------------- LPT capture ---------------- */
 
@@ -92,6 +74,14 @@ static void lpt_control_event(uint32_t now, uint32_t rose, uint32_t fell) {
 
     case VOX_DEV_OPL2:
         if (fell & LPT_INIT) { cmd_fifo_push(word); }
+        break;
+
+    case VOX_DEV_OPL3:
+        /* SELIN selects the bank only on address writes. */
+        if (fell & LPT_INIT) {
+            if ((now & (LPT_SELIN | LPT_STROBE)) == LPT_SELIN) { word |= 1u << 9; }
+            cmd_fifo_push(word);
+        }
         break;
 
     case VOX_DEV_TANDY:
@@ -144,21 +134,6 @@ static void lpt_capture_isr(void) {
 
 /* ---------------- Device lifecycle ---------------- */
 
-/* PIO drives the handshake line of these modes. Software drives the other status lines. */
-static void route_status_lines(vox_dev_id_t dev) {
-    gpio_put_masked((1u << PIN_LPT_ACK) | (1u << PIN_LPT_BUSY) | (1u << PIN_LPT_PE), 0u);
-    gpio_set_function(PIN_LPT_ACK, dev == VOX_DEV_TANDY ? LPT_PIO_FUNC : GPIO_FUNC_SIO);
-    gpio_set_function(PIN_LPT_BUSY, dev == VOX_DEV_STEREO ? LPT_PIO_FUNC : GPIO_FUNC_SIO);
-    gpio_set_function(PIN_LPT_PE, dev == VOX_DEV_FTL ? LPT_PIO_FUNC : GPIO_FUNC_SIO);
-}
-
-/* Gives all status lines to software and stops the sound. vox_device_select starts a device again. */
-static void vox_device_stop(void) {
-    irq_set_enabled(LPT_PIO_IRQ, false);
-    route_status_lines(VOX_DEV_COVOX);
-    audio_reset();
-}
-
 static void vox_device_select(vox_dev_id_t dev) {
     irq_set_enabled(LPT_PIO_IRQ, false);
     g_active_dev = dev;
@@ -171,10 +146,11 @@ static void vox_device_select(vox_dev_id_t dev) {
     g_stereo_l = 0x80u;
     g_stereo_r = 0x80u;
     g_opl2_addr = 0u;
-    route_status_lines(dev);
+    lpt_route_status(dev);
 
     switch (dev) {
     case VOX_DEV_OPL2:  opl2_fast_reset(&g_synth.opl2);   break;
+    case VOX_DEV_OPL3:  opl3_fast_reset(&g_synth.opl3);   break;
     case VOX_DEV_TANDY: tandy_synth_reset(&g_synth.tandy); break;
     case VOX_DEV_CMS:   cms_synth_reset(&g_synth.cms);    break;
     case VOX_DEV_MIDI:  midi_synth_reset(&g_synth.midi);  break;
@@ -191,78 +167,9 @@ static void vox_device_select(vox_dev_id_t dev) {
 }
 
 void vox_devices_init(void) {
+    opl3_init_waves();
     irq_set_exclusive_handler(LPT_PIO_IRQ, lpt_capture_isr);
     vox_device_select(SND2LPT_DEFAULT_DEV);
-}
-
-/* ---------------- Mode switching and link test ---------------- */
-
-enum { ECHO_TIMEOUT_MS = 600u };
-
-/* SND2LPT DIAG: after 8 ms of quiet, any input change clocks out the previous levels.
- * Toggling the whole bus avoids dependence on one correctly wired clock pin. */
-static void lpt_echo(uint32_t timeout_ms) {
-    vox_device_stop();
-
-    uint32_t previous = lpt_levels(), sample = 0u, bit = 16u;
-    uint32_t start = time_us_32(), last_change = start;
-    while (time_us_32() - start < timeout_ms * 1000u) {
-        if (lpt_levels() == previous) { continue; }
-        /* Allow skew between wires on a parallel transition. */
-        busy_wait_us_32(2u);
-        uint32_t levels = lpt_levels();
-        if (levels == previous) { continue; }
-        uint32_t now = time_us_32();
-        if (now - last_change >= 8000u) {
-            sample = previous;
-            bit = 0u;
-        }
-        last_change = now;
-        previous = levels;
-        if (bit < 16u) {
-            bool busy = ((sample | 0x3000u) >> bit) & 1u;
-            gpio_put(PIN_LPT_ACK, ((sample | 0xA000u) >> bit) & 1u);
-            gpio_put(PIN_LPT_BUSY, busy);
-            gpio_put(PIN_LPT_PE, busy);
-            if (++bit == 16u) {
-                start = now;
-                timeout_ms = ECHO_TIMEOUT_MS;
-            }
-        }
-    }
-    vox_device_select(g_active_dev);
-}
-
-/* DOS mode command: STROBE=1, AUTOFEED=0, INIT=1, SELIN=0 for at least 50 us. */
-static bool mode_command_active(uint32_t levels) {
-    return (levels & LPT_CONTROL) == (LPT_STROBE | LPT_INIT);
-}
-
-static void poll_mode_command(void) {
-    uint32_t levels = lpt_levels();
-    if (!mode_command_active(levels)) {
-        if (!(levels & LPT_STROBE)) { g_pcvx_armed = false; }
-        return;
-    }
-    if (g_pcvx_armed) { return; }
-    busy_wait_us_32(50u);
-    levels = lpt_levels();
-    if (!mode_command_active(levels)) { return; }
-    g_pcvx_armed = true;
-
-    uint8_t cmd = (uint8_t)levels;
-    if (cmd == 0xEBu) {
-        lpt_echo(ECHO_TIMEOUT_MS);
-    } else if (cmd == 0xEDu) {
-        vox_device_stop();
-        lpt_flash();
-        vox_device_select(g_active_dev);
-    } else if (!__builtin_parity(cmd) && (cmd >> 6) == 3u) {
-        uint32_t wanted = ((cmd >> 1) & 31u) - 2u;
-        if (wanted < VOX_DEV_COUNT) {
-            vox_device_select((vox_dev_id_t)wanted);
-        }
-    }
 }
 
 /* ---------------- Audio rendering ---------------- */
@@ -310,56 +217,9 @@ static void render_direct(vox_dev_id_t dev) {
 static void drain_cmd_fifo(vox_dev_id_t dev) {
     /* Leave time for audio even when the host keeps writing. */
     for (unsigned n = 0; n < 16u && g_cmd_tail != g_cmd_head; ++n) {
-        uint32_t word = g_cmd_fifo[g_cmd_tail];
+        uint16_t word = g_cmd_fifo[g_cmd_tail];
         g_cmd_tail = (g_cmd_tail + 1u) & CMD_FIFO_MASK;
-        uint8_t target = (uint8_t)(word >> 9);
-        uint8_t flag = (uint8_t)((word >> 8) & 1u);
-        uint8_t val = (uint8_t)word;
-
-        switch (dev) {
-        case VOX_DEV_OPL2:
-            if (flag) {
-                opl2_fast_write(&g_synth.opl2, g_opl2_addr, val);
-            } else {
-                g_opl2_addr = val;
-            }
-            break;
-        case VOX_DEV_TANDY:
-            tandy_synth_write(&g_synth.tandy, val);
-            break;
-        case VOX_DEV_CMS:
-            cms_synth_write(&g_synth.cms, target, flag, val);
-            break;
-        case VOX_DEV_MIDI:
-            if (flag) {
-                midi_synth_write_cmd(&g_synth.midi, val);
-            } else {
-                midi_synth_write_byte(&g_synth.midi, val);
-            }
-            break;
-        case VOX_DEV_SID:
-            if (target == 0u) {
-                if (flag) {
-                    sid_synth_write(&g_synth.sid, g_synth.sid.reg_addr, val);
-                } else {
-                    g_synth.sid.reg_addr = val & 0x1Fu;
-                }
-            } else if (flag) {
-                sid_synth_reset(&g_synth.sid);
-            }
-            break;
-        case VOX_DEV_AY:
-            if (target < 2u) {
-                ay_synth_write(&g_synth.ay, target, flag, val);
-            } else if (flag) {
-                ay_synth_reset(&g_synth.ay);
-            } else {
-                ay_synth_write_dac(&g_synth.ay, val);
-            }
-            break;
-        default:
-            break;
-        }
+        synth_write_command(&g_synth, &g_opl2_addr, dev, word);
     }
 }
 
@@ -372,6 +232,8 @@ static void render_block(vox_dev_id_t dev, uint32_t repeat) {
     if (dev == VOX_DEV_OPL2) {
         opl2_fast_render16(&g_synth.opl2, left);
         second = left;
+    } else if (dev == VOX_DEV_OPL3) {
+        opl3_fast_render16(&g_synth.opl3, left, right);
     } else {
         midi_synth_render16(&g_synth.midi, left, right);
     }
@@ -394,7 +256,8 @@ static void render_sample(vox_dev_id_t dev, uint32_t repeat) {
 }
 
 void vox_device_poll(void) {
-    poll_mode_command();
+    uint32_t requested = lpt_poll_mode(g_active_dev);
+    if (requested < VOX_DEV_COUNT) { vox_device_select((vox_dev_id_t)requested); }
 
     vox_dev_id_t dev = g_active_dev;
     if (dev < VOX_DEV_OPL2) {
@@ -403,7 +266,7 @@ void vox_device_poll(void) {
     }
 
     drain_cmd_fifo(dev);
-    if (dev == VOX_DEV_OPL2 || dev == VOX_DEV_MIDI) {
+    if (dev == VOX_DEV_OPL2 || dev == VOX_DEV_OPL3 || dev == VOX_DEV_MIDI) {
         render_block(dev, g_frame_repeat[dev]);
     } else {
         render_sample(dev, g_frame_repeat[dev]);

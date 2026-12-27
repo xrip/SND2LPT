@@ -17,6 +17,9 @@
 #define IDC_EN_MIDI         117
 #define IDC_EN_SID          118
 #define IDC_EN_AY           119
+#define IDC_EN_OPL3         120
+#define IDC_EN_MT32         121
+#define IDC_EN_CM32L        122
 
 #define IDC_PORT_OPL2       124
 #define IDC_PORT_TND        125

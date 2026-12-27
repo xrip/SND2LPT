@@ -3,6 +3,7 @@
 #define SND2LPT_CORE_H
 
 #include "snd2lpt_proto.h"
+#include "../../common/mpu401.h"
 
 #define SND2LPT_CTRL_SEND   0x0Eu
 #define SND2LPT_CTRL_CLEAR  0x0Bu
@@ -42,16 +43,15 @@ typedef struct snd2lpt_core_tag {
     s2l_u8  switch_phase;
     s2l_u8  switch_target;
 
-    /* OPL2 state (Mode 4). */
+    /* OPL2 and OPL3 share the primary timers. */
     s2l_u8 opl_addr;
     s2l_u8 opl_status;
 
     /* CMS state (Mode 6). */
     s2l_u8 cms_detect;
 
-    /* MIDI MPU-401 UART state (Mode 7). */
-    s2l_u8 mpu_uart;
-    s2l_u8 mpu_ack;
+    mpu401_t mpu;
+    s2l_u16 mpu_flags;
 
     /* SID state (Mode 8). */
     s2l_u8 sid_last_bus;
@@ -92,7 +92,7 @@ s2l_u8  snd2lpt_io_sid_ent(int is_out, s2l_u8 val);
 s2l_u8  snd2lpt_io_ay(snd2lpt_core_t *c, s2l_u16 off, int is_out, s2l_u8 val);
 s2l_u8  snd2lpt_io_dispatch(snd2lpt_core_t *c, s2l_u8 mode, s2l_u16 off, int is_out, s2l_u8 val);
 
-/* Direct MIDI output helpers (Mode 7 protocol). */
+/* Direct MIDI output helpers for S2P. */
 void    snd2lpt_midi_send_raw_byte(snd2lpt_core_t *c, s2l_u8 byte, int is_cmd);
 void    snd2lpt_midi_send_bytes(snd2lpt_core_t *c, const s2l_u8 *buf, s2l_u16 len);
 s2l_u8  snd2lpt_midi_short_len(s2l_u8 status);

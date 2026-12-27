@@ -4,12 +4,15 @@
 
 #include <stdint.h>
 
-/* 24-voice General MIDI wavetable and drum synthesizer at 24 kHz for DreamBlaster S2P. */
-
 #define MIDI_MAX_VOICES    24u
 #define MIDI_CHANNELS      16u
 #define MIDI_BLOCK_SAMPLES 16u
 
+#ifdef SND2LPT_MIDI_GM
+typedef struct {
+    uint8_t bank_ready;
+} midi_synth_t;
+#else
 typedef struct {
     uint8_t  channel;
     uint8_t  note;
@@ -80,10 +83,17 @@ typedef struct {
     uint8_t  msg_len;
     uint8_t  sysex_state;
     uint8_t  mt32_mode;
-#if !defined(MIDI_COMPACT_LOG)
+#ifndef MIDI_COMPACT_LOG
     uint32_t rank_key[MIDI_MAX_VOICES];
 #endif
+#ifdef SND2LPT_MT32_CHANNELS
+    uint8_t part_channel[9];
+    uint8_t assigned;
+    uint8_t dt1_len;
+    uint8_t dt1[27]; /* Three address bytes, 23 system parameters and a checksum. */
+#endif
 } midi_synth_t;
+#endif
 
 void midi_synth_reset(midi_synth_t *m);
 void midi_synth_write_byte(midi_synth_t *m, uint8_t byte);

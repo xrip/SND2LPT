@@ -2,6 +2,16 @@
 #ifndef SND2LPT_RP2040_LPT_FLASH_H
 #define SND2LPT_RP2040_LPT_FLASH_H
 
+#include <stdint.h>
+
+/* The updater owns the port and its buffer until the application resumes. */
+enum { LPT_IMAGE_KB = 64 };
+typedef union {
+    uint8_t image[LPT_IMAGE_KB * 1024];
+    uint16_t words[LPT_IMAGE_KB * 512];
+} lpt_input_t;
+extern lpt_input_t lpt_input;
+
 /* Restarts the chip after a successful update. Returns after any failure. */
 void lpt_flash(void);
 

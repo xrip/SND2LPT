@@ -1,15 +1,58 @@
 /* Copyright 2026 (c) Ilya Maslennikov aka xrip (https://xrip.ru) */
-/* RP2040 firmware in rp2040js, with the LPT connector on one side and decoded I2S on the other. */
+/* RP2040 firmware in rp2040js with LPT input and I2S or PWM output. */
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { Simulator, ConsoleLogger, LogLevel } from 'rp2040js';
 
-export const PIN = { DIR: 0, D0: 1, SELIN: 12, ERROR: 13, ACK: 14, BUSY: 15, PE: 16, SELECT: 17, UNMUTE: 29 };
+export const PIN = { D0: 1, ERROR: 13, ACK: 14, BUSY: 15, PE: 16, SELECT: 17 };
 const FIFO_SIZE = 256;
+
+/* The transfer functions in dos/snd2lpt/flash.inc */
+export class Updater {
+    constructor(board) {
+        this.board = board;
+        board.command(0xED);
+        this.clock = 0;
+        this.send('VOXF');
+        this.info = [this.receive(), this.receive(), this.receive(), this.receive()];
+    }
+    send(bytes) {
+        for (const byte of Buffer.from(bytes)) {
+            const { board } = this;
+            this.clock ^= 1;
+            board.outb(0, byte);
+            board.outb(2, this.clock ? 0x0F : 0x0B);
+            const start = board.ns;
+            while ((board.status() >> 6 & 1) !== this.clock) {
+                if (board.ns - start > 100e6) { throw new Error('no ACK'); }
+            }
+        }
+    }
+    receive() {
+        let value = 0;
+        for (let bit = 0; bit < 8; ++bit) {
+            this.board.outb(2, 0x0F);
+            this.board.run(63 * this.board.ioNs);
+            value |= (this.board.status() >> 6 & 1) << bit;
+            this.board.outb(2, 0x0B);
+            this.board.run(32 * this.board.ioNs);
+        }
+        return value;
+    }
+    page(index, data, damage = 0) {
+        const bytes = [index & 255, index >> 8, ...data];
+        const sums = [bytes.reduce((a, b) => a ^ b), bytes.reduce((a, b) => a + b) & 255];
+        this.send(['P'.charCodeAt(0), index & 255, index >> 8, 0, data[0] ^ damage, ...data.subarray(1), ...sums]);
+        return this.receive();
+    }
+}
 
 export class Board {
     constructor(bootromPath, buildDir) {
-        const nm = execFileSync('arm-none-eabi-nm', [buildDir + '/RP2040.elf'], { encoding: 'utf8', maxBuffer: 1 << 26 });
+        this.name = ['RP2040PW', 'RP2040', 'RP32LAPW', 'RP32LA'].find(n => existsSync(buildDir + '/' + n + '.elf'));
+        this.pwm = this.name.endsWith('PW');
+        const path = buildDir + '/' + this.name;
+        const nm = execFileSync('arm-none-eabi-nm', [path + '.elf'], { encoding: 'utf8', maxBuffer: 1 << 26 });
         this.symbols = Object.fromEntries(nm.split(/\r?\n/).map((line) => line.split(' ')).filter((f) => f.length === 3)
             .map(([address, , name]) => [name, parseInt(address, 16)]));
         this.bootrom = new Uint32Array(new Uint8Array(readFileSync(bootromPath)).buffer);
@@ -20,7 +63,22 @@ export class Board {
         this.frames = [];
         this.shift = this.bclk = this.lrclk = this.left = 0;
         this.minFill = Infinity;
-        this.start(readFileSync(buildDir + '/RP2040.bin'));
+        this.firmware = readFileSync(path + '.bin');
+        this.bank = this.symbols.gm_bank_blob ? readFileSync(buildDir + '/gm_bank.bin') :
+            this.symbols.la_pcm ? readFileSync(buildDir + '/roland.bin') : null;
+        if (this.bank) {
+            const uf2 = readFileSync(path + '.uf2');
+            const flash = Buffer.alloc(4 << 20, 0xFF);
+            for (let i = 0; i < uf2.length; i += 512) {
+                const address = uf2.readUInt32LE(i + 12) - 0x10000000;
+                uf2.copy(flash, address, i + 32, i + 32 + uf2.readUInt32LE(i + 16));
+            }
+            check('UF2 application', this.firmware.compare(flash, 0, this.firmware.length), 0);
+            check('UF2 bank', this.bank.compare(flash, 65536, 65536 + this.bank.length), 0);
+            this.start(flash);
+        } else {
+            this.start(this.firmware);
+        }
     }
 
     start(flash) {
@@ -33,6 +91,19 @@ export class Board {
         this.mcu.core.PC = 0x10000000;
         /* The emulator steps PIO from timers. Step it here to keep the real clock ratios. */
         for (const pio of this.mcu.pio) { pio.run = () => {}; }
+        if (this.pwm) {
+            const { pwm, dma } = rp2040;
+            const interrupt = pwm.channelInterrupt.bind(pwm);
+            pwm.channelInterrupt = (slice) => {
+                interrupt(slice);
+                if (slice !== 5) { return; } // GP26 and GP27
+                /* rp2040js holds DREQ high. Each PWM wrap must request only one frame. */
+                dma.clearDREQ(24 + slice);
+                const { cc, top } = pwm.channels[slice];
+                const sample = (level) => (level - ((top + 1) >> 1)) * 65536 / (top + 1);
+                this.frames.push([sample(cc & 0xFFFF), sample(cc >>> 16)]);
+            };
+        }
         Object.defineProperty(this.mcu, 'gpioValues', { get: () => this.inputs });
         this.mcu.peripherals[0x40058].onWatchdogTrigger = () => { this.restart = true; };
         this.romErase = this.romFunction('RE');
@@ -40,6 +111,7 @@ export class Board {
         this.restart = false;
         this.cycle = 0;
         this.fifoSeen = 0;
+        this.initCores?.();
         this.run(20e6); /* Boot time */
     }
 
@@ -70,11 +142,11 @@ export class Board {
     pin(n) { return this.mcu.gpio[n].outputValue ? 1 : 0; }
 
     decodeI2s() {
-        const pins = this.mcu.pio[0].pinValues;
-        const bclk = (pins >> 27) & 1;
+        const pins = this.mcu.pio[0].pinValues >>> 26;
+        const bclk = (pins >> 1) & 1;
         if (bclk && !this.bclk) {
-            const lrclk = (pins >> 28) & 1;
-            this.shift = ((this.shift << 1) | ((pins >> 26) & 1)) & 0xFFFF;
+            const lrclk = (pins >> 2) & 1;
+            this.shift = ((this.shift << 1) | (pins & 1)) & 0xFFFF;
             if (lrclk !== this.lrclk) {
                 const sample = (this.shift << 16) >> 16;
                 if (lrclk) { this.left = sample; } else { this.frames.push([this.left, sample]); }
@@ -90,7 +162,7 @@ export class Board {
             if (this.restart) { this.start(this.mcu.flash); }
             const { mcu } = this;
             if (mcu.core.PC < 0x4000) { this.emulateFlashRom(); }
-            const cycles = mcu.core.executeInstruction();
+            const cycles = this.stepCores ? this.stepCores() : mcu.core.executeInstruction();
             const elapsed = cycles * 1e9 / mcu.clkSys;
             this.cycle += cycles;
             this.ns += elapsed;
@@ -107,8 +179,9 @@ export class Board {
                     }
                 }
             }
-            const tail = ((mcu.dma.channels[0].readAddr + mcu.dma.channels[1].readAddr) >> 2) & 255;
-            this.minFill = Math.min(this.minFill, (this.word('g_audio_head') - tail) & 255);
+            const mask = this.pwm && this.symbols.la_pcm ? 1023 : 255;
+            const tail = ((mcu.dma.channels[0].readAddr + mcu.dma.channels[1].readAddr) >> 2) & mask;
+            this.minFill = Math.min(this.minFill, (this.word('g_audio_head') - tail) & mask);
         }
     }
 
@@ -127,6 +200,34 @@ export class Board {
             (this.pin(PIN.SELECT) << 4) | (this.pin(PIN.ERROR) << 3);
     }
 
+    command(byte) {
+        const hold = this.symbols.la_pcm ? 2e6 : 200e3;
+        this.outb(0, byte);
+        this.outb(2, 0x0E);
+        this.run(hold);
+        this.outb(0, 0);
+        this.outb(2, 0x0B);
+        this.run(hold);
+    }
+
+    modeRequest(mode) {
+        let cmd = 0xC0 | ((mode + 2) << 1);
+        for (let bits = cmd; bits; bits &= bits - 1) cmd ^= 1;
+        this.command(cmd);
+        this.captured();
+    }
+
+    /* S2P uses STROBE to distinguish MPU commands from MIDI data. */
+    sendMidi(...words) {
+        for (const word of words) {
+            const port = word & 0x100 ? 0 : 1;
+            this.outb(0, word & 255);
+            this.outb(2, port);
+            this.run(this.ioNs);
+            this.outb(2, port | 4);
+        }
+    }
+
     /* Register writes that the firmware captured since the last call. */
     captured() {
         const words = [];
@@ -138,7 +239,7 @@ export class Board {
 }
 
 /* One tone for each synth as captured words: data in bits 0..7, STROBE in bit 8, target in bits 9..10. */
-const registers = (list) => list.flatMap(([reg, value]) => [reg, 0x100 | value]);
+const registers = (list) => list.flatMap(([reg, value]) => [(reg & 255) | ((reg & 256) << 1), 0x100 | value]);
 const SID_440HZ = Math.round(440 * 16777216 / 894886);
 const saa1099 = (n) => 7159090 / 512 * 8 / (511 - n); /* Octave 3 */
 export const TONES = {
@@ -148,10 +249,16 @@ export const TONES = {
     CMS: { mode: 6, pitch: [saa1099(33), saa1099(200)], words: [0, 0x200].flatMap((chip) =>
         [[0x1C, 0x02], [0x1C, 0x01], [0x00, chip ? 0xF0 : 0x0F], [0x08, chip ? 200 : 33], [0x10, 0x03], [0x14, 0x01]]
             .flatMap(([reg, value]) => [chip | 0x100 | reg, chip | value])) },
-    MIDI: { mode: 7, pitch: [440, 440], words: [0x1FF, 0x13F, 0xC0, 80, 0x90, 69, 120] },
+    MIDI: { mode: 7, pitch: [440, 440], words: [0x1FF, 0x13F, 0xC0, 73, 0x90, 69, 120] },
     SID: { mode: 8, pitch: [440, 440], words: registers([[0x18, 0x0F], [0x05, 0x00], [0x06, 0xF0], [0x00, SID_440HZ & 255],
         [0x01, SID_440HZ >> 8], [0x04, 0x21]]) },
-    AY: { mode: 9, pitch: [440.4, 440.4], words: registers([[7, 0x3E], [0, 254], [1, 0], [8, 15]]) }
+    AY: { mode: 9, pitch: [440.4, 440.4], words: registers([[7, 0x3E], [0, 254], [1, 0], [8, 15]]) },
+    /* Left: two operators. Right: only the last carrier of a four-operator pair. */
+    OPL3: { mode: 10, pitch: [440, 660], words: registers([
+        [0x105, 1], [0x104, 8],
+        [0x23, 0x21], [0x63, 0xF0], [0x83, 0x0F], [0xC0, 0x10], [0xA0, 0x44], [0xB0, 0x32],
+        [0x12B, 0x21], [0x16B, 0xF0], [0x18B, 0x0F], [0x1C3, 0x20], [0x1A0, 0x66], [0x1B0, 0x33]
+    ]) }
 };
 
 /* Autocorrelation: the first strong peak is one period. A peak some periods later gives the precision. */

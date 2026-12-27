@@ -41,9 +41,9 @@ Disconnect all cables before you solder. Use the [parts list](../docs/bom.csv) f
 5. Install C1 and C2 (100 nF each). Install C3 and C4 (10 nF each).
 6. Install C5 and C6 (10 µF each). Install C7 (47 µF) beside J2. Align each positive lead with the plus mark.
 7. Install the male DB25 at J1 across the board edge. Solder pins 1–13 on the front and pins 14–25 on the back.
-8. Install the USB-C power module at J2 and the stereo jack at J3.
+8. Install the USB-C power module at J2. Install the stereo jack at J3.
 9. Install a six-pin 2.54 mm header at J4 or use temporary contacts.
-10. Check for a short between +5 V and ground. Correct any short before you apply power.
+10. Check for a short between +5 V and ground. Remove any short before you apply power.
 11. Program the MCU. Use the [J4 pin table](#programming-and-recovery) and the instructions for your MCU.
 
 ### Capacitor dimensions
@@ -94,7 +94,7 @@ Use a male DB25 plug with solder cups. Disconnect power, the programmer and the 
 
 ### PY32F003F18P6TU
 
-Connect PA14 to DB25 pin 11 through R3 and to pin 12 through R4. Use a separate 330 Ω resistor for each wire. Leave pins 13 and 15 open.
+Connect PA14 to DB25 pin 11 through R3. Connect PA14 to pin 12 through R4. Use a separate 330 Ω resistor for each wire. Leave pins 13 and 15 open.
 
 ![PY32 wiring from the solder cups to the MCU, power supply and stereo jack](../docs/wiring-py32.svg)
 

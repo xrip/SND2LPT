@@ -51,7 +51,7 @@ static void reset_bus(mock_bus_t *b, snd2lpt_core_t *c) {
 
 static void test_pcvx_parity(void) {
     int id;
-    for (id = 0; id < 10; id++) {
+    for (id = 0; id < (int)SND2LPT_DEV_COUNT; id++) {
         s2l_u8 code = snd2lpt_pcvx_byte((s2l_u8)id);
         int ones = 0, bit;
         assert((code & 0xC0u) == 0xC0u);
@@ -132,7 +132,7 @@ static void test_midi(void) {
     assert(snd2lpt_io_midi(&c, 1, 0, 0) == 0x80);
     snd2lpt_io_midi(&c, 1, 1, 0x3F);              /* UART mode */
     assert(snd2lpt_io_midi(&c, 0, 0, 0) == 0xFE);
-    assert(c.mpu_uart == 1);
+    assert(c.mpu.uart == 1);
     assert(snd2lpt_midi_short_len(0x90) == 3);
     assert(snd2lpt_midi_short_len(0xC0) == 2);
     assert(snd2lpt_midi_short_len(0xF8) == 1);

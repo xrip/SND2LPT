@@ -28,23 +28,15 @@ static void midi_notify(UINT msg, DWORD p1, DWORD p2) {
     }
 }
 
-static void midi_send_raw(const s2l_u8 FAR *buf, s2l_u16 len) {
+static BOOL midi_send_raw(const s2l_u8 FAR *buf, s2l_u16 len) {
+    s2l_u16 i;
     if (vxd16_is_connected()) {
-        s2l_u16 off = 0u;
-        while (off < len) {
-            s2l_u16 chunk = (s2l_u16)(len - off);
-            if (chunk > SND2LPT_MIDI_MAX_CHUNK) {
-                chunk = SND2LPT_MIDI_MAX_CHUNK;
-            }
-            vxd16_midi_write(buf + off, chunk);
-            off = (s2l_u16)(off + chunk);
-        }
-    } else {
-        s2l_u16 i;
-        for (i = 0u; i < len; i++) {
-            direct_midi_byte(buf[i]);
-        }
+        return vxd16_midi_write(buf, len) == SND2LPT_OK;
     }
+    for (i = 0u; i < len; i++) {
+        direct_midi_byte(buf[i]);
+    }
+    return TRUE;
 }
 
 void drv_midi_cleanup(void) {
@@ -121,8 +113,8 @@ DWORD CALLBACK _export modMessage(UINT uDeviceID, UINT uMessage, DWORD dwUser,
         b[1] = (s2l_u8)((dwParam1 >> 8) & 0xFFu);
         b[2] = (s2l_u8)((dwParam1 >> 16) & 0xFFu);
         len = snd2lpt_midi_short_len(b[0]);
-        if (len > 0u) {
-            midi_send_raw(b, len);
+        if (len && !midi_send_raw(b, len)) {
+            return MIDIERR_NOTREADY;
         }
         return MMSYSERR_NOERROR;
     }
@@ -141,7 +133,9 @@ DWORD CALLBACK _export modMessage(UINT uDeviceID, UINT uMessage, DWORD dwUser,
             while (remain > 0UL) {
                 s2l_u16 chunk = (remain > SND2LPT_MIDI_MAX_CHUNK)
                                 ? SND2LPT_MIDI_MAX_CHUNK : (s2l_u16)remain;
-                midi_send_raw(p, chunk);
+                if (!midi_send_raw(p, chunk)) {
+                    return MIDIERR_NOTREADY;
+                }
                 p += chunk;
                 remain -= chunk;
             }
@@ -163,9 +157,9 @@ DWORD CALLBACK _export modMessage(UINT uDeviceID, UINT uMessage, DWORD dwUser,
             msg[0] = (s2l_u8)(0xB0u | ch);
             msg[1] = 123u;
             msg[2] = 0u;
-            midi_send_raw(msg, 3u);
+            if (!midi_send_raw(msg, 3u)) return MIDIERR_NOTREADY;
             msg[1] = 121u;
-            midi_send_raw(msg, 3u);
+            if (!midi_send_raw(msg, 3u)) return MIDIERR_NOTREADY;
         }
         return MMSYSERR_NOERROR;
     }

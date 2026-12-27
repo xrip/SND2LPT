@@ -9,15 +9,20 @@ SYS_CRITICAL_INIT       equ 0000h
 DEVICE_INIT             equ 0001h
 INIT_COMPLETE           equ 0002h
 SYSTEM_EXIT             equ 0005h
+VM_TERMINATE            equ 000Ah
+DESTROY_VM              equ 000Ch
 SYS_DYNAMIC_DEVICE_INIT equ 001Bh
 SYS_DYNAMIC_DEVICE_EXIT equ 001Ch
 W32_DEVICEIOCONTROL     equ 0023h
 
 ; VMM services (device 0x0001)
 VMM_Get_VMM_Version         equ 00010000h
+VMM_Get_Cur_VM_Handle       equ 00010001h
+VMM_Test_Sys_VM_Handle      equ 00010004h
 VMM_Map_Flat                equ 0001001Ch
 VMM_Set_Global_Time_Out     equ 0001003Ch
 VMM_Cancel_Time_Out         equ 0001003Eh
+VMM_Get_System_Time         equ 0001003Fh
 VMM_Install_IO_Handler      equ 00010096h
 VMM_Enable_Global_Trapping  equ 00010097h
 VMM_Disable_Global_Trapping equ 00010099h
@@ -28,6 +33,8 @@ VMM_Remove_IO_Handler       equ 00010116h   ; Win95/98 only (vmm_ver >= 0x0400)
 
 ; VPICD services (device 0x0003)
 VPICD_Virtualize_IRQ        equ 00030001h
+VPICD_Set_Int_Request       equ 00030002h
+VPICD_Clear_Int_Request     equ 00030003h
 VPICD_Phys_EOI              equ 00030004h
 VPICD_Physically_Mask       equ 00030008h
 VPICD_Physically_Unmask     equ 00030009h

@@ -12,6 +12,7 @@ REQ_FLASH  equ 7
 
 req_mode:       db REQ_SET
 opt_notsr:      db 0
+tsr_end:        dw resident_base_end
 user_base_port: dw 0
 dev_entry:      dw 0
 found_free_id:  db 0
@@ -135,6 +136,11 @@ main:
         je .ent_ok
         mov byte [cfg_ent_mode], 0
 .ent_ok:
+        cmp word [cfg_dispatch], midi_dispatch
+        jne .dispatch_table
+        mov byte [cfg_mpu], 1
+        mov word [tsr_end], resident_end
+.dispatch_table:
         ; Patch EMM386 dispatch table for cfg_base_port .. cfg_base_port+cnt-1
         mov ax, [cfg_base_port]
         mov di, emm386_table
@@ -147,13 +153,15 @@ main:
         loop .patch_tbl
 
         ; Park LPT control port safely for the selected synth edge polarity:
-        ; Falling-edge modes (4=OPL2, 6=CMS, 8=SID, 9=AY) -> idle 0x04 (rising only).
-        ; Rising-edge modes (5=TND, 7=MIDI) -> stay at INIT=0 (no spurious edge).
+        ; Falling-edge modes (OPL2, OPL3, CMS, SID, AY) -> idle 0x04 (rising only).
+        ; Rising-edge modes (TND and all MIDI devices) stay at INIT=0.
         mov al, [cfg_dev_id]
         cmp al, 5
         je .skip_idle
         cmp al, 7
         je .skip_idle
+        cmp al, 11
+        jae .skip_idle
         mov dx, [cfg_lpt_port]
         add dx, 2
         mov al, 0x04
@@ -174,6 +182,10 @@ main:
         jmp exit_err_msg
 
 .hook_amis:
+        cmp byte [cfg_mpu], 0
+        je .set_id
+        call mpu_install
+.set_id:
         mov al, [free_amis_id]
         mov [amis_id], al
         mov ax, 0x352D
@@ -206,7 +218,8 @@ main:
         int 0x21
         mov word [0x002C], 0
 .stay:
-        mov dx, resident_end + 15
+        mov dx, [tsr_end]
+        add dx, 15
         mov cl, 4
         shr dx, cl
         mov ax, 0x3100
@@ -356,7 +369,7 @@ send_pcvx_mode:
         mov dx, msg_dot_crlf
         jmp puts
 
-; AL = device ID (0..9 -> code 0x02..0x0B)
+; AL = device ID (0..12 -> code 0x02..0x0E)
 send_pcvx_id:
         add al, 2
         and al, 0x1F

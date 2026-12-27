@@ -1,0 +1,8 @@
+SECTIONS
+{
+    ASSERT(LOADADDR(.scratch_y) + SIZEOF(.scratch_y) <= ORIGIN(FLASH) + 64K,
+           "Firmware exceeds the 64 KiB DOS update area")
+    .sample_bank ORIGIN(FLASH) + 64K : {
+        KEEP(*(.gm_bank .la_bank))
+    } > FLASH
+}

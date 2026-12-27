@@ -2,23 +2,7 @@
 #include <stdint.h>
 #include "py32_devices.h"
 #include "py32_hal.h"
-#include "square_synth.h"
-#include "ay_synth.h"
-#include "sid_synth.h"
-#include "midi_synth.h"
-#include "opl2_fast.h"
-
-_Static_assert(OPL2F_BLOCK_SAMPLES == MIDI_BLOCK_SAMPLES, "Synth block size mismatch");
-
-/* Single shared SRAM union: only one synth engine is active at a time (~1.0 KB total). */
-typedef union {
-    tandy_synth_t tandy;
-    cms_synth_t   cms;
-    ay_synth_t    ay;
-    sid_synth_t   sid;
-    midi_synth_t  midi;
-    opl2_fast_t   opl2;
-} vox_synth_mem_t;
+#include "synth_commands.h"
 
 static vox_synth_mem_t g_synth;
 static volatile vox_dev_id_t g_active_dev = VOX_DEV_COVOX;
@@ -370,50 +354,7 @@ static void drain_cmd_fifo(vox_dev_id_t dev) {
     for (unsigned n = 0; n < 16u && g_cmd_tail != g_cmd_head; ++n) {
         uint16_t word = g_cmd_fifo[g_cmd_tail];
         g_cmd_tail = (uint16_t)((g_cmd_tail + 1u) & CMD_FIFO_MASK);
-
-        if (dev == VOX_DEV_OPL2) {
-            if ((word & 0x0100u) == 0u) {
-                g_opl2_addr = (uint8_t)(word & 0xFFu);
-            } else {
-                opl2_fast_write(&g_synth.opl2, g_opl2_addr, (uint8_t)(word & 0xFFu));
-            }
-        } else if (dev == VOX_DEV_TANDY) {
-            tandy_synth_write(&g_synth.tandy, (uint8_t)(word & 0xFFu));
-        } else if (dev == VOX_DEV_CMS) {
-            uint8_t chip = (uint8_t)((word >> 9) & 1u);
-            uint8_t is_addr = (uint8_t)((word >> 8) & 1u);
-            cms_synth_write(&g_synth.cms, chip, is_addr, (uint8_t)(word & 0xFFu));
-        } else if (dev == VOX_DEV_MIDI) {
-            if ((word & 0x0100u) == 0u) {
-                midi_synth_write_byte(&g_synth.midi, (uint8_t)(word & 0xFFu));
-            } else {
-                midi_synth_write_cmd(&g_synth.midi, (uint8_t)(word & 0xFFu));
-            }
-        } else if (dev == VOX_DEV_SID) {
-            uint8_t tag = (uint8_t)((word >> 9) & 3u);
-            uint8_t flag = (uint8_t)((word >> 8) & 1u);
-            uint8_t val = (uint8_t)(word & 0xFFu);
-            if (tag == 0u) {
-                if (flag == 0u) {
-                    g_synth.sid.reg_addr = val & 0x1Fu;
-                } else {
-                    sid_synth_write(&g_synth.sid, g_synth.sid.reg_addr, val);
-                }
-            } else if (flag != 0u) {
-                sid_synth_reset(&g_synth.sid);
-            }
-        } else if (dev == VOX_DEV_AY) {
-            uint8_t tag = (uint8_t)((word >> 9) & 3u);
-            uint8_t flag = (uint8_t)((word >> 8) & 1u);
-            uint8_t val = (uint8_t)(word & 0xFFu);
-            if (tag < 2u) {
-                ay_synth_write(&g_synth.ay, tag, flag, val);
-            } else if (flag == 0u) {
-                ay_synth_write_dac(&g_synth.ay, val);
-            } else {
-                ay_synth_reset(&g_synth.ay);
-            }
-        }
+        synth_write_command(&g_synth, &g_opl2_addr, dev, word);
     }
 }
 

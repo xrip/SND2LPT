@@ -15,21 +15,42 @@
       "name": "rp2040",
       "displayName": "RP2040 with I2S DAC (needs PICO_SDK_PATH)",
       "generator": "Ninja",
-      "binaryDir": "${sourceDir}/build/rp2040",
+      "binaryDir": "${sourceDir}/build/${presetName}",
       "cacheVariables": {
         "SND2LPT_TARGET": "rp2040",
-        "SND2LPT_RP2040_PWM": "OFF"
+        "SND2LPT_RP2040_PWM": "OFF",
+        "SND2LPT_MIDI_GM": "OFF"
       }
     },
     {
       "name": "rp2040-pwm",
+      "inherits": "rp2040",
       "displayName": "RP2040 with stereo PWM on GP26/GP27 (needs PICO_SDK_PATH)",
-      "generator": "Ninja",
-      "binaryDir": "${sourceDir}/build/rp2040-pwm",
-      "cacheVariables": {
-        "SND2LPT_TARGET": "rp2040",
-        "SND2LPT_RP2040_PWM": "ON"
-      }
+      "cacheVariables": { "SND2LPT_RP2040_PWM": "ON" }
+    },
+    {
+      "name": "rp2040-gm",
+      "inherits": "rp2040",
+      "displayName": "RP2040 I2S with 16-bit GM.DLS (4 MiB)",
+      "cacheVariables": { "SND2LPT_MIDI_GM": "ON" }
+    },
+    {
+      "name": "rp2040-pwm-gm",
+      "inherits": "rp2040-pwm",
+      "displayName": "RP2040 PWM with 16-bit GM.DLS (4 MiB)",
+      "cacheVariables": { "SND2LPT_MIDI_GM": "ON" }
+    },
+    {
+      "name": "rp2040-roland",
+      "inherits": "rp2040",
+      "displayName": "RP2040 I2S, Roland MT-32 and CM-32L (2 MiB)",
+      "cacheVariables": { "SND2LPT_ROLAND": "ON" }
+    },
+    {
+      "name": "rp2040-pwm-roland",
+      "inherits": "rp2040-pwm",
+      "displayName": "RP2040 PWM, Roland MT-32 and CM-32L (2 MiB)",
+      "cacheVariables": { "SND2LPT_ROLAND": "ON" }
     },
     {
       "name": "ch32-psg",
@@ -88,6 +109,22 @@
     {
       "name": "rp2040-pwm",
       "configurePreset": "rp2040-pwm"
+    },
+    {
+      "name": "rp2040-gm",
+      "configurePreset": "rp2040-gm"
+    },
+    {
+      "name": "rp2040-pwm-gm",
+      "configurePreset": "rp2040-pwm-gm"
+    },
+    {
+      "name": "rp2040-roland",
+      "configurePreset": "rp2040-roland"
+    },
+    {
+      "name": "rp2040-pwm-roland",
+      "configurePreset": "rp2040-pwm-roland"
     },
     {
       "name": "ch32-psg",

@@ -33,7 +33,10 @@ typedef int32_t  s2l_i32;
 #define SND2LPT_DEV_MIDI       7u
 #define SND2LPT_DEV_SID        8u
 #define SND2LPT_DEV_AY         9u
-#define SND2LPT_DEV_COUNT      10u
+#define SND2LPT_DEV_OPL3       10u
+#define SND2LPT_DEV_MT32       11u
+#define SND2LPT_DEV_CM32L      12u
+#define SND2LPT_DEV_COUNT      13u
 #define SND2LPT_DEV_OFF        0xFFu
 
 /* Default base I/O ports and ranges. */
@@ -47,13 +50,14 @@ typedef int32_t  s2l_i32;
 #define SND2LPT_SID_ENT_PORT   0x0200u
 
 #define SND2LPT_PORTS_OPL2     2u
+#define SND2LPT_PORTS_OPL3     4u
 #define SND2LPT_PORTS_TND      1u
 #define SND2LPT_PORTS_CMS      16u
 #define SND2LPT_PORTS_MIDI     2u
 #define SND2LPT_PORTS_SID      32u
 #define SND2LPT_PORTS_AY       16u
 
-#define SND2LPT_DEFAULT_MASK   0x03FFu /* All 10 modes enabled. */
+#define SND2LPT_DEFAULT_MASK   ((1u << SND2LPT_DEV_COUNT) - 1u)
 
 /* Wave DAC modes and RTC rates. */
 #define SND2LPT_WAVE_COVOX     0u

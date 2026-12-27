@@ -5,7 +5,7 @@
 #define S2L_CHK(lbl, id, x, y, w, h) \
     CONTROL lbl, id, "BUTTON", BS_AUTOCHECKBOX | WS_TABSTOP, x, y, w, h
 
-IDD_SETTINGS DIALOG 20, 20, 270, 210
+IDD_SETTINGS DIALOG 20, 20, 270, 226
 STYLE DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
 CAPTION "SND2LPT Settings"
 FONT 8, "MS Sans Serif"
@@ -15,7 +15,7 @@ BEGIN
     LTEXT           "Hex:", -1, 128, 10, 20, 10
     EDITTEXT        IDC_LPT_CUSTOM, 150, 8, 40, 12, ES_AUTOHSCROLL | WS_TABSTOP
 
-    GROUPBOX        "Enabled devices and base I/O ports (hex)", -1, 8, 26, 254, 108
+    GROUPBOX        "Enabled devices and base I/O ports (hex)", -1, 8, 26, 254, 124
     S2L_CHK("0: Covox", IDC_EN_COVOX, 16, 40, 62, 10)
     S2L_CHK("1: Stereo-On-1", IDC_EN_STEREO, 82, 40, 66, 10)
     S2L_CHK("2: FTL", IDC_EN_FTL, 152, 40, 44, 10)
@@ -36,16 +36,20 @@ BEGIN
     S2L_CHK("9: AY8930", IDC_EN_AY, 134, 94, 52, 10)
     EDITTEXT        IDC_PORT_AY, 192, 93, 36, 12, ES_AUTOHSCROLL | WS_TABSTOP
 
-    S2L_CHK("SID ENT port (0x200 -> 0xA5)", IDC_SID_ENT, 16, 114, 150, 10)
+    S2L_CHK("SID ENT port (0x200 -> 0xA5)", IDC_SID_ENT, 16, 114, 116, 10)
+    S2L_CHK("10: OPL3 (uses OPL2 port)", IDC_EN_OPL3, 134, 114, 120, 10)
 
-    GROUPBOX        "Windows playback", -1, 8, 138, 254, 46
-    LTEXT           "Wave DAC:", -1, 16, 151, 44, 10
-    COMBOBOX        IDC_WAVE_DAC, 62, 149, 100, 60, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
-    COMBOBOX        IDC_WAVE_RATE, 168, 149, 86, 60, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
-    S2L_CHK("Auto-switch MIDI", IDC_AUTO_MIDI, 16, 168, 96, 10)
-    S2L_CHK("Auto-switch Wave DAC", IDC_AUTO_WAVE, 124, 168, 120, 10)
+    S2L_CHK("11: MT-32 (MIDI port)", IDC_EN_MT32, 16, 130, 116, 10)
+    S2L_CHK("12: CM-32L (MIDI port)", IDC_EN_CM32L, 134, 130, 120, 10)
 
-    LTEXT           "", IDC_STATUS_TEXT, 8, 192, 148, 12
-    DEFPUSHBUTTON   "OK", IDOK, 164, 189, 46, 14, WS_TABSTOP
-    PUSHBUTTON      "Cancel", IDCANCEL, 216, 189, 46, 14, WS_TABSTOP
+    GROUPBOX        "Windows playback", -1, 8, 154, 254, 46
+    LTEXT           "Wave DAC:", -1, 16, 167, 44, 10
+    COMBOBOX        IDC_WAVE_DAC, 62, 165, 100, 60, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    COMBOBOX        IDC_WAVE_RATE, 168, 165, 86, 60, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    S2L_CHK("Auto-switch MIDI", IDC_AUTO_MIDI, 16, 184, 96, 10)
+    S2L_CHK("Auto-switch Wave DAC", IDC_AUTO_WAVE, 124, 184, 120, 10)
+
+    LTEXT           "", IDC_STATUS_TEXT, 8, 208, 148, 12
+    DEFPUSHBUTTON   "OK", IDOK, 164, 205, 46, 14, WS_TABSTOP
+    PUSHBUTTON      "Cancel", IDCANCEL, 216, 205, 46, 14, WS_TABSTOP
 END

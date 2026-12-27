@@ -43,7 +43,10 @@ typedef enum {
     VOX_DEV_MIDI   = 7,
     VOX_DEV_SID    = 8,
     VOX_DEV_AY     = 9,
-    VOX_DEV_COUNT  = 10
+#ifdef SND2LPT_OPL3
+    VOX_DEV_OPL3   = 10,
+#endif
+    VOX_DEV_COUNT
 } vox_dev_id_t;
 
 #ifndef SND2LPT_DEFAULT_DEV

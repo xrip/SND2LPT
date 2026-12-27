@@ -19,6 +19,16 @@
     jmp x!=y, 0
 .wrap
 
+.program lpt_midi
+; INIT is input 10 from D0. Only its rising edge clocks an S2P byte.
+.fifo rx
+.wrap_target
+    wait 0 pin 10
+    wait 1 pin 10
+    mov isr, pins
+    push noblock
+.wrap
+
 .program lpt_mirror
 ; Copy the IN base pin to the OUT base pin.
 .out 1
