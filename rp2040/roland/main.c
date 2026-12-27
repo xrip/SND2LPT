@@ -31,13 +31,15 @@ int main(void) {
             for (unsigned p = 0; p < LA_PARTS; ++p) la_reset_part(p);
             continue;
         }
-        for (unsigned n = 0; n < 4 && n < available && la_ready(); ++n) {
+        bool audio_due = audio_space() >= LA_BLOCK * ROLAND_REPEAT;
+        unsigned limit = audio_due ? 4u : 32u;
+        for (unsigned n = 0; n < limit && n < available && la_ready(); ++n) {
             unsigned word = midi_fifo[tail++ & (MIDI_CAPACITY - 1u)];
             if ((word & (LPT_AUTOFEED | LPT_SELIN)) != (LPT_AUTOFEED | LPT_SELIN)) continue;
             if (!(word & LPT_STROBE)) la_midi(word);
             else if ((uint8_t)word == 0xFFu) la_reset(la.model);
         }
-        if (audio_space() < LA_BLOCK * ROLAND_REPEAT) continue;
+        if (!audio_due) continue;
         int16_t stereo[LA_BLOCK * 2];
         la_render(stereo, LA_BLOCK);
         audio_write_block(stereo);

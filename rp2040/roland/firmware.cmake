@@ -76,7 +76,7 @@ if(TARGET tinyusb_device AND SND2LPT_ROLAND_MHZ STREQUAL "200")
         target_include_directories(${bench} PRIVATE roland)
         target_compile_definitions(${bench} PRIVATE ${la_defines}
             PICO_STDIO_USB_ENABLE_RESET_VIA_BAUD_RATE=0 PICO_STDIO_USB_ENABLE_RESET_VIA_VENDOR_INTERFACE=0)
-        target_link_libraries(${bench} PRIVATE pico_stdlib pico_multicore hardware_watchdog)
+        target_link_libraries(${bench} PRIVATE pico_stdlib pico_multicore hardware_dma hardware_watchdog)
         pico_enable_stdio_usb(${bench} 1)
         pico_enable_stdio_uart(${bench} 0)
         pico_add_uf2_output(${bench})

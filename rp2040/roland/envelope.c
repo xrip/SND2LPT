@@ -275,6 +275,11 @@ static void pitch_point(LaVoice *v) {
     }
 }
 
+static inline int clamp_pitch(int value) {
+    if (la.model == LA_MT32) value = (uint16_t)value;
+    return la_clamp(value, 0, 59392);
+}
+
 static void pitch_tick(LaVoice *v, int base, unsigned frames) {
     LaPitch *f = &v->freq;
     f->ticks = (f->ticks + f->tick_step) & 0xFFFFFFu;
@@ -298,9 +303,7 @@ static void pitch_tick(LaVoice *v, int base, unsigned frames) {
         }
         f->offset = f->target + f->lfo + ((remaining * f->change) >> shifts);
     }
-    int value = base + f->offset;
-    if (la.model == LA_MT32) value = (uint16_t)value;
-    value = la_clamp(value, 0, 59392);
+    int value = clamp_pitch(base + f->offset);
     if (f->pitch != value) {
         f->pitch = value;
         uint32_t step = (uint32_t)la_exp[~value & 4095] << (value >> 12);
@@ -316,7 +319,11 @@ void la_voice_start(LaVoice *v, const LaWave *wave) {
     start_pitch(v, wave);
     if (wave) {
         /* Keep the wave descriptor out of the XIP working set during playback. */
-        v->pcm = la_pcm + wave->offset;
+        const uint16_t *pcm = la_pcm + wave->offset;
+#if LA_XIP_STREAM
+        pcm = la_pcm_cache_acquire(pcm, 2u << wave->length_shift);
+#endif
+        v->pcm = pcm;
         v->fixed_pitch = wave->flags & 1u;
         o->pcm.limit = 256u << wave->length_shift;
         o->pcm.loop = wave->flags >> 7;
@@ -354,9 +361,38 @@ void la_voice_release(LaVoice *v, bool abort) {
     v->freq.finish = v->freq.ticks >> 8;
 }
 
+/* Absorb steady-pitch ticks out-of-line so active-pitch voices keep full register budget. */
+static __attribute__((noinline)) unsigned coalesce_pitch(LaVoice *v, int base, unsigned written,
+                                                         unsigned frames, unsigned max_n) {
+    LaPitch *f = &v->freq;
+    LaOsc *o = &v->osc;
+    unsigned run = f->count;
+    if (f->offset != f->target + f->lfo) return run;
+    if (f->pitch != clamp_pitch(base + f->offset)) return run;
+    const LaTVA *a = &v->param->tva;
+    bool sustain_check = v->amp.phase == SUSTAIN && a->env[3];
+    if (sustain_check && (v->level_version != la.level_version ||
+                          v->amp.target != v->level + a->env[3] ||
+                          ((v->level + a->env[3]) << 18) != v->amp.value)) {
+        return run;
+    }
+    if (v->pcm && !o->pcm.loop && (o->pcm.limit - o->position) <= max_n * o->step) return run;
+    while (run < max_n) {
+        if (sustain_check && frames - (written + run) <= 8) break;
+        uint32_t next_ticks = (f->ticks + f->tick_step) & 0xFFFFFFu;
+        if (f->phase != 6 && (int16_t)((next_ticks >> 8) - f->finish) >= 0) break;
+        f->ticks = next_ticks;
+        unsigned next_count = la_pitch_period(&f->jitter);
+        f->tick_step = (250u * next_count) >> 4;
+        run += next_count;
+    }
+    return run;
+}
+
 unsigned la_voice_output(LaVoice *v, int16_t *dst, unsigned frames) {
     LaOsc *o = &v->osc;
-    int base = v->freq.base;
+    LaPitch *f = &v->freq;
+    int base = f->base;
     if (!v->fixed_pitch) base += la.tune;
     if (v->param->wg.bend) base += la.part[v->part].bend;
     unsigned written = 0;
@@ -366,15 +402,23 @@ unsigned la_voice_output(LaVoice *v, int16_t *dst, unsigned frames) {
             break;
         }
         if (tick(&v->amp)) amp_interrupt(v);
-        if (!v->freq.count) pitch_tick(v, base, frames - written);
+        if (!f->count) pitch_tick(v, base, frames - written);
         /* The LA32 checks the slave after each tick and the master before it. */
         if (v->slave && v->amp.phase == DEAD) {
             v->ended = written + 1;
             break;
         }
-        unsigned n = frames - written;
-        if (n > v->freq.count) n = v->freq.count;
-        if (n > v->amp.remaining) n = v->amp.remaining;
+        unsigned max_n = frames - written;
+        if (max_n > v->amp.remaining) max_n = v->amp.remaining;
+        if (!v->pcm) {
+            if (tick(&v->filter)) filter_interrupt(v);
+            if (max_n > v->filter.remaining) max_n = v->filter.remaining;
+        }
+        unsigned run = f->count;
+        if (run < max_n && !f->change && f->phase != 0 && f->phase != 5) {
+            run = coalesce_pitch(v, base, written, frames, max_n);
+        }
+        unsigned n = run < max_n ? run : max_n;
         o->attenuation = 67117056 - v->amp.value;
         o->attenuation_step = -v->amp.delta;
         if (v->pcm) {
@@ -390,15 +434,13 @@ unsigned la_voice_output(LaVoice *v, int16_t *dst, unsigned frames) {
                 return written;
             }
         } else {
-            if (tick(&v->filter)) filter_interrupt(v);
-            if (n > v->filter.remaining) n = v->filter.remaining;
             o->cutoff = v->base_cutoff + v->filter.value;
             o->cutoff_step = v->filter.delta;
             la_synth_run(o, dst + written, n);
             skip(&v->filter, n - 1);
         }
         skip(&v->amp, n - 1);
-        v->freq.count -= n;
+        f->count = run - n;
         written += n;
     }
     return written;

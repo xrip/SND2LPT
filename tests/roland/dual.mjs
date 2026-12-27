@@ -12,6 +12,38 @@ export class RolandBoard extends Board {
         let vreg = 0xB1;
         regulator.readUint32 = offset => offset === 0 ? vreg : 0;
         regulator.writeUint32 = (offset, value) => { if (offset === 0) vreg = value; };
+        /* Emulate RP2040 XIP_CTRL (0x14000000) and XIP_AUX (0x50400000) streaming FIFO. */
+        const rawFlash = new DataView(mcu.flash.buffer, mcu.flash.byteOffset, mcu.flash.byteLength);
+        this.xipStream = { addr: 0, ctr: 0, nextCycle: 0, firstCycles: 0, wordCycles: 0 };
+        this.flashReady = 0;
+        mcu.peripherals[0x14000] = {
+            readUint32: (offset) => {
+                if (offset === 0x08) return this.xipStream.ctr === 0 ? 2 : 0; // STAT: FIFO_EMPTY
+                if (offset === 0x14) return 0x10000000 | this.xipStream.addr;
+                if (offset === 0x18) return this.xipStream.ctr;
+                if (offset === 0x1c) return mcu.peripherals[0x50400].readUint32();
+                return 0;
+            },
+            writeUint32Atomic: (offset, value) => {
+                if (offset === 0x14) this.xipStream.addr = value & 0x00fffffc;
+                if (offset === 0x18) {
+                    this.xipStream.ctr = value >>> 0;
+                    if (this.xipStream.ctr > 0) {
+                        this.xipStream.nextCycle = Math.max(this.cycle, this.flashReady) + this.xipStream.firstCycles;
+                    }
+                }
+            },
+        };
+        mcu.peripherals[0x50400] = {
+            readUint32: () => {
+                if (!this.xipStream.ctr) return 0;
+                const word = rawFlash.getUint32(this.xipStream.addr, true);
+                this.xipStream.addr = (this.xipStream.addr + 4) & 0x00fffffc;
+                --this.xipStream.ctr;
+                return word;
+            },
+            writeUint32Atomic: () => {},
+        };
         const cores = [mcu.core, new mcu.core.constructor(mcu)];
         const ios = [mcu.sio, new mcu.sio.constructor(mcu)];
         const queues = [[], []], launch = [];
@@ -36,12 +68,15 @@ export class RolandBoard extends Board {
             this.received.push(word & 0x1FF);
             return word;
         };
+        const sharedRead = ios[0].readUint32.bind(ios[0]);
+        const sharedWrite = ios[0].writeUint32.bind(ios[0]);
         for (const [id, io] of ios.entries()) {
             const read = io.readUint32.bind(io);
             const write = io.writeUint32.bind(io);
             const incoming = queues[id], outgoing = queues[1 - id];
             io.readUint32 = (offset) => {
                 if (offset === 0) return id;
+                if (offset === 0x5c || (offset >= 0x100 && offset <= 0x17c)) return sharedRead(offset);
                 if (offset === 0x50) return (incoming.length ? 1 : 0) | (outgoing.length < 8 ? 2 : 0);
                 if (offset === 0x58) {
                     assert(incoming.length, 'SIO FIFO empty');
@@ -51,6 +86,7 @@ export class RolandBoard extends Board {
             };
             io.writeUint32 = (offset, value) => {
                 if (offset === 0x50) return;
+                if (offset >= 0x100 && offset <= 0x17c) return sharedWrite(offset, value);
                 if (offset !== 0x54) return write(offset, value);
                 if (!this.launched) {
                     /* Only the six-word boot ROM handshake is synthetic. The
@@ -87,6 +123,16 @@ export class RolandBoard extends Board {
     }
 
     stepCores() {
+        const s = this.xipStream;
+        if (s.ctr > 0 && this.cycle >= s.nextCycle) {
+            const ch = this.mcu.dma.channels[4];
+            if (ch && ch.active && ch.treq === 37) {
+                while (s.ctr > 0 && ch.active && this.cycle >= s.nextCycle) {
+                    ch.transfer();
+                    s.nextCycle += s.wordCycles;
+                }
+            }
+        }
         const [main, worker] = this.cores;
         const pc = main.PC;
         if (pc === this.symbols.la_render) {

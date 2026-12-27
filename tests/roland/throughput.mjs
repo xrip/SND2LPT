@@ -47,12 +47,17 @@ function send(...data) {
     for (const byte of data) call('la_midi', byte);
 }
 
-// Both cores use the same flash port. One miss can delay the other core.
-let flashReady = 0;
+// Both cores and XIP_STREAM share the QSPI flash port.
+// RP2040 gives XIP cache fills priority over XIP_STREAM (datasheet 2.6.3.4).
+board.xipStream.firstCycles = missCycles(divider);
+board.xipStream.wordCycles = 8 * divider;
 watchSamples(mcu, () => {
+    const s = board.xipStream;
     const now = board.cycle + (mcu.core === worker ? board.lead : 0);
-    flashReady = Math.max(flashReady, now) + missCycles(divider);
-    mcu.core.cycles += flashReady - now;
+    const inFlight = s.ctr > 0 && s.nextCycle > now && s.nextCycle - now <= s.wordCycles ? s.nextCycle : board.flashReady;
+    board.flashReady = Math.max(inFlight, now) + missCycles(divider);
+    mcu.core.cycles += board.flashReady - now;
+    if (s.ctr > 0) s.nextCycle = Math.max(s.nextCycle, board.flashReady) + s.firstCycles;
 });
 
 const mean = xs => Math.round(xs.reduce((a, b) => a + b) / xs.length);

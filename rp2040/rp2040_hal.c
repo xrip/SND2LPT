@@ -347,8 +347,13 @@ uint32_t lpt_poll_mode(uint32_t current) {
         pio_sm_set_enabled(LPT_PIO, SM_CAPTURE, false);
         lpt_route_status(VOX_DEV_COVOX);
         audio_reset();
-        if (cmd == 0xEDu) { lpt_flash(); }
-        else { lpt_echo(); }
+        if (cmd == 0xEDu) {
+#ifdef SND2LPT_ROLAND
+            extern void la_pcm_cache_reset(void);
+            la_pcm_cache_reset();
+#endif
+            lpt_flash();
+        } else { lpt_echo(); }
         pio_sm_clear_fifos(LPT_PIO, SM_CAPTURE);
         pio_sm_set_enabled(LPT_PIO, SM_CAPTURE, true);
         handled = (lpt_levels() & LPT_STROBE) != 0u;

@@ -573,9 +573,7 @@ function la_comb
 .Lhalf_ready\@:
     str     r2, [sp, #HALF]
     synth_store
-    bhs     .Lfast_done\@
-    b       .Lfast\@
-.Lfast_done\@:
+    blo     .Lfast\@
     b       .Lsynth_done
 .Lshort\@:
     movs    r2, #1
@@ -725,6 +723,12 @@ function la_synth_run
     lsrs    r2, r1, #22
     cmp     r2, #7
     bhs     .Lsynth
+    /* Slow ramps repeat cutoff >> 10 across samples; .Lsynth caches KEY. */
+    ldr     r2, [sp, #DC]
+    adds    r2, #255
+    adds    r2, #255
+    lsrs    r2, r2, #10
+    beq     .Lsynth
     ldr     r1, [sp, #SAW]
     cmp     r1, #0
     beq     .Lgo_square

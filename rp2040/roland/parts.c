@@ -71,6 +71,9 @@ void la_set_timbre(unsigned part) {
 }
 
 void la_reset(unsigned model) {
+#if LA_XIP_STREAM
+    la_pcm_cache_reset();
+#endif
     memset(&la, 0, sizeof la);
     la.model = model;
     la.bank = &la_banks[model];
@@ -107,7 +110,7 @@ void la_commit(unsigned index) {
     LaNote *note = &la.note[v->note];
     uint32_t bit = 1u << index;
     la.jobs &= ~bit;
-    la.remote = 0;
+    la.heavy &= ~bit;
     la.free_slot[la.free_count++] = index;
     --part->count;
     note->mask &= ~bit;
@@ -287,9 +290,11 @@ static void note_on(unsigned part, unsigned key, unsigned velocity) {
         }
         la_voice_start(v, wave);
         note->mask |= 1u << slot;
-        if (!v->slave) la.jobs |= 1u << slot;
+        if (!v->slave) {
+            la.jobs |= 1u << slot;
+            if (!v->pcm || v->pair != LA_NONE) la.heavy |= 1u << slot;
+        }
     }
-    la.remote = 0;
     p->count += needed;
 }
 
