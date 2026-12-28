@@ -13,32 +13,20 @@
     },
     {
       "name": "rp2040",
-      "displayName": "RP2040 with I2S DAC (needs PICO_SDK_PATH)",
+      "displayName": "RP2040 I2S, 16-bit GM.DLS (4 MiB)",
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/build/${presetName}",
       "cacheVariables": {
         "SND2LPT_TARGET": "rp2040",
         "SND2LPT_RP2040_PWM": "OFF",
-        "SND2LPT_MIDI_GM": "OFF"
+        "SND2LPT_ROLAND": "OFF"
       }
     },
     {
       "name": "rp2040-pwm",
       "inherits": "rp2040",
-      "displayName": "RP2040 with stereo PWM on GP26/GP27 (needs PICO_SDK_PATH)",
+      "displayName": "RP2040 stereo PWM, 16-bit GM.DLS (4 MiB)",
       "cacheVariables": { "SND2LPT_RP2040_PWM": "ON" }
-    },
-    {
-      "name": "rp2040-gm",
-      "inherits": "rp2040",
-      "displayName": "RP2040 I2S with 16-bit GM.DLS (4 MiB)",
-      "cacheVariables": { "SND2LPT_MIDI_GM": "ON" }
-    },
-    {
-      "name": "rp2040-pwm-gm",
-      "inherits": "rp2040-pwm",
-      "displayName": "RP2040 PWM with 16-bit GM.DLS (4 MiB)",
-      "cacheVariables": { "SND2LPT_MIDI_GM": "ON" }
     },
     {
       "name": "rp2040-roland",
@@ -109,14 +97,6 @@
     {
       "name": "rp2040-pwm",
       "configurePreset": "rp2040-pwm"
-    },
-    {
-      "name": "rp2040-gm",
-      "configurePreset": "rp2040-gm"
-    },
-    {
-      "name": "rp2040-pwm-gm",
-      "configurePreset": "rp2040-pwm-gm"
     },
     {
       "name": "rp2040-roland",

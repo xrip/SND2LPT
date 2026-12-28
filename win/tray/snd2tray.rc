@@ -6,3 +6,13 @@
 
 #include "../drv/drv.rc"
 #include "../common/status.rc"
+#include "firmware.h"
+
+IDD_FIRMWARE DIALOG 12, 12, 226, 54
+STYLE DS_MODALFRAME | WS_POPUP | WS_CAPTION
+CAPTION "SND2LPT Firmware Update"
+FONT 8, "MS Sans Serif"
+BEGIN
+    LTEXT "Checking the image and the LPT connection...", IDC_FIRMWARE_STATUS, 8, 9, 210, 18
+    LTEXT "Keep the board connected and powered.", -1, 8, 33, 210, 12
+END

@@ -21,7 +21,7 @@ int main(void) {
         case VOX_DEV_CM32L: reset(LA_CM32L); break;
         case VOX_DEV_MIDI:  reset(la.model); break;
         }
-        if (!la.bank) continue; /* A DOS-only update can precede the first UF2 bank install. */
+        if (!la.bank) continue; /* Keep the updater available until the bank is installed. */
         uint16_t available = midi_head() - tail;
         if (available >= MIDI_CAPACITY) {
             tail = midi_head();

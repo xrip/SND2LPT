@@ -23,9 +23,19 @@ The Arm test compares one million frames per engine against C references for AY,
 
 The DIAG test runs the DOS utility and the PY32 firmware with a simulated cable. It checks 66 input swaps, 24 fixed input levels, missing replies, status wiring and manual entry. It does not measure electrical levels or real port timing.
 
-The FLASH test runs SND2LPT.COM against a simulated loader. It checks the four application images, a test image for RP2040, page checksums, image rejection and the final restart reply. It does not write to a physical device.
+The FLASH test runs `SND2LPT.COM` against simulated PY32, CH32 and RP2040 loaders.
+It checks BIN updates, UF2 transfers, automatic loader upgrades, capacity errors, incorrect addresses and incomplete files.
+It checks the data and both page checksums. It has no access to a physical LPT port.
 
-The RP2040 tests run the four multi-device firmware variants in [rp2040js](https://github.com/wokwi/rp2040js) and need Node.js. The file headers list the other tools and downloads. The default build directory selects I2S with sine synthesis. Pass another build directory as the last argument to test PWM or GM.DLS.
+To check the complete payload after an automatic loader upgrade, pass one or more local UF2 files.
+The simulator compares every transmitted byte, including the first application upload.
+
+```sh
+python3 tests/lpt_flash.py build/rp2040/rp2040/RP2040.uf2 build/rp2040-roland/rp2040/RP32LA.uf2
+```
+
+The [rp2040js](https://github.com/wokwi/rp2040js) tests require Node.js and a Pico boot ROM. Both multi-device builds use the full GM.DLS bank.
+The default path selects I2S. Pass the PWM build directory as the last argument for stereo PWM.
 
 ```sh
 npm install --no-save rp2040js@1.4.4
@@ -33,13 +43,14 @@ node tests/rp2040/bus.mjs b2.bin
 node tests/rp2040/dosbox.mjs b2.bin dosbox-x.exe jemm
 node tests/rp2040/bus.mjs b2.bin build/rp2040-pwm/rp2040
 node tests/rp2040/dosbox.mjs b2.bin dosbox-x.exe jemm build/rp2040-pwm/rp2040
-node tests/rp2040/bus.mjs b2.bin build/rp2040-gm/rp2040
-node tests/rp2040/dosbox.mjs b2.bin dosbox-x.exe jemm build/rp2040-gm/rp2040
 ```
 
-For PWM with GM.DLS, use `build/rp2040-pwm-gm/rp2040` in the last two commands. The GM tests load the complete UF2. The bus test checks that DOS updates preserve the bank. The MT-32 test covers channel reassignment, shared channels, rhythm, disabled parts, checksum rejection, pitch bend and GM reset.
+The emulator loads the full UF2 and compares the program and bank with the build output.
+The MT-32 mapping test covers channel reassignment, shared channels, rhythm, disabled parts, checksum rejection, pitch bend and GM reset.
 
-The bus test checks captured writes, status lines, audio pitch, silence after a mode change, DIAG echo and firmware updates. It checks that a skipped page leaves flash unchanged. The test reads I2S data or PWM duty cycles.
+The bus test checks captured writes, status lines, pitch, mode changes and DIAG. It reads I2S samples or PWM duty cycles.
+The `flash` case verifies that a BIN update preserves the bank. The `flashBank` case checks a capacity error, a short transfer, a damaged page and a complete retry.
+The emulator supplies the flash chip ID and the erase and program operations. It cannot measure physical flash timing.
 
 The DOSBox test runs `SND2LPT.COM` in DOSBox-X on Windows with LPT1 connected to the emulated RP2040. It checks DIAG, all mode commands, `FLASH` with DOS 8.3 filenames and the seven resident drivers. The DOS client in `rp2040/mpu401.asm` checks timed notes, IRQ 9 and the return to UART.
 The test compares the MIDI stream at the emulated pins. These tests do not measure electrical levels.
@@ -72,6 +83,7 @@ build\test_win_vxd.exe
 
 The C tests check PCVX commands, all seven multi-device synth modes, Windows 3.1/9x port traps and the automatic MIDI queue.
 They also check Wave resampling, the IRQ8 fallback to DSS and the RP2040 port signals.
+Firmware update tests check that the VxD reserves the port, blocks audio and pin probes, and releases the port after a timeout.
 The Windows tests simulate all 66 pairs of crossed DB25 inputs, crossed return lines and a missing board.
 They check that a corrupt reply blocks mode selection. They also test reconnection and a change of LPT address.
 The VxD test simulates Windows services. It checks the MPU timer, virtual IRQ 9, polling and cleanup when a DOS session closes.
@@ -120,8 +132,6 @@ Use the same boot ROM as for the bus tests. Build the two [Roland clock variants
 ```sh
 node tests/rp2040/bench.mjs b2.bin build/rp2040/rp2040
 node tests/rp2040/bench.mjs b2.bin build/rp2040-pwm/rp2040
-node tests/rp2040/bench.mjs b2.bin build/rp2040-gm/rp2040
-node tests/rp2040/bench.mjs b2.bin build/rp2040-pwm-gm/rp2040
 node tests/roland/throughput.mjs b2.bin build/rp2040-roland-250/rp2040
 node tests/roland/throughput.mjs b2.bin build/rp2040-roland-400/rp2040
 ```
@@ -148,8 +158,9 @@ Use the slowest block to estimate the time available for extra work.
 **Flash delays.** The emulator normally reads flash without delays.
 [`flash.mjs`](rp2040/flash.mjs) models the [16 KiB XIP cache](https://datasheets.raspberrypi.com/rp2040/rp2040-datasheet.pdf#page=124) for sample reads.
 It uses two ways, 8-byte lines, separate word fills and a least-recently-used replacement rule.
-The model allows 20 serial clock cycles per miss and assumes 10 additional core cycles.
-Concurrent Roland misses share one flash port. The model omits contention for SRAM and other bus traffic.
+A cache miss costs 20 serial clock cycles plus 10 core cycles.
+The two cores share the flash port with the 48 KiB PCM cache. The simulator accounts for background DMA transfers and gives XIP cache fills priority.
+The model omits contention for SRAM and other bus traffic.
 
 The estimates do not guarantee a deadline on hardware.
 At 200 MHz the emulator estimated 752 µs for the slowest factory block.
@@ -213,7 +224,7 @@ at each of nine pitch settings. Each run repeated the sweep 20 times. All
 queues stayed ahead of playback and every sweep matched the Munt checksums.
 Peak render times were 982 µs for CM-32L with I2S and 979 µs for MT-32 with PWM.
 
-For the updater test, core 1 drove the LPT pins and core 0 received the VOXF
+For the earlier application-only updater test, core 1 drove the LPT pins and core 0 received the VOXF
 stream. It rejected a bad page and accepted all 338 pages of the GP18 I2S
 application in a new transfer. USB readback matched all 43,204 application
 bytes and all 1,151,948 bank bytes. These are digital tests on one module.

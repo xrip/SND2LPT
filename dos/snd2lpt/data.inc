@@ -109,11 +109,13 @@ msg_no_amis:      db 'Error: No free AMIS multiplex ID.', 13, 10, '$'
 msg_usage:      db 'SND2LPT 2.0 - DOS driver and LPT firmware updater for PY32, CH32 and RP2040', 13, 10
                 db 'Copyright 2026 (c) Ilya Maslennikov aka xrip (https://xrip.ru)', 13, 10
                 db 'Usage: SND2LPT [LPT1|LPT2|LPT3|ADDRxxx] [SET] <DEVICE> [PORTxxx] [ENT] [NOTSR]', 13, 10
-                db '       SND2LPT [LPT1|LPT2|LPT3|ADDRxxx] DIAG | PINS | FLASH <FILE.BIN>', 13, 10
+                db '       SND2LPT [LPT1|LPT2|LPT3|ADDRxxx] DIAG | PINS | FLASH file.BIN|file.UF2', 13, 10
                 db '       SND2LPT [LPT1|LPT2|LPT3|ADDRxxx] LIST', 13, 10
                 db '       SND2LPT STATUS | UNLOAD | HELP', 13, 10
                 db 'Examples: SND2LPT OPL2             SND2LPT SID 280 ENT', 13, 10
-                db '          SND2LPT MIDI NOTSR       SND2LPT LPT1 AY 220', 13, 10, '$'
+                db '          SND2LPT MIDI NOTSR       SND2LPT LPT1 AY 220', 13, 10
+                db '          SND2LPT FLASH RP32LA.UF2 (Roland I2S, including the bank)', 13, 10
+                db 'Use a full RP2040 UF2 to change banks. BIN updates only the program.', 13, 10, '$'
 
 msg_list:        db 'SND2LPT modes on LPT 0x$'
 msg_ready:       db '  [available]', 13, 10, '$'

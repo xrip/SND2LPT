@@ -104,10 +104,9 @@ const tests = {
         b.frames = [];
         b.run(4e6);
         check('silent OPL2 after Covox', peak(b.frames), 0);
-        if (b.bank) {
-            b.start(b.firmware);
-            check('GM without a sample bank', b.features(), 0xBFFF477F);
-        }
+        check('GM.DLS bank', b.word('gm_bank_blob'), 0x42574D47);
+        b.start(b.firmware);
+        check('GM without a sample bank', b.features(), 0xBFFF477F);
     },
 
     covox(b) {
@@ -316,7 +315,7 @@ const tests = {
             Buffer.concat([image.subarray(i * 128, i * 128 + 128), Buffer.alloc(128, 0xFF)]).subarray(0, 128));
 
         const broken = new Updater(b);
-        check('device information', broken.info, [0x40, 7, 64, 0x40 ^ 7 ^ 64 ^ 0xA5]);
+        check('device information', broken.info, [0x40, 7, 0xC0, 0x40 ^ 7 ^ 0xC0 ^ 0xA5]);
         check('page', broken.page(0, pages[1]), 0x5A);
         b.clock.tick(5e9); /* The host stops here. */
         b.run(1e6);
@@ -342,10 +341,56 @@ const tests = {
         check('flash write status', update.receive(), 0x5A);
         check('new image in flash', Buffer.compare(image, b.mcu.flash.slice(0, image.length)), 0);
         check('flash padding', b.mcu.flash.slice(image.length, image.length + 255).every((v) => v === 0xFF), true);
-        if (b.bank) { check('bank after FLASH', b.bank.compare(b.mcu.flash, 65536, 65536 + b.bank.length), 0); }
+        check('bank after FLASH', b.bank.compare(b.mcu.flash, 65536, 65536 + b.bank.length), 0);
         b.run(1e6);
         check('mode after restart', b.mode, 4);
         selectMode(b, 5);
+    },
+
+    flashBank(b) {
+        const original = b.mcu.flash.slice(0, 65536);
+        const bank = Buffer.alloc(4096 + 256, 0x34);
+        bank.write('GMWB');
+        const app = Buffer.alloc(Math.ceil(b.firmware.length / 128) * 128, 0xFF);
+        b.firmware.copy(app);
+        b.flashBits = 21;
+        const small = new Updater(b);
+        check('stage first page', small.page(0, app.subarray(0, 128)), 0x5A);
+        check('reject GM on 2 MiB', small.bank(25058), 0xE4);
+        small.send('GO');
+        check('no write after size error', small.receive(), 0xE4);
+        check('old app on small flash', Buffer.compare(original, b.mcu.flash.slice(0, 65536)), 0);
+
+        b.flashBits = 22;
+        const tag = 65536 + 1151944;
+        b.mcu.flash.set(Buffer.from('LA32'), tag);
+        const broken = new Updater(b);
+        check('stage a different app', broken.page(0, Buffer.alloc(128)), 0x5A);
+        check('start bank', broken.bank(bank.length / 128), 0x5A);
+        for (let i = 0; i < 32; ++i) {
+            check('bank page ' + i, broken.page(512 + i, bank.subarray(i * 128, i * 128 + 128)), 0x5A);
+        }
+        check('withhold GM header', b.mcu.flash[65536], 0xFF);
+        check('clear old Roland tag', b.mcu.flash[tag], 0xFF);
+        broken.send('GO');
+        check('reject short bank', broken.receive(), 0xE3);
+        b.run(1e6);
+        check('keep old app', Buffer.compare(original, b.mcu.flash.slice(0, 65536)), 0);
+
+        const update = new Updater(b);
+        for (let i = 0; i < app.length; i += 128) {
+            check('application', update.page(i / 128, app.subarray(i, i + 128)), 0x5A);
+        }
+        check('start next bank', update.bank(bank.length / 128), 0x5A);
+        check('damaged bank page', update.page(512, bank.subarray(0, 128), 1), 0xE1);
+        for (let i = 0; i < bank.length; i += 128) {
+            check('bank data', update.page(512 + i / 128, bank.subarray(i, i + 128)), 0x5A);
+        }
+        update.send('GO');
+        check('commit both', update.receive(), 0x5A);
+        check('entire bank', bank.compare(b.mcu.flash, 65536, 65536 + bank.length), 0);
+        b.run(1e6);
+        check('boot after bank update', b.mode, 4);
     },
 
     /* Back-to-back OPL2 writes with short port cycles. */

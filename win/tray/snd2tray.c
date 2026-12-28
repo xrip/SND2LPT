@@ -8,6 +8,8 @@
 #include "../common/cfg_dlg.h"
 #include "../common/cfg_res.h"
 #include "../common/status.h"
+#include "../../common/voxf.h"
+#include "firmware.h"
 
 #define IDI_SND2LPT      1
 #define WM_TRAYICON      (WM_USER + 1)
@@ -20,6 +22,7 @@
 #define IDM_SETTINGS     1040
 #define IDM_STATUS       1041
 #define IDM_EXIT         1042
+#define IDM_FIRMWARE     1043
 #define IDM_MIDI_BASE    2000 /* 2000..2031 */
 #define IDM_WAVE_BASE    2100 /* 2100..2131 */
 
@@ -115,6 +118,12 @@ BOOL snd2lpt_test_pins(BOOL start, snd2lpt_pins_t *pins) {
     DWORD got = 0;
     return vxd_ioctl(SND2LPT_FN_PINS, &start, start ? 1 : 0, pins, sizeof(*pins), &got) &&
            got == sizeof(*pins);
+}
+
+int voxf_exchange(const VoxPacket *packet, VoxReply *reply) {
+    DWORD got = 0;
+    return vxd_ioctl(SND2LPT_FN_FLASH, packet, sizeof(*packet), reply, sizeof(*reply), &got) &&
+           got == sizeof(*reply);
 }
 
 static void refresh_state(void) {
@@ -398,6 +407,7 @@ static void show_tray_menu(HWND hWnd) {
     AppendMenuA(hMenu, MF_SEPARATOR, 0, NULL);
     AppendMenuA(hMenu, MF_STRING, IDM_SETTINGS, "Settings...");
     AppendMenuA(hMenu, MF_STRING, IDM_STATUS, "Status / Test pins...");
+    AppendMenuA(hMenu, MF_STRING, IDM_FIRMWARE, "Update firmware...");
     AppendMenuA(hMenu, MF_SEPARATOR, 0, NULL);
     AppendMenuA(hMenu, MF_STRING, IDM_EXIT, "Exit");
 
@@ -428,6 +438,14 @@ static void show_tray_menu(HWND hWnd) {
         vxd_ioctl(SND2LPT_FN_SET_CONFIG, &g_cfg, sizeof(g_cfg), &g_st, sizeof(g_st), NULL);
     } else if (cmd == IDM_SETTINGS) {
         DialogBoxA(g_hInst, MAKEINTRESOURCEA(IDD_SETTINGS), hWnd, SettingsDlgProc);
+    } else if (cmd == IDM_FIRMWARE) {
+        if (g_hVxD == INVALID_HANDLE_VALUE) {
+            MessageBoxA(hWnd, "Install the matching SND2LPT.VXD driver first.", "SND2LPT", MB_ICONERROR);
+            return;
+        }
+        update_firmware(g_hInst, hWnd, g_cfg.lpt_port);
+        refresh_state();
+        update_tooltip(FALSE);
     } else if (cmd == IDM_STATUS) {
         char msg[320];
         char vxd_str[128];
@@ -458,7 +476,7 @@ static void show_tray_menu(HWND hWnd) {
 static LRESULT CALLBACK TrayWndProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam) {
     switch (msg) {
     case WM_TRAYICON:
-        if (lParam == WM_RBUTTONUP || lParam == WM_LBUTTONUP) {
+        if (IsWindowEnabled(hWnd) && (lParam == WM_RBUTTONUP || lParam == WM_LBUTTONUP)) {
             show_tray_menu(hWnd);
         }
         return 0;

@@ -45,6 +45,11 @@ export class Updater {
         this.send(['P'.charCodeAt(0), index & 255, index >> 8, 0, data[0] ^ damage, ...data.subarray(1), ...sums]);
         return this.receive();
     }
+    bank(pages) {
+        const lo = pages & 255, hi = pages >> 8;
+        this.send([0x42, lo, hi, 0xA5 ^ lo ^ hi]);
+        return this.receive();
+    }
 }
 
 export class Board {
@@ -122,11 +127,14 @@ export class Board {
         return this.mcu.readUint16(entry + 2) & ~1;
     }
 
-    /* The emulator has no flash writes. Do the work of the two boot ROM functions here. */
+    /* Simulate the chip ID and the two flash operations missing from rp2040js. */
     emulateFlashRom() {
         const { core, flash, sram } = this.mcu;
         const [offset, second, third] = core.registers;
-        if (core.PC === this.romErase) {
+        if (core.PC === this.symbols.flash_do_cmd_cs) {
+            if (third !== 4 || this.mcu.readUint8(offset) !== 0x9F) throw Error('Unexpected flash command');
+            sram.set([0, 0xEF, 0x40, this.flashBits ?? 22], second - 0x20000000);
+        } else if (core.PC === this.romErase) {
             flash.fill(0xFF, offset, offset + second);
         } else if (core.PC === this.romProgram) {
             const source = second - 0x20000000;
@@ -161,7 +169,7 @@ export class Board {
         while (this.ns < end) {
             if (this.restart) { this.start(this.mcu.flash); }
             const { mcu } = this;
-            if (mcu.core.PC < 0x4000) { this.emulateFlashRom(); }
+            if (mcu.core.PC < 0x4000 || mcu.core.PC === this.symbols.flash_do_cmd_cs) this.emulateFlashRom();
             const cycles = this.stepCores ? this.stepCores() : mcu.core.executeInstruction();
             const elapsed = cycles * 1e9 / mcu.clkSys;
             this.cycle += cycles;
@@ -169,7 +177,11 @@ export class Board {
             this.clock.tick(elapsed);
             for (const pio of mcu.pio) {
                 for (const sm of pio.machines) {
-                    if (!sm.enabled) { continue; }
+                    if (!sm.enabled) {
+                        /* Do not replay disabled cycles when capture resumes after FLASH. */
+                        sm.nextCycle = undefined;
+                        continue;
+                    }
                     sm.nextCycle ??= this.cycle;
                     while (sm.nextCycle <= this.cycle) {
                         const before = sm.cycles;

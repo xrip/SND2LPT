@@ -4,8 +4,10 @@ option map=build/win/SND2TRAY.map
 option quiet
 option eliminate
 option description 'SND2LPT System Tray Switcher'
-library kernel32,user32,gdi32,advapi32,shell32,winmm
+library kernel32,user32,gdi32,advapi32,shell32,winmm,comdlg32
 file build/win/obj/tray_main.obj
+file build/win/obj/tray_firmware.obj
+file build/win/obj/tray_voxf.obj
 file build/win/obj/tray_status.obj
 file build/win/obj/tray_ini.obj
 file build/win/obj/tray_dlg.obj

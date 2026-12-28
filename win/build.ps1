@@ -83,6 +83,8 @@ try {
     $env:LIB     = "$Watcom\lib386;$Watcom\lib386\nt"
     $c32Flags = @("-3s", "-mf", "-zq", "-otexan", "-wx", "-bt=nt")
     Run-Tool $wcc386 (@($c32Flags) + @("-fo=$ObjDir\tray_main.obj", "win\tray\snd2tray.c"))
+    Run-Tool $wcc386 (@($c32Flags) + @("-fo=$ObjDir\tray_firmware.obj", "win\tray\firmware.c"))
+    Run-Tool $wcc386 (@($c32Flags) + @("-fo=$ObjDir\tray_voxf.obj",  "common\voxf.c"))
     Run-Tool $wcc386 (@($c32Flags) + @("-fo=$ObjDir\tray_status.obj", "win\common\status.c"))
     Run-Tool $wcc386 (@($c32Flags) + @("-fo=$ObjDir\tray_ini.obj",  "win\common\ini_cfg.c"))
     Run-Tool $wcc386 (@($c32Flags) + @("-fo=$ObjDir\tray_dlg.obj",  "win\common\cfg_dlg.c"))

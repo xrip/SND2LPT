@@ -18,7 +18,7 @@ bool gm_bank_ready(void) {
 
 void midi_synth_reset(midi_synth_t *m) {
     wt_set_bank(gm_bank_blob);
-    /* DOS updates the application alone. BOOTSEL installs the sample bank. */
+    /* A short BIN update can precede the first full UF2 install. */
     m->bank_ready = gm_bank_ready();
 }
 

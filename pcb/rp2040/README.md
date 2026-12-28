@@ -16,6 +16,8 @@ The `GY-PCM5102` module covers the PWM filter area.
 | I2S DAC | `GY-PCM5102` (`PCM5102A`) at `U2` | `R1`, `R2`, `C1`–`C4`, `J2` | `RP2040.uf2` · `rp2040` |
 | Stereo PWM | RC filter and 3.5 mm jack `J2` | `U2` | `RP2040PW.uf2` · `rp2040-pwm` |
 
+Select a module with at least **4 MiB of flash** for the standard GM.DLS firmware. The dedicated Roland build needs at least **2 MiB**.
+
 **The PCB still needs its first physical assembly test.**
 Before you order, check that the two pin rows on your module are 17.78 mm apart.
 Order a small quantity first.
@@ -59,7 +61,7 @@ The resistors and capacitors use hybrid THT / SMD (1206 or 0805) footprints. Ins
 7. Check the LPT signal levels before you connect the cable. See [Design](#design).
 8. Connect the LPT cable. Run `SND2LPT DIAG`.
 
-Use `SND2LPT FLASH RP2040.BIN` or `SND2LPT FLASH RP2040PW.BIN` for [later updates from DOS](../../dos/README.md#firmware-updates).
+To change banks, send a full UF2 over LPT from [DOS](../../dos/README.md#firmware-updates) or [Windows 95/98](../../win/README.md#update-firmware). For GM.DLS in DOS, run `SND2LPT FLASH RP2040.UF2` or `SND2LPT FLASH RP2040PW.UF2`. A BIN update preserves the installed bank.
 
 The [dedicated Roland firmware](../../rp2040/roland/README.md) uses the same pins. Install `RP32LA.uf2` for I2S or `RP32LAPW.uf2` for PWM.
 

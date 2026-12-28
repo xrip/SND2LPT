@@ -4,7 +4,7 @@ English · [Русский](README.ru.md)
 
 This kit redirects Windows multimedia output and DOS-box sound-chip I/O to SND2LPT (PY32, CH32, or RP2040) on the parallel port.
 
-[Download the Windows kit](https://github.com/xrip/SND2LPT/releases/download/SND2LPT/SND2LPT-Windows.zip). Update the board firmware first. Install all Windows components from the same release.
+[Download the Windows kit](https://github.com/xrip/SND2LPT/releases/download/SND2LPT/SND2LPT-Windows.zip). Install all Windows components from the same release.
 Windows 3.1 and 3.11 require 386 enhanced mode and `SND2LPT.386`. Windows 95 and 98 use `SND2LPT.VXD`.
 
 The VxD reads the supported modes from the selected LPT port.
@@ -19,7 +19,7 @@ Check the port in **Settings**. Save the setting and open the menu again.
 | `SND2LPT.VXD` | Windows 95, 98 | Dynamic Ring-0 VxD (SDK `0x0400`). It traps ports, selects modes with PCVX and drives the Wave DAC through RTC IRQ8 or DSS at 7 kHz. |
 | `SND2LPT.386` | Windows 3.1, 3.11 | Static Ring-0 VxD (SDK `0x030A`) for Windows 3.x enhanced mode |
 | `SND2LPT.DRV` | Windows 3.1, 3.11, 95, 98 | 16-bit MMSYSTEM driver for General MIDI Out (`modMessage`) and Wave Out (`wodMessage`) |
-| `SND2TRAY.EXE` | Windows 95, 98 | 32-bit taskbar tray switcher with Windows MIDI/Wave output submenus and Settings dialog |
+| `SND2TRAY.EXE` | Windows 95, 98 | Tray switcher, firmware updater, Windows MIDI/Wave output menus and settings |
 | `SND2WIN.EXE` | Windows 3.1, 3.11 | 16-bit minimized switcher with menu bar and Settings dialog |
 | `OEMSETUP.INF` | Windows 3.1, 3.11 | Control Panel -> Drivers installer |
 | `SND2LPT.INF` | Windows 95, 98 | Add New Hardware / Device Manager installer |
@@ -42,6 +42,31 @@ During a mode switch the driver buffers up to 32 KiB of MIDI data. If you change
 
 Windows loads `SND2LPT.VXD` from `WINDOWS\SYSTEM` and starts `SND2TRAY.EXE`.
 If the VxD does not load at startup, the tray program loads it from `WINDOWS\SYSTEM` or its own directory.
+
+## Update firmware
+
+Use **Update firmware...** in `SND2TRAY.EXE` on Windows 95 or 98. Install the matching `SND2LPT.VXD` and restart Windows first.
+For Windows 3.1 or 3.11, exit Windows and use [`SND2LPT FLASH` in DOS](../dos/README.md#firmware-updates).
+
+1. Stop playback and close audio applications. Check the LPT address in **Settings**.
+2. Right-click the tray icon. Select **Update firmware...**. This command remains available when no sound modes are available.
+3. Select the file for your MCU and audio circuit. Check the path and LPT address in the confirmation window.
+4. Select **Yes**. Keep the cable connected and the board powered until the update finishes.
+5. After the restart, open the tray menu and select a supported mode.
+
+| Board | Image for the tray |
+| --- | --- |
+| RP2040 GM.DLS, at least 4 MiB | `RP2040.UF2` for I2S or `RP2040PW.UF2` for PWM |
+| RP2040 Roland, at least 2 MiB | `RP32LA.UF2` for I2S or `RP32LAPW.UF2` for PWM |
+| PY32F003 | `SND2LPT.BIN` |
+| CH32V003 with the VOXF loader | `CH32PSG.BIN`, `CH32OPL2.BIN` or `CH32MIDI.BIN` |
+
+**Use a full [RP2040 UF2](../README.md#install-rp2040-firmware) to install a bank or change engines.** Use a matching BIN only to update the application.
+The tray installs the new updater automatically on older SND2LPT RP2040 boards. The progress display starts again after the first restart.
+A blank board needs [initial programming](../README.md#start-here). Install the CH32 loader with WCH-LinkE before you use the tray.
+
+The VxD reserves the port during the update. If a bank transfer stops, wait at least five seconds and repeat the full UF2 update.
+See [recovery and error messages](../dos/README.md#firmware-updates).
 
 ## Install on Windows 3.1 / 3.11
 

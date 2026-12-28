@@ -86,6 +86,7 @@ typedef int32_t  s2l_i32;
 #define SND2LPT_FN_WAVE_CTRL   8u
 #define SND2LPT_FN_WAVE_GETPOS 9u
 #define SND2LPT_FN_PINS        10u
+#define SND2LPT_FN_FLASH       11u
 
 /* Wave control commands. */
 #define SND2LPT_WCMD_START     0u

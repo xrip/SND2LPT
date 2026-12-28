@@ -329,10 +329,8 @@ uint32_t lpt_poll_mode(uint32_t current) {
         unsigned modes = la_bank_tag == LA_BANK_TAG ? (1u << VOX_DEV_MT32) | (1u << VOX_DEV_CM32L) : 0u;
 #else
         unsigned modes = (1u << VOX_DEV_COUNT) - 1u;
-#ifdef SND2LPT_MIDI_GM
         extern bool gm_bank_ready(void);
         if (!gm_bank_ready()) modes &= ~(1u << VOX_DEV_MIDI);
-#endif
 #endif
         if (current == VOX_DEV_TANDY) gpio_set_function(PIN_LPT_ACK, GPIO_FUNC_SIO);
         lpt_reply(S2L_FEATURES(S2L_MODE_BITS, modes));

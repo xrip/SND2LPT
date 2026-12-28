@@ -73,7 +73,7 @@ The square pad marks J4 pin 1. **Disconnect the DB25 before you connect a progra
 
 Use [UART for PY32](../README.md#install-py32-firmware) or [SWIO for CH32](../README.md#install-ch32-firmware). J4 has no reset pin. Disconnect the programmer. Leave BOOT open for normal operation.
 
-For [updates from DOS](../README.md#update-firmware-from-dos), connect only the LPT cable and the J2 supply.
+For updates from [DOS](../dos/README.md#firmware-updates) or [Windows 95/98](../win/README.md#update-firmware), connect only the LPT cable and the supply at J2.
 
 ### Manual entry for PY32 diagnostics
 
@@ -159,10 +159,11 @@ If the DAC has [configuration jumpers](https://www.ti.com/lit/ds/symlink/pcm5102
 5. Connect the sleeve to ground. Use powered speakers or a line input.
 
 **First test.** Check continuity and adjacent pins for shorts. Keep the DB25 disconnected.
-Install the [UF2 for your audio output](../README.md#install-rp2040-firmware) via USB BOOTSEL.
+For a blank module, install the [full UF2 for your audio output](../README.md#install-rp2040-firmware) with USB BOOTSEL. GM.DLS needs at least 4 MiB of flash. Roland needs at least 2 MiB.
 For I2S, use `RP2040.uf2` or `RP32LA.uf2` (Roland). For PWM, use `RP2040PW.uf2` or `RP32LAPW.uf2` (Roland).
 After the module starts, connect the LPT cable. Run `SND2LPT LIST` and [`SND2LPT DIAG`](../dos/README.md#check-the-connection) in DOS.
 In Windows, use [Status / Test pins](../win/README.md#check-the-db25-pins) to check all 12 inputs and five return lines.
+For later installs, send the full UF2 over LPT from [DOS](../dos/README.md#firmware-updates) or [Windows 95/98](../win/README.md#update-firmware).
 
 ### PY32F003F18P6TU
 

@@ -1,6 +1,11 @@
 SECTIONS
 {
-    ASSERT(LOADADDR(.scratch_y) + SIZEOF(.scratch_y) <= ORIGIN(FLASH) + 64K,
+    /* Identify applications that can receive the bank after a VOXF v1 update. */
+    .voxf ALIGN(LOADADDR(.scratch_y) + SIZEOF(.scratch_y), 8) : {
+        LONG(0x32584F56) /* VOX2 */
+        LONG(SIZEOF(.sample_bank))
+    } > FLASH
+    ASSERT(ADDR(.voxf) + SIZEOF(.voxf) <= ORIGIN(FLASH) + 64K,
            "Firmware exceeds the 64 KiB DOS update area")
     .sample_bank ORIGIN(FLASH) + 64K : {
         KEEP(*(.gm_bank .la_bank))

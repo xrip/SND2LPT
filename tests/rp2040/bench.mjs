@@ -31,7 +31,8 @@ function call(name, arg = 0) {
 const tail = ((mcu.dma.channels[0].readAddr + mcu.dma.channels[1].readAddr) >>> 2) & 255;
 const sampler = mcu.pio[0].machines[1].rxFIFO;
 let misses = 0;
-if (symbols.gm_bank_blob) watchSamples(mcu, () => ++misses);
+assert.equal(symbols.gm_bank_blob, 0x10010000);
+watchSamples(mcu, () => ++misses);
 function measure(label, mode, rate, commands = []) {
     call('vox_device_select', mode);
     assert.equal(board.mode, mode);
@@ -76,9 +77,7 @@ function measure(label, mode, rate, commands = []) {
     }
     assert(samples.size > 1, label + ' has no signal');
     if (mode === 7) {
-        // The sine synth stores its mask after 24 voices and 16 channel records.
-        const mask = symbols.g_active_mask ?? symbols.g_synth + 24 * 32 + 16 * 8;
-        assert.equal(mcu.readUint32(mask), 0xFFFFFF, 'expected 24 active MIDI voices');
+        assert.equal(board.word('g_active_mask'), 0xFFFFFF, 'expected 24 active MIDI voices');
     }
     const free = (mhz, div) => {
         const cost = (total + misses * missCycles(div)) / frames;
@@ -180,21 +179,18 @@ function midi(drums) {
 }
 
 console.log(board.name, 'Hz, mean/peak CPU cycles per frame, XIP misses, free at 153.6/250/400 MHz');
-if (!symbols.gm_bank_blob) {
-    measure('Covox', 0, 96000);
-    measure('Stereo-on-1', 1, 96000);
-    measure('FTL', 2, 96000);
-    measure('DSS', 3, 96000);
-    measure('Tandy 4', 5, 48000, [0x8E, 15, 0x91, 0xA8, 10, 0xB2, 0xC3, 8, 0xD2, 0xE7, 0xF3]);
-    measure('CMS 12', 6, 48000, cms());
-    measure('Dual AY compat', 9, 32000, ay(false));
-    measure('Dual AY expanded', 9, 32000, ay(true));
-    measure('SID 3 + filter', 8, 32000, sid());
-    measure('OPL2 9', 4, 32000, fm(false));
-    measure('OPL3 18 x 2', 10, 32000, fm(true));
-    measure('OPL3 6 x 4 + 6 x 2', 10, 32000, fm(true, 63));
-    measure('OPL3 6 x 4 + rhythm', 10, 32000, fm(true, 63, true));
-}
-const engine = symbols.gm_bank_blob ? 'GM.DLS' : 'Sine';
-measure(engine + ' 24', 7, 24000, midi(false));
-measure(engine + ' 20 + 4 drums', 7, 24000, midi(true));
+measure('Covox', 0, 96000);
+measure('Stereo-on-1', 1, 96000);
+measure('FTL', 2, 96000);
+measure('DSS', 3, 96000);
+measure('Tandy 4', 5, 48000, [0x8E, 15, 0x91, 0xA8, 10, 0xB2, 0xC3, 8, 0xD2, 0xE7, 0xF3]);
+measure('CMS 12', 6, 48000, cms());
+measure('Dual AY compat', 9, 32000, ay(false));
+measure('Dual AY expanded', 9, 32000, ay(true));
+measure('SID 3 + filter', 8, 32000, sid());
+measure('OPL2 9', 4, 32000, fm(false));
+measure('OPL3 18 x 2', 10, 32000, fm(true));
+measure('OPL3 6 x 4 + 6 x 2', 10, 32000, fm(true, 63));
+measure('OPL3 6 x 4 + rhythm', 10, 32000, fm(true, 63, true));
+measure('GM.DLS 24', 7, 24000, midi(false));
+measure('GM.DLS 20 + 4 drums', 7, 24000, midi(true));

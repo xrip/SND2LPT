@@ -660,7 +660,39 @@ static void test_live_selection(s2l_u16 version) {
     printf("PASS live mode selection %04x\n", version);
 }
 
+static void test_flash_access(void) {
+    VoxPacket request = { VOXF_ENTER, 0, 0, {0} };
+    VoxReply reply;
+    snd2lpt_status_t st;
+    s2l_u32 got, lines;
+    s2l_u8 mode = SND2LPT_DEV_OPL2;
+    reset_sim(0x040A);
+    assert(vxd_handle_api(SND2LPT_FN_FLASH, &request, 1, &reply, sizeof(reply), NULL) == SND2LPT_ERR_BAD_SIZE);
+    g_wave_open = 1;
+    assert(vxd_handle_api(SND2LPT_FN_FLASH, &request, sizeof(request), &reply, sizeof(reply), NULL) == SND2LPT_ERR_BUSY);
+    g_wave_open = 0;
+    S.features = 0;
+    assert(vxd_handle_api(SND2LPT_FN_FLASH, &request, sizeof(request), &reply, sizeof(reply), &got) == SND2LPT_OK);
+    assert(got == sizeof(reply) && !S.trapped[0x330] && (S.lpt_lines & 255) == 0xED);
+    lines = S.lpt_lines;
+    assert(vxd_handle_api(SND2LPT_FN_SET_MODE, &mode, 1, NULL, 0, NULL) == SND2LPT_ERR_BUSY);
+    assert(vxd_handle_api(SND2LPT_FN_GET_STATUS, NULL, 0, &st, sizeof(st), NULL) == SND2LPT_OK);
+    assert(st.switching && st.active_mode == SND2LPT_DEV_OFF && !st.supported_mask && lines == S.lpt_lines);
+    request.command = VOXF_END;
+    assert(vxd_handle_api(SND2LPT_FN_FLASH, &request, sizeof(request), &reply, sizeof(reply), NULL) == SND2LPT_OK);
+    request.command = VOXF_PAGE;
+    assert(vxd_handle_api(SND2LPT_FN_FLASH, &request, sizeof(request), &reply, sizeof(reply), NULL) == SND2LPT_ERR_BAD_ARG);
+    request.command = VOXF_ENTER;
+    assert(vxd_handle_api(SND2LPT_FN_FLASH, &request, sizeof(request), &reply, sizeof(reply), NULL) == SND2LPT_OK);
+    S.now += 15001u;
+    S.features = S2L_FEATURES(0x1FFF, 0x1FFF);
+    assert(vxd_handle_api(SND2LPT_FN_SET_MODE, &mode, 1, NULL, 0, NULL) == SND2LPT_OK);
+    assert(!g_flashing);
+    printf("PASS flash access, audio interlock, probe exclusion and timeout\n");
+}
+
 int main(void) {
+    test_flash_access();
     test_live_selection(0x030A);
     test_live_selection(0x0400);
     test_features(0x030A);

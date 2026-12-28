@@ -97,11 +97,15 @@ For 250 MHz, replace `400` with `250` in the directory names and the clock setti
 
 ## Install and play
 
-1. Select the UF2 for the [audio circuit on your board](../../pcb/rp2040/README.md).
-2. Hold BOOT while you connect USB. Release BOOT when the drive appears.
-3. Copy the **full UF2** to the drive. Repeat this step when you change banks, including the switch from GM.DLS.
-4. Connect the [LPT cable and audio output](../../README.md#install-rp2040-firmware) after the board restarts.
-5. Select the same model in the driver and the game. Use MPU-401 port `330h` unless you changed the address.
+Select the full UF2 for the [audio circuit on your board](../../pcb/rp2040/README.md). Use `RP32LA.UF2` for I2S or `RP32LAPW.UF2` for PWM.
+Choose the 200 MHz or 400 MHz directory before you copy the file.
+
+- **Blank board or recovery.** Hold BOOT while connecting USB. Release BOOT when the drive appears. Copy the full UF2. After restart, connect the [LPT cable and audio output](../../README.md#install-rp2040-firmware).
+- **DOS.** If the board already runs SND2LPT, run `SND2LPT FLASH RP32LA.UF2` for I2S or `SND2LPT FLASH RP32LAPW.UF2` for PWM.
+- **Windows 95/98.** Select [Update firmware...](../../win/README.md#update-firmware) in the tray and choose the same UF2.
+
+For an LPT install, use a new SND2LPT UF2 with the bank updater. An older loader starts the new application first.
+Wait for the second transfer to finish. Select the same model in the driver and the game. The default MPU-401 port is `330h`.
 
 | Where you play | MT-32 (11) | CM-32L (12) |
 | --- | --- | --- |
@@ -114,10 +118,15 @@ Use the Windows driver for DOS games under Windows. In real DOS, add `NOTSR` onl
 The drivers disable mode 7 on this firmware. A direct PCVX request for mode 7 resets the current model.
 Use the [multi-device firmware](../../README.md#install-rp2040-firmware) for General MIDI.
 
-Use `SND2LPT FLASH RP32LA.BIN` or `SND2LPT FLASH RP32LAPW.BIN` for later application
-updates. The DOS updater owns the first 64 KiB. The converted bank starts at
-`0x10010000` and uses 1,151,948 bytes including the format tag. If the tag is
-missing, MIDI playback stays silent and the updater remains available.
+### Application and sample bank
+
+The application occupies the first 64 KiB of flash. The shared bank starts at `0x10010000`.
+It contains 1,048,576 bytes of PCM, 103,368 bytes of model data and the four-byte `LA32` tag.
+Use the full UF2 when switching from GM.DLS or an older firmware without a bank.
+For a program update with the same Roland bank, use `SND2LPT FLASH RP32LA.BIN` or `SND2LPT FLASH RP32LAPW.BIN`.
+
+If a transfer stops, the previous bank may be incomplete. Wait at least five seconds, then repeat the **full UF2** update.
+With no valid tag, the updater remains available and the driver disables modes 11 and 12.
 
 ### Check the connection and the DOS driver
 
@@ -144,12 +153,13 @@ The test leaves the controller in UART mode. Select the model again before you s
 
 ## Sound and compatibility
 
-- DMA receives LPT words into a 32 KiB ring inside the DOS updater’s 64 KiB buffer.
+- DMA receives LPT words into a 32 KiB ring inside the LPT updater's 64 KiB buffer.
   The firmware stops capture before the updater writes to that buffer.
-- The engine runs at 32 kHz stereo with 32 LA32 partials. A note can use one to
-  four partials. The two cores generate independent voices and mix separate
-  halves of a block in slot order. Thumb-1 kernels handle PCM interpolation,
-  waveform generation, ring modulation, stereo saturation and reverb filters.
+- The engine renders 32 LA32 partials at 32 kHz in stereo. Each note uses one to four partials.
+  Both cores share a queue of rendering jobs. They process the most expensive synth and ring modulation jobs first.
+  The cores also share mixing and reverb work. Thumb-1 kernels handle PCM interpolation, waveform generation, ring modulation, stereo saturation and reverb filters.
+- A 48 KiB SRAM cache holds up to twelve 4 KiB PCM waves. DMA fills the cache from flash between audio blocks.
+  The LPT updater stops this DMA channel before it writes to flash.
 - Eight melodic parts receive on MIDI channels 2–9 and rhythm on channel 10.
   System DT1 at `10 00 0D` sets the nine receive channels. Values 0–15 select
   MIDI channels 1–16. Value 16 disables a part. Several parts can share a channel.
@@ -169,7 +179,7 @@ The test leaves the controller in UART mode. Select the model again before you s
 
 ## Timing
 
-The [physical benchmarks](../../tests/README.md#physical-rp2040-benchmark) ran
+The [physical benchmarks](../../tests/README.md#physical-rp2040-benchmark) used an earlier firmware build
 at 200 MHz with reverb and 30–32 partials at note onset. With the complete
 [bank in flash](../../tests/roland/rp2040-xip-200mhz.csv), 8,192 blocks averaged
 510.9 µs and peaked at 773 µs. The [SRAM test](../../tests/roland/rp2040-200mhz.csv)
@@ -180,7 +190,7 @@ For an even PCM index the Thumb kernel reads both interpolation samples in
 one aligned word. This saves about a quarter of the flash reads.
 
 The [GPIO test](../../tests/README.md#gpio-loopback) used 32 different PCM loops and bank uploads.
-The peak fell from 1,008 to 979 µs in one CM-32L I2S sweep. A longer run with the new kernel peaked at 982 µs.
+The peak fell from 1,008 to 979 µs in one CM-32L I2S sweep. A longer hardware run on that revision peaked at 982 µs.
 
 The [clock comparison](../../README.md#performance) estimates flash delays for sample reads.
 The individual kernel tests below omit flash stalls and bus contention.

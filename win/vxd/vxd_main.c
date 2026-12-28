@@ -34,6 +34,12 @@ extern void    vxd_heap_free(void *ptr);
 #define probe_out vxd_outb
 #include "../../common/lpt_probe.h"
 
+#define voxf_in vxd_inb
+#define voxf_out vxd_outb
+#define voxf_ticks() ((uint16_t)vxd_time_ms())
+#define VOXF_HZ 1000u
+#include "../../common/voxf_wire.h"
+
 #define MAX_REG_PORTS 72u /* Non-overlapping chip ranges, including SID ENT. */
 #define SWITCH_DELAY_MS 60u
 #define MIDI_PENDING_SIZE 32768u
@@ -65,6 +71,8 @@ static s2l_u8  g_rtc_active;
 static s2l_u8  g_dss_active;
 static s2l_u8  g_wave_open;
 static s2l_u8  g_inited;
+static s2l_u8  g_flashing;
+static s2l_u32 g_flash_ms;
 
 /* Allocated only while a mode switch overlaps a SysEx bank M dump. */
 static s2l_u8 *g_midi_pending;
@@ -614,7 +622,7 @@ static void fill_status(snd2lpt_status_t *st, s2l_u32 *bytes_ret) {
     st->vmm_version       = g_vmm_ver;
     st->active_mode       = g_cfg.active_mode;
     st->hw_mode           = g_core.hw_mode;
-    st->switching         = (g_core.switch_phase != 0u) ? 1u : 0u;
+    st->switching         = g_core.switch_phase || g_flashing;
     st->wave_active       = g_core.wave.playing;
     st->wave_using_dss    = g_dss_active;
     st->trapped_base      = g_trapped_base;
@@ -649,6 +657,7 @@ void vxd_init(void) {
 }
 
 void vxd_exit(void) {
+    g_flashing = 0u;
     mpu_stop();
     g_supported = 0u;
     if (g_pins.phase) {
@@ -688,10 +697,37 @@ s2l_u32 vxd_handle_api(s2l_u32 fn, const void *in_buf, s2l_u32 in_len,
         *bytes_ret = 0u;
     }
 
+    /* Release the port if the tray program stopped between pages. */
+    if (g_flashing && vxd_time_ms() - g_flash_ms > 15000u) g_flashing = 0u;
+    if (g_flashing && fn != SND2LPT_FN_FLASH && fn != SND2LPT_FN_GET_STATUS) {
+        return SND2LPT_ERR_BUSY;
+    }
     if (g_pins.phase && fn != SND2LPT_FN_GET_STATUS && fn != SND2LPT_FN_PINS) {
         return SND2LPT_ERR_BUSY;
     }
     switch (fn) {
+    case SND2LPT_FN_FLASH: {
+        VoxPacket p;
+        VoxReply reply = {{0, 0, 0, 0}};
+        if (!in_buf || in_len != sizeof(p) || !out_buf || out_len < sizeof(reply))
+            return SND2LPT_ERR_BAD_SIZE;
+        s2l_memcpy(&p, in_buf, sizeof(p));
+        if (p.command == VOXF_ENTER) {
+            if (g_flashing || g_core.switch_phase || g_wave_open || mpu_timing || g_midi_count)
+                return SND2LPT_ERR_BUSY;
+            start_mode_switch(SND2LPT_DEV_OFF);
+            g_supported = 0;
+            g_flashing = 1;
+        } else if (!g_flashing) {
+            return SND2LPT_ERR_BAD_ARG;
+        }
+        g_flash_ms = vxd_time_ms();
+        if (p.command == VOXF_END) g_flashing = 0;
+        if (!voxf_wire(g_cfg.lpt_port, &p, &reply)) return SND2LPT_ERR_BAD_ARG;
+        s2l_memcpy(out_buf, &reply, sizeof(reply));
+        if (bytes_ret) *bytes_ret = sizeof(reply);
+        return SND2LPT_OK;
+    }
     case SND2LPT_FN_PINS:
         if (!out_buf || out_len < sizeof(g_pins)) return SND2LPT_ERR_BAD_SIZE;
         if (in_len) {
@@ -712,7 +748,7 @@ s2l_u32 vxd_handle_api(s2l_u32 fn, const void *in_buf, s2l_u32 in_len,
         if (!out_buf || out_len < sizeof(snd2lpt_status_t)) {
             return SND2LPT_ERR_BAD_SIZE;
         }
-        detect_modes();
+        if (!g_flashing) detect_modes();
         fill_status((snd2lpt_status_t *)out_buf, bytes_ret);
         return SND2LPT_OK;
 

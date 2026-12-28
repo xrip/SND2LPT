@@ -11,7 +11,7 @@ Run `SND2LPT LIST` to see which [sound modes](../README.md#sound-modes) the boar
 SND2LPT [LPT1|LPT2|LPT3|ADDRxxx] [SET] <DEVICE> [PORTxxx] [ENT] [NOTSR]
 SND2LPT [LPT1|LPT2|LPT3|ADDRxxx] LIST | DIAG | PINS
 SND2LPT STATUS | UNLOAD | HELP
-SND2LPT [LPT1|LPT2|LPT3|ADDRxxx] FLASH <FILE.BIN>
+SND2LPT [LPT1|LPT2|LPT3|ADDRxxx] FLASH <FILE.BIN|FILE.UF2>
 ```
 
 LPT1 is the default. Use `LPT2` or `LPT3` for another BIOS port. Use `ADDR378` to specify the physical LPT address in hexadecimal. `PORTxxx` sets the I/O address of the emulated sound card. A bare hexadecimal number also works.
@@ -158,31 +158,57 @@ For software that writes directly to S2P, add `NOTSR`.
 
 On the multi-device builds, MIDI starts in General MIDI mode. The prefix `F0 41 xx 16 12` selects approximate GM instruments for later MT-32 Program Change messages. The default pitch-bend range changes from 2 to 12 semitones. The parser ignores custom timbres.
 
-All three RP2040 MIDI engines accept [MT-32 System DT1 writes](https://www.dosdays.co.uk/topics/images/dusko_mt32/Roland%20MT-32%20Midi%20Implementation.pdf#page=8) to addresses `10 00 0D` through `10 00 15`. These set the receive channels for parts 1–8 and rhythm. Values `00`–`0F` select channels 1–16. Value `10` disables a part. Multiple parts can share a channel.
+Both RP2040 firmware types accept [MT-32 System DT1 writes](https://www.dosdays.co.uk/topics/images/dusko_mt32/Roland%20MT-32%20Midi%20Implementation.pdf#page=8) to addresses `10 00 0D` through `10 00 15`. These set the receive channels for parts 1–8 and rhythm. Values `00`–`0F` select channels 1–16. Value `10` disables a part. Multiple parts can share a channel.
 
-The two GM engines accept all 16 channels until the first valid assignment. A partial write starts with channels 2–9 for the eight melodic parts and channel 10 for rhythm. Later writes change only the specified parts. The firmware checks the Roland checksum before it changes assignments.
+The RP2040 GM.DLS engine accepts all 16 channels until the first valid assignment. A partial write starts with channels 2–9 for the eight melodic parts and channel 10 for rhythm. Later writes change only the specified parts. The firmware checks the Roland checksum before it changes assignments.
 
 To move part 1 to channel 1, send `F0 41 10 16 12 10 00 0D 00 63 F7`.
 
-On the two GM engines, GS (`F0 41 xx 42 12`), GM On (`F0 7E xx 09 01`), GM2 On (`F0 7E xx 09 03`) and the MPU reset command restore GM program and channel mapping. Here `xx` is the device ID.
+In General MIDI mode, GS (`F0 41 xx 42 12`), GM On (`F0 7E xx 09 01`), GM2 On (`F0 7E xx 09 03`) and the MPU reset command restore GM program and channel mapping. Here `xx` is the device ID.
 
 ## Firmware updates
 
-For the RP2040 GM builds, install the complete UF2 via USB BOOTSEL first. The DOS updater writes only the application and preserves the sample bank.
+Use a real DOS session with the current `SND2LPT.COM`. In Windows 95 or 98, use [Update firmware](../win/README.md#update-firmware) in the tray.
+The board must already have a working SND2LPT application with LPT update support. CH32 also needs the VOXF loader.
+For a blank chip, use [PY32 UART](../README.md#install-py32-firmware), [CH32 SWIO](../README.md#install-ch32-firmware) or [RP2040 USB BOOTSEL](../README.md#install-rp2040-firmware).
 
-Use this command only on a board that already has a compatible LPT loader. For a blank chip, use [PY32 UART](../README.md#install-py32-firmware), [CH32 SWIO](../README.md#install-ch32-firmware), or [RP2040 USB BOOTSEL](../README.md#install-rp2040-firmware). See the [DOS update procedure](../README.md#update-firmware-from-dos) for files, commands and recovery.
+### Choose an image
 
-The command uses the eight data lines, INIT and ACK. The MCU reports the target and page size. The loader checks each written page. PY32 and RP2040 use 128-byte pages. CH32 uses 64-byte pages.
+| Target | File | What changes |
+| --- | --- | --- |
+| RP2040 GM.DLS, 4 MiB or more | `RP2040.UF2` for I2S or `RP2040PW.UF2` for PWM | Application and full GM bank |
+| RP2040 Roland, 2 MiB or more | `RP32LA.UF2` for I2S or `RP32LAPW.UF2` for PWM | Application and shared MT-32 / CM-32L bank |
+| RP2040 with the matching bank | The same name with `.BIN` | Application only, up to 64 KiB |
+| PY32F003 | `SND2LPT.BIN` | Application |
+| CH32V003 | `CH32PSG.BIN`, `CH32OPL2.BIN` or `CH32MIDI.BIN` | Application, up to 16 KiB |
 
-For RP2040, run `SND2LPT FLASH RP2040.BIN` (I2S) or `SND2LPT FLASH RP2040PW.BIN` (PWM). The board first receives the complete image in RAM. Then it writes and checks the flash and restarts. If the transfer stops, the board returns to its installed firmware after 5 seconds. The image limit is 64 KiB.
+For a board with the old sine firmware, install the **full UF2** for the new engine. Use the current [RP2040 build](../README.md#install-rp2040-firmware).
+The GM and Roland banks share flash offset `0x10000`. Every change between them requires a full UF2.
+To switch between MT-32 and CM-32L, select the other mode without a firmware update.
 
-For the Roland edition, use `SND2LPT FLASH RP32LA.BIN` for I2S or `SND2LPT FLASH RP32LAPW.BIN` for PWM. Install the complete UF2 through BOOTSEL first. DOS updates preserve the bank.
+### Install through LPT
+
+1. Stop playback. Copy the image and `SND2LPT.COM` to the DOS PC.
+2. For Roland I2S, run `SND2LPT FLASH RP32LA.UF2`. For another file, substitute its name. For LPT2, use `SND2LPT LPT2 FLASH RP32LA.UF2`.
+3. Keep the power and cable connected. Wait for `Loader accepted the restart command.`
+4. Run `SND2LPT LIST`. Select a supported mode, for example `SND2LPT MT32`.
+
+The utility unloads the TSR and checks the UF2 block addresses and bank size before starting the loader.
+The transfer uses D0–D7, INIT and ACK. CH32 accepts 64-byte pages. PY32 and RP2040 accept 128-byte pages.
+The RP2040 stages the program in RAM, writes the bank in 4 KiB sectors and verifies the writes.
+An older RP2040 loader accepts only the program. The utility installs the new loader first, waits for a restart and continues automatically.
+Check flash capacity before starting. On a board with the old loader, the new application checks capacity after that first restart.
+
+**Recovery.** If a bank transfer stops, wait at least five seconds and retry with the full UF2.
+A partial bank can disable MIDI even when the application still starts. The update does not restore the previous bank.
+If the application cannot start, use the initial programming method.
 
 | Message | Action |
 | --- | --- |
 | No LPT loader reply | Check the port, cable and installed firmware. Use the initial programmer if the loader cannot start. |
 | Invalid device information | Check INIT, ACK and ground. Check the loader version. |
 | Firmware architecture does not match | Select the image for your MCU. The target may still be in the loader. |
-| Page check failed | Record the page number. Keep power connected. Retry if the loader responds. |
-| Flash write failed | RP2040 only. Keep the power on. Run `FLASH` again. If the board lost power, use BOOTSEL. |
+| Invalid UF2 / Use a new SND2LPT UF2 | Generate a new full image from the matching build. Older UF2 files lack the bank update information. |
+| Flash too small or unknown | Check the flash chip and its capacity. Use a board with enough flash for the selected bank. |
+| Flash write failed / LPT handshake timeout | Keep power connected. Check the cable and repeat the update. For an interrupted bank update, use the full UF2. |
 | No valid restart reply | Check whether the application starts before you select a mode. |

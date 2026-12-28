@@ -12,7 +12,7 @@ typedef union {
 } lpt_input_t;
 extern lpt_input_t lpt_input;
 
-/* Restarts the chip after a successful update. Returns after any failure. */
+/* Restart after GO or a partial bank write. Other failures leave the application intact. */
 void lpt_flash(void);
 
 #endif /* SND2LPT_RP2040_LPT_FLASH_H */
